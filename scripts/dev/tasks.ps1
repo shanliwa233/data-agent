@@ -3,7 +3,8 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet("up", "down", "down-clean", "logs", "seed", "migrate", "migrate-uniauth",
-        "dw-up", "dw-data", "token", "verify", "recall-rebuild", "recall-eval")]
+        "dw-up", "dw-data", "token", "verify", "recall-rebuild", "recall-eval",
+        "dev-reset")]
     [string]$Task = "help",
     [string]$Args = ""
 )
@@ -61,6 +62,25 @@ switch ($Task) {
     "recall-eval" {
         Push-Location "backend\insightql"
         try { .\.venv\Scripts\python.exe ..\..\scripts\dev\w6-recall-eval.py } finally { Pop-Location }
+    }
+    "dev-reset" {
+        # 验收用整库重放：删卷重建 → 迁移 → 认证种子 → 数仓数据。
+        # 语义层不在这里灌：重启 insightql 时 ensure_semantic_seed 只写 MDL v1，
+        # 因此不会带入回滚版本、冒烟组织或历史审计。
+        Write-Host "[1/5] 删除卷并重建依赖"
+        docker compose down -v --remove-orphans
+        docker compose up -d --pull never --wait
+        Write-Host "[2/5] 平台库迁移到 head"
+        Push-Location "backend\insightql"
+        try { uv run --python 3.12 alembic upgrade head } finally { Pop-Location }
+        Write-Host "[3/5] 认证库 Flyway 迁移"
+        Invoke-Maven @("-q", "flyway:migrate")
+        Write-Host "[4/5] 重放认证种子"
+        Get-Content "infra\db\uniauth\seed.sql" -Raw -Encoding utf8 |
+            docker compose exec -T pg-uniauth psql -U uniauth_owner -d uniauth -v ON_ERROR_STOP=1 -f -
+        Write-Host "[5/5] 重放数仓数据"
+        uv run --python 3.12 --no-project --with pymysql scripts/gen_dw_data.py
+        Write-Host "dev-reset 完成：重启 insightql 后自动写入 6 模板 v1、2 模型、MDL v1"
     }
     "verify" {
         Push-Location "backend\insightql"

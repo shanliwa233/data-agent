@@ -29,6 +29,10 @@ down:
 down-clean:
 	$(COMPOSE) down -v
 
+# 验收重放：删卷重建 + 迁移 + 种子 + 数仓；语义层由 insightql 启动时只灌 v1
+dev-reset:
+	pwsh scripts/dev/tasks.ps1 dev-reset
+
 logs:
 	$(COMPOSE) logs -f --tail=100
 
