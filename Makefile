@@ -3,15 +3,18 @@
 SHELL := /bin/bash
 COMPOSE ?= docker compose
 PY := cd backend/insightql && uv run --python 3.12
+DW_PY := uv run --python 3.12 --no-project --with pymysql
 
-.PHONY: help up down logs seed migrate token verify clean
+.PHONY: help up down logs seed migrate dw-up dw-data token verify clean
 
 help:
-	@echo "up       启动依赖（PG×2 / Redis×2 / MinIO / Nginx）并等待健康"
+	@echo "up       启动依赖（PG×2 / Redis×2 / MinIO / Nginx / 数仓 MySQL）并等待健康"
 	@echo "down     停止并保留卷；make down-clean 连卷一起删"
 	@echo "logs     跟踪全部依赖日志"
 	@echo "seed     灌认证库种子数据（1 超管 / 2 角色 / 1 应用 / 11 权限点）"
 	@echo "migrate  平台库 Alembic 升级到 head；migrate-uniauth 走 Flyway"
+	@echo "dw-up    只起直播电商数仓 mysql-dw（3307）"
+	@echo "dw-data  生成数仓数据，ARGS 可传 --orders 20000 --days 60 --reset"
 	@echo "token    命令行走 PKCE 换 token（ARGS=--rotation-check 验证 refresh 轮换）"
 	@echo "verify   全量静态检查 + 单测 + 迁移自检（CI 本地同款）"
 
@@ -35,6 +38,12 @@ migrate:
 
 migrate-uniauth:
 	cd backend/uniauth && ./mvnw -q flyway:migrate
+
+dw-up:
+	$(COMPOSE) up -d --wait mysql-dw
+
+dw-data:
+	$(DW_PY) scripts/gen_dw_data.py $(ARGS)
 
 token:
 	bash scripts/dev/oidc-token.sh $(ARGS)

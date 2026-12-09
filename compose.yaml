@@ -93,6 +93,32 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # 直播电商数仓（P0 首个数据源）：DIM / DWD / DWS / ADS 共 21 张表，只读账号 t2sql_ro
+  mysql-dw:
+    image: mysql:8.0
+    container_name: insightql-mysql-dw
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --default-authentication-plugin=mysql_native_password
+      - --max-connections=200
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DW_ROOT_PASSWORD:-dev_live_dw_root_pwd}
+      MYSQL_DATABASE: ${DW_DB:-live_dw}
+      TZ: Asia/Shanghai
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_dw:/var/lib/mysql
+      - ./infra/db/dw:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
   # 本地只做反代验证：/api → insightql:8080，/oauth → insightql:8080（BFF），/auth → uniauth:8081，/ → 控制台 dev:5173
   nginx:
     image: nginx:1.28-alpine
@@ -119,3 +145,4 @@ volumes:
   redis_t2sql:
   redis_uniauth:
   minio_data:
+  mysql_dw:

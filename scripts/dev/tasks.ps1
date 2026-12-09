@@ -1,8 +1,9 @@
 # InsightQL 本地工作流（Windows 无 make 时的等价入口）
-# 用法：pwsh scripts/dev/tasks.ps1 up|down|down-clean|logs|seed|migrate|migrate-uniauth|token|verify
+# 用法：pwsh scripts/dev/tasks.ps1 up|down|down-clean|logs|seed|migrate|migrate-uniauth|dw-up|dw-data|token|verify
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("up", "down", "down-clean", "logs", "seed", "migrate", "migrate-uniauth", "token", "verify")]
+    [ValidateSet("up", "down", "down-clean", "logs", "seed", "migrate", "migrate-uniauth",
+        "dw-up", "dw-data", "token", "verify")]
     [string]$Task = "help",
     [string]$Args = ""
 )
@@ -45,6 +46,13 @@ switch ($Task) {
         try { uv run --python 3.12 alembic upgrade head } finally { Pop-Location }
     }
     "migrate-uniauth" { Invoke-Maven @("-q", "flyway:migrate") }
+    "dw-up" { docker compose up -d --wait mysql-dw }
+    "dw-data" {
+        # $Args 是脚本参数（--orders 20000 --days 60 这种），整串交给 uv
+        $dwArgs = @()
+        if ($Args) { $dwArgs = $Args -split '\s+' | Where-Object { $_ } }
+        uv run --python 3.12 --no-project --with pymysql scripts/gen_dw_data.py @dwArgs
+    }
     "token" { bash scripts/dev/oidc-token.sh $Args }
     "verify" {
         Push-Location "backend\insightql"
@@ -63,6 +71,6 @@ switch ($Task) {
         "ALL LOCAL CHECKS PASSED"
     }
     default {
-        "用法：pwsh scripts/dev/tasks.ps1 up|down|down-clean|logs|seed|migrate|migrate-uniauth|token|verify"
+        "用法：pwsh scripts/dev/tasks.ps1 up|down|down-clean|logs|seed|migrate|migrate-uniauth|dw-up|dw-data|token|verify"
     }
 }
