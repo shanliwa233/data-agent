@@ -1,6 +1,7 @@
 export { ERROR_CODES, isErrorCode } from "./error-codes";
 export type { ErrorCode } from "./error-codes";
 export * from "./endpoints";
+export * from "./sse";
 export type { components, paths } from "./generated/openapi";
 
 export const API_BASE: string =
@@ -44,6 +45,11 @@ export function onForbidden(handler: ForbiddenHandler): void {
 /** 访问令牌只存内存：由会话 store 提供读取函数，api 层不接触存储介质（红线 6）。 */
 export function setAccessTokenProvider(provider: () => string): void {
   accessTokenProvider = provider;
+}
+
+/** SSE 等非 fetch 封装通道取同一个内存令牌；不新增存储介质。 */
+export function getAccessToken(): string {
+  return accessTokenProvider();
 }
 
 function parseBody(text: string): Record<string, unknown> {

@@ -27,6 +27,12 @@ const routes: RouteRecordRaw[] = [
     component: ConsoleLayout,
     children: [
       {
+        path: "chat",
+        name: "chat",
+        component: () => import("./views/ChatView.vue"),
+        meta: { title: "问数", nav: true, perm: PERMISSIONS.chatAsk },
+      },
+      {
         path: "dashboard",
         name: "dashboard",
         component: () => import("./views/DashboardView.vue"),

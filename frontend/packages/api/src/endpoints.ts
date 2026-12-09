@@ -54,3 +54,55 @@ export function statsOverview(): Promise<StatsOverview> {
 export function myPermissions(): Promise<MyPermissions> {
   return apiFetch<MyPermissions>("/api/v1/me/permissions");
 }
+
+/* ---- 问数（W3） ---- */
+
+export interface AskAccepted {
+  query_id: string;
+  stream_url: string;
+}
+
+export type QueryCell = string | number | boolean | null;
+
+export interface QueryErrorBody {
+  code: string;
+  message: string;
+  trace_id: string;
+  details: Record<string, unknown>;
+}
+
+export interface QueryResultOut {
+  query_id: string;
+  status: string;
+  columns: string[];
+  rows: QueryCell[][];
+  row_count: number;
+  elapsed_ms: number;
+  sql_text: string | null;
+  error: QueryErrorBody | null;
+}
+
+export function askQuestion(
+  question: string,
+  datasourceId?: string,
+): Promise<AskAccepted> {
+  return apiFetch<AskAccepted>("/api/v1/ask", {
+    method: "POST",
+    body: JSON.stringify({ question, datasource_id: datasourceId ?? null }),
+  });
+}
+
+export function submitClarify(
+  queryId: string,
+  answer: string,
+  optionId?: string | null,
+): Promise<AskAccepted> {
+  return apiFetch<AskAccepted>(`/api/v1/clarify/${queryId}`, {
+    method: "POST",
+    body: JSON.stringify({ answer, option_id: optionId ?? null }),
+  });
+}
+
+export function getQuery(queryId: string): Promise<QueryResultOut> {
+  return apiFetch<QueryResultOut>(`/api/v1/queries/${queryId}`);
+}
