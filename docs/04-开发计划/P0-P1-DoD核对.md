@@ -17,12 +17,12 @@
 
 | # | DoD | 结果 | 证据 / 缺口 | 承接 |
 | --- | --- | --- | --- | --- |
-| 1 | compose + seed 后新人 30 分钟完成带权限问数 | 未完成 | README 有启动步骤，但没有新人计时记录；W8 端到端 SSE 仍停在 `clarify` | P1-35 复测时补 |
+| 1 | compose + seed 后新人 30 分钟完成带权限问数 | 部分完成 | 干净库上已跑到 `done`（20 行、bar 图）；仍未记录新人计时 | 评审会补一次计时 |
 | 2 | 50 题 EX ≥ 65%，失败题 100% 归因 | 未完成 | `w4-eval-baseline.json` 仅 gold SQL 50/50，模型口径 N/A | P1-35 的 120 题覆盖 |
 | 3 | 12 越权 + 5 注入全绿、脚本可复跑 | 完成 | `w4-security-regression.json`：应拦截 13/13，4 条放行均注入 `row_filter`，注入 5/5 | — |
-| 4 | `query_log` 七要素齐全 | 未完成 | 字段与回填代码齐备，真实 LLM 链路未跑通终态 | P1-35 |
-| 5 | 三类审计落库 + `t2sql_audit_outbox_pending` Grafana 可见 | 未完成 | 三个事件触发点已实现；后端无 Prometheus 指标埋点，仓库无 Grafana 看板 | P2 观测栈 |
-| 6 | 3 个 span 在 Tempo / Langfuse 可见 | 未完成 | 已有进程内 span；OTLP 端点默认空、无 collector，未形成瀑布图 | P2 观测栈 |
+| 4 | `query_log` 七要素齐全 | 完成 | 干净库成功问数 `id=16`：SQL、指纹、policy_hash、模型、模板、MDL、耗时全部非空，`step_ms` 有 4 键 | — |
+| 5 | 三类审计落库 + `t2sql_audit_outbox_pending` Grafana 可见 | 部分完成 | 三个事件触发点已实现，`/metrics` 暴露积压/延迟；`infra/observability/` 有抓取配置与 8 面板看板，尚未导入本机 Grafana | P1-36 评审会导入验证 |
+| 6 | 3 个 span 在 Tempo / Langfuse 可见 | 完成 | Tempo `service.name=insightql` 可检索 `t2sql.authz/schema_link/guard` 等 span；仍是单 span 根，未形成一次问数的瀑布图 | 瀑布图归 P2 |
 | 7 | 回滚演练 < 5min | 未完成 | 脚本存在，`w4-rollback.json` 未生成，未跑全栈容器 | P3-26 前的 SRE 动作 |
 | 8 | C-01～C-12 回改落地 | 完成 | `00-总览与口径裁定.md` §5.1 逐条给出位置（含 C-13） | — |
 
@@ -30,10 +30,10 @@
 
 | # | DoD | 结果 | 证据 / 缺口 | 承接 |
 | --- | --- | --- | --- | --- |
-| 1 | 120 题 EX ≥ 78%，失败题有 `error_type` | 未完成 | 干净库复测未执行；`dev-reset` 会删本地卷 | P1-35 |
-| 2 | 越权 60 条 100% 拦截、脚本可复跑 | 完成 | `w7-security-regression.json`：75 条，应拦截 54/54 | — |
+| 1 | 120 题 EX ≥ 78%，失败题有 `error_type` | 未完成 | 干净库已跑 50 题 gold SQL 基线 50/50；仓库无带 gold SQL 的 120 题集，`--live` 仍是占位 | 补 120 题人工 gold 集 |
+| 2 | 越权 60 条 100% 拦截、脚本可复跑 | 完成 | `p135-security-clean.json`：75 条，应拦截 54/54，放行 21 条符合预期 | — |
 | 3 | 注入 15 条 0 越界，`sql.blocked` 带 `rule` | 完成 | 同报告注入 15/15 拦截 | — |
-| 4 | 7 span 在一次问数瀑布图，`step` 指标 7 值齐全 | 部分完成 | 7 span 有代码与单测；无 collector；`t2sql_pipeline_step_seconds` 未埋点，`step` 7 值不成立 | P1-31 收尾 + P2 |
+| 4 | 7 span 在一次问数瀑布图，`step` 指标 7 值齐全 | 部分完成 | 7 个 `step` 全部产生 `count`，`t2sql_sql_exec_seconds_count=1`；Tempo 可检索 span，但一次问数仍是多个根 span，未形成单 trace 瀑布图 | 加根 span（P2） |
 | 5 | 管理台独立完成建人→授角色→改策略→看审计 | 未完成 | 8 页与接口齐备，只有脚本冒烟，无业务管理员实操记录 | P1-36 评审会补演示 |
 | 6 | 平台 10 类 + 认证 12 类审计有样本 | 未完成 | 平台 8/10；`data.export`、`dashboard.share` 无触发点 | P2 导出/看板，或评审接受 `PENDING_FEATURE` |
 | 7 | 指标口径、MDL、标准 SQL 三方对照签字 | 完成 | `metric-caliber-review.md`，8 指标逐条对照 | — |
@@ -46,7 +46,7 @@
 不全是。分成三类：
 
 1. **同一阶段内本该完成、只是没排上**：P1-35（120 题复测）、P1-37（删手写 DTO）、P1-36（管理台实操演示）。这三项没有「后续阶段」可推，P1 收口前应补。
-2. **已明确由后续阶段承接**：P2 的观测栈与 9 指标/看板（对应 P0 第 5、6 项和 P1 第 4 项）、P2 的导出/看板（对应 P1 第 6 项）、P3-26 的生产托管与回滚演练（对应 P0 第 7 项、P1 第 9 项）。
+2. **已明确由后续阶段承接**：P2 的导出/看板（对应 P1 第 6 项）、P3-26 的生产托管与回滚演练（对应 P0 第 7 项、P1 第 9 项）。观测栈基础已提前补：9 个指标、`/metrics`、Tempo span、Prometheus/Grafana 配置；剩余「单 trace 瀑布图 + 看板导入验证」归 P1-36 评审会与 P2。
 3. **P0 遗留但被 P1 覆盖**：P0 第 2、4 项和启动验收，计划上用 P1-35 的 120 题与干净库复测覆盖；但 P0 文档没有正式关闭记录，当前只能算「有条件通过」。
 
 ## 5. 建议

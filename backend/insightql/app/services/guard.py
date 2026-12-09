@@ -280,6 +280,26 @@ def _check_tautology(statement: exp.Expression) -> str | None:
     return None
 
 
+def _qualify_row_filter(
+    predicate: exp.Expression, select: exp.Select
+) -> exp.Expression:
+    """给 row_filter 中未带表名的列补上主表别名，避免 JOIN 时列名歧义。
+
+    数据范围只描述「过滤哪些行」，不绑定表；注入到多表作用域时必须落到主表，
+    否则 `WHERE region IN (...)` 在两张表都有 region 时会被数据库判为 ambiguous。
+    """
+    from_ = select.args.get("from")
+    if from_ is None or from_.this is None:
+        return predicate
+    alias = from_.this.alias_or_name
+    if not alias:
+        return predicate
+    for column in predicate.find_all(exp.Column):
+        if not column.table:
+            column.set("table", exp.to_identifier(alias))
+    return predicate
+
+
 def _attach_row_filter(select: exp.Select, predicate: exp.Expression) -> None:
     """把 row_filter 谓词 AND 进该作用域的 WHERE；原 WHERE 强制加括号，避免 OR 吃掉条件。"""
     existing = select.args.get("where")
@@ -376,6 +396,7 @@ def check(sql: str, ctx: GuardContext, dialect: str | None = None) -> GuardResul
     # row_filter：解析一次，逐作用域复制注入；任何一个直接读物理表的作用域都不能漏。
     predicate_sql: str | None = None
     filters_applied = 0
+    applied_filters: list[tuple[exp.Select, str]] = []
     if ctx.row_filter and ctx.row_filter.strip():
         try:
             template = sqlglot.parse_one(ctx.row_filter.strip(), read=read_dialect)
@@ -386,7 +407,9 @@ def check(sql: str, ctx: GuardContext, dialect: str | None = None) -> GuardResul
         predicate_sql = template.sql()
         for select in statement.find_all(exp.Select):
             if _scope_tables(select, cte_aliases):
-                _attach_row_filter(select, template.copy())
+                qualified = _qualify_row_filter(template.copy(), select)
+                _attach_row_filter(select, qualified)
+                applied_filters.append((select, qualified.sql()))
                 filters_applied += 1
         if filters_applied == 0:
             # 有 row_filter 却找不到可注入的作用域，说明语句结构与预期不一致，宁可拒绝。
@@ -407,10 +430,8 @@ def check(sql: str, ctx: GuardContext, dialect: str | None = None) -> GuardResul
         return GuardResult(passed=False, rule=rule, cleaned_sql=trimmed)
 
     if predicate_sql is not None:
-        for select in statement.find_all(exp.Select):
-            if _scope_tables(select, cte_aliases) and not _filter_present(
-                select, predicate_sql
-            ):
+        for select, filter_sql in applied_filters:
+            if not _filter_present(select, filter_sql):
                 return GuardResult(passed=False, rule="FILTER_MISSING", cleaned_sql=trimmed)
 
     cleaned = statement.sql(dialect=read_dialect)

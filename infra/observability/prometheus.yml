@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: insightql
+    metrics_path: /metrics
+    static_configs:
+      # Docker Desktop（Windows/macOS）用 host.docker.internal；
+      # Linux 宿主机改成 172.17.0.1 或宿主机内网 IP。
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          service: insightql

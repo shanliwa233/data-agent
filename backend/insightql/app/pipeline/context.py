@@ -36,6 +36,8 @@ class QueryContext:
     clarify_answer: str | None = None
 
     scope: DataScope | None = None
+    allowed_tables: list[str] = field(default_factory=list)
+    allowed_columns: list[str] = field(default_factory=list)
     intent: IntentResult | None = None
     recall: RecallContext | None = None
 

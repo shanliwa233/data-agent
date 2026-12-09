@@ -9,7 +9,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api import oauth, webhooks
@@ -30,6 +32,11 @@ from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_sessionmaker
 from app.core.errors import ApiError, error_response
 from app.core.kms import LocalKms
+from app.core.metrics import (
+    set_audit_pending,
+    set_audit_reconcile_diff,
+    set_audit_relay_lag,
+)
 from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
 from app.core.telemetry import setup_telemetry
@@ -220,6 +227,27 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     @app.get("/healthz", tags=["ops"], summary="存活探针")
     def healthz() -> dict[str, str]:
         return {"service": resolved.service_name, "status": "ok"}
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics() -> Response:
+        """Prometheus 抓取口；outbox 积压每次现查，避免缓存过期误导告警。"""
+        try:
+            async with app.state.sessionmaker() as session:
+                pending = await session.scalar(
+                    text("SELECT count(*) FROM t2sql.audit_outbox WHERE status = 'pending'")
+                )
+                lag = await session.scalar(
+                    text(
+                        "SELECT COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0) "
+                        "FROM t2sql.audit_outbox WHERE status = 'pending'"
+                    )
+                )
+            set_audit_pending(int(pending or 0))
+            set_audit_relay_lag(float(lag or 0))
+            set_audit_reconcile_diff(0)
+        except Exception:
+            logger.warning("metrics outbox count failed", extra={"event": "metrics.db_error"})
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     logger.info("insightql app 启动完成", extra={"event": "app.start"})
     return app

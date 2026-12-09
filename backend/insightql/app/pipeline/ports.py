@@ -31,6 +31,9 @@ class RecallPort(Protocol):
     ) -> RecallContext:
         """两阶段召回（向量 + 关键词 + 术语归一），输出已按权限裁剪的上下文包。"""
 
+    async def visible_schema(self, scope: DataScope) -> tuple[list[str], list[str]]:
+        """返回数据范围内全部可见表与列，供 Guard 做白名单。"""
+
 
 class IntentPort(Protocol):
     def analyze(self, question: str, clarify_round: int) -> IntentResult:

@@ -1,0 +1,74 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "问数请求速率（按状态）",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(t2sql_ask_total[5m])) by (status)", "legendFormat": "{{status}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "流水线单步 P95（秒）",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum(rate(t2sql_pipeline_step_seconds_bucket[5m])) by (le, step))", "legendFormat": "{{step}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "SQL 执行 P95（秒）",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum(rate(t2sql_sql_exec_seconds_bucket[5m])) by (le, datasource))", "legendFormat": "{{datasource}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "LLM Token 速率（按方向）",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(t2sql_llm_tokens_total[5m])) by (direction)", "legendFormat": "{{direction}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "权限拒绝速率（按原因）",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(t2sql_authz_deny_total[5m])) by (reason)", "legendFormat": "{{reason}}"}]
+    },
+    {
+      "type": "stat",
+      "title": "审计 Outbox 积压",
+      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "t2sql_audit_outbox_pending", "legendFormat": "pending"}]
+    },
+    {
+      "type": "stat",
+      "title": "审计投递延迟（秒）",
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "t2sql_audit_relay_lag_seconds", "legendFormat": "lag"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "评测 EX 与对账差异",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "t2sql_eval_ex_ratio", "legendFormat": "EX {{dataset}}"},
+        {"refId": "B", "expr": "t2sql_audit_reconcile_diff", "legendFormat": "对账差异"}
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["insightql", "text2sql"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "title": "InsightQL · 问数与安全",
+  "uid": "insightql-overview",
+  "version": 1
+}

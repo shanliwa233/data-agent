@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from app.services.insight import choose_chart, summarize
 
 
@@ -14,6 +16,26 @@ def test_kpi_for_single_value() -> None:
     chart = choose_chart(["gmv"], [[1234]])
     assert chart.type == "kpi"
     assert chart.y == "gmv"
+
+
+def test_decimal_measure_is_charted_not_fallen_back_to_table() -> None:
+    """MySQL DECIMAL 经驱动返回 Decimal，不能被当成非数值而退化成表格。"""
+    chart = choose_chart(
+        ["anchor_name", "gmv"], [["主播A", Decimal("75095.37")], ["主播B", Decimal("1.00")]]
+    )
+    assert chart.type in {"bar", "pie"}
+    assert chart.y == "gmv"
+
+
+def test_id_column_is_not_used_as_measure() -> None:
+    """结果里同时有 anchor_id 和 gmv 时，度量应选 gmv，不能把 ID 画成数值轴。"""
+    chart = choose_chart(
+        ["anchor_id", "anchor_name", "gmv_paid"],
+        [[1, "小鹿", Decimal("97565.49")], [2, "阿哲", Decimal("75095.37")]],
+    )
+    assert chart.type in {"bar", "pie"}
+    assert chart.y == "gmv_paid"
+    assert chart.x == "anchor_name"
 
 
 def test_line_for_time_series() -> None:

@@ -20,6 +20,7 @@ from app.clients.authz import AuthzClient, DataScope
 from app.clients.llm import LlmClient
 from app.core.errors import ApiError
 from app.core.kms import LocalKms
+from app.core.metrics import record_ask, record_deny, record_tokens
 from app.core.permissions import PERMISSION_CHAT_ASK
 from app.core.telemetry import span
 from app.pipeline.context import QueryContext
@@ -120,6 +121,9 @@ class _RecallAdapter:
         self, question: str, scope: DataScope, clarify_round: int = 0
     ) -> RecallContext:
         return await self._engine.link(question, scope, clarify_round)
+
+    async def visible_schema(self, scope: DataScope) -> tuple[list[str], list[str]]:
+        return await self._engine.visible_schema(scope)
 
 
 class _IntentAdapter:
@@ -296,6 +300,10 @@ class _AuditAdapter:
                 },
             )
             await session.commit()
+            record_ask(status, ctx.datasource_code)
+            record_tokens(ctx.model_code, ctx.tokens_in, ctx.tokens_out)
+            if status == "denied":
+                record_deny(error_code or "AUTHZ_DENIED")
 
     async def record_deny(self, ctx: QueryContext, reason: str) -> None:
         if ctx.query_log_id is not None:
@@ -329,6 +337,8 @@ class _AuditAdapter:
                     },
                 )
                 await session.commit()
+        record_ask("denied", ctx.datasource_code)
+        record_deny(reason)
 
     async def record_blocked(self, ctx: QueryContext, rule: str) -> None:
         if ctx.query_log_id is None:
@@ -365,6 +375,7 @@ class _AuditAdapter:
                 },
             )
             await session.commit()
+            record_ask("failed", ctx.datasource_code)
 
 
 # -- 服务 ------------------------------------------------------------------
@@ -455,8 +466,18 @@ class AskService:
         self._active[query_id] = entry
         self._active_by_sub[sub] = active + 1
         entry.task = asyncio.create_task(orchestrator.run())
-        entry.task.add_done_callback(lambda _task: self._release(sub, query_id))
+        entry.task.add_done_callback(lambda task: self._on_task_done(sub, query_id, task))
         return entry
+
+    def _on_task_done(self, sub: str, query_id: str, task: asyncio.Task[Any]) -> None:
+        """澄清是挂起态，必须保留 entry 供 `/clarify` 续跑；只有终态或异常才释放。"""
+        entry = self._active.get(query_id)
+        if task.cancelled() or task.exception() is not None:
+            self._release(sub, query_id)
+            return
+        if entry is not None and entry.ctx.state.value == "clarify":
+            return
+        self._release(sub, query_id)
 
     def _release(self, sub: str, query_id: str) -> None:
         self._active.pop(query_id, None)
@@ -477,6 +498,9 @@ class AskService:
         if entry.ctx.state.value != "clarify":
             raise ApiError(409, "SEMANTIC_VERSION_CONFLICT", "当前状态不可提交澄清答案")
         entry.task = asyncio.create_task(entry.orchestrator.resume(answer, option_id))
+        entry.task.add_done_callback(
+            lambda task: self._on_task_done(entry.ctx.sub, query_id, task)
+        )
         return entry
 
     async def stream(

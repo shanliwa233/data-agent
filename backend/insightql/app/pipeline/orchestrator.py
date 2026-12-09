@@ -15,6 +15,7 @@ from time import perf_counter
 from typing import Any
 
 from app.core.errors import ApiError
+from app.core.metrics import observe_sql_exec
 from app.core.telemetry import traced
 from app.pipeline.context import QueryContext
 from app.pipeline.ports import (
@@ -98,7 +99,7 @@ class Orchestrator:
                 extra={
                     "event": "pipeline.error",
                     "trace_id": self._ctx.trace_id,
-                    "error": str(exc),
+                    "error": str(exc)[:200],
                 },
             )
             await self._fail_unexpected()
@@ -164,6 +165,10 @@ class Orchestrator:
             await self._deny("当前账号在该数据源上没有可见表", scope.policy_hash)
             return
         self._ctx.scope = scope
+        (
+            self._ctx.allowed_tables,
+            self._ctx.allowed_columns,
+        ) = await self._ports.recall.visible_schema(scope)
         self._transition(State.LINKING)
 
     @traced(SPAN_SCHEMA_LINK)
@@ -172,7 +177,7 @@ class Orchestrator:
         scope = self._ctx.scope
         if scope is None:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据范围缺失")
-        intent = self._ports.intent.analyze(self._ctx.question, self._ctx.clarify_round)
+        intent = self._ports.intent.analyze(self._effective_question(), self._ctx.clarify_round)
         self._ctx.intent = intent
         if intent.needs_clarify:
             self._transition(State.CLARIFY)
@@ -279,10 +284,10 @@ class Orchestrator:
             await self._fail(State.FAILED, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
             return False
         guard_ctx = GuardContext(
-            allowed_tables=[table.name for table in recall.tables],
-            allowed_columns=[
-                column.name for table in recall.tables for column in table.columns
-            ],
+            allowed_tables=self._ctx.allowed_tables
+            or [table.name for table in recall.tables],
+            allowed_columns=self._ctx.allowed_columns
+            or [column.name for table in recall.tables for column in table.columns],
             deny_columns=list(scope.deny_columns),
             row_filter=scope.row_filter,
             max_rows=self._ctx.datasource_max_rows or 5000,
@@ -339,6 +344,7 @@ class Orchestrator:
     async def _execute(self) -> None:
         sql = self._ctx.guard.cleaned_sql if self._ctx.guard else (self._ctx.sql_text or "")
         result = await self._ports.executor.execute(self._ctx, sql)
+        observe_sql_exec(self._ctx.datasource_code, result.duration_ms / 1000.0)
         self._ctx.result = result
         self._ctx.record_step("execute", result.duration_ms)
         self._ctx.events.append(

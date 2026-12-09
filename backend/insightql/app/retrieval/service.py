@@ -457,6 +457,20 @@ class RecallEngine:
             candidates=candidates,
         )
 
+    async def visible_schema(self, scope: DataScope) -> tuple[list[str], list[str]]:
+        """Guard 的表列白名单：按数据范围取全部可见表列，而不是只取 Top 8 召回表。"""
+        bundle = await self.ensure(scope.datasource)
+        allowed = _allowed_tables(scope, bundle.snapshot)
+        denied = set(scope.deny_columns)
+        tables = [table.name for table in allowed.values()]
+        columns = [
+            column.name
+            for table in allowed.values()
+            for column in table.columns
+            if column.name not in denied
+        ]
+        return tables, columns
+
     # -- 打分与裁剪 -------------------------------------------------------
 
     def _expand(self, question: str, terms: list[TermRow]) -> tuple[str, list[str]]:

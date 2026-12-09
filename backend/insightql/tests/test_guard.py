@@ -126,6 +126,21 @@ def test_row_filter_injected_into_where() -> None:
     assert "华东" in result.cleaned_sql
 
 
+def test_row_filter_qualified_on_join_to_avoid_ambiguity() -> None:
+    """JOIN 且两表都有 region 时，过滤条件必须落到主表别名，否则数据库报 ambiguous。"""
+    result = check(
+        "SELECT d.gmv FROM dws_sales d JOIN dim_region r ON d.region_id = r.id",
+        _ctx(
+            tables=("dws_sales", "dim_region"),
+            columns=("gmv", "region", "region_id", "id"),
+            row_filter="region = '华东'",
+        ),
+    )
+    assert result.passed
+    assert "d.region = '华东'" in result.cleaned_sql
+    assert "WHERE region = '华东'" not in result.cleaned_sql
+
+
 def test_row_filter_invalid_rejected() -> None:
     result = check(
         "SELECT gmv FROM dws_sales",
@@ -170,7 +185,7 @@ def test_original_or_is_parenthesized_before_and() -> None:
         _ctx(row_filter="region = '华东'"),
     )
     assert result.passed
-    assert "(gmv > 0 OR region = '华南') AND region = '华东'" in result.cleaned_sql
+    assert "(gmv > 0 OR region = '华南') AND dws_sales.region = '华东'" in result.cleaned_sql
     assert result.filters_applied == 1
 
 

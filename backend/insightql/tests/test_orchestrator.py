@@ -76,6 +76,13 @@ class FakeRecall:
     ) -> RecallContext:
         return _recall()
 
+    async def visible_schema(self, scope: DataScope) -> tuple[list[str], list[str]]:
+        recall = _recall()
+        return (
+            [table.name for table in recall.tables],
+            [column.name for table in recall.tables for column in table.columns],
+        )
+
 
 class FakeIntent:
     def __init__(self, result: IntentResult) -> None:

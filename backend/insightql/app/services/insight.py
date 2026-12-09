@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Final, TypeGuard
 
 MAX_BULLETS: Final = 3
@@ -53,14 +54,16 @@ class ChartSpec:
         return {"type": self.type, "x": self.x, "y": self.y, "reason": self.reason}
 
 
-def _is_number(value: Any) -> TypeGuard[int | float]:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+def _is_number(value: Any) -> TypeGuard[int | float | Decimal]:
+    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
 
 
 def _numeric_columns(columns: list[str], rows: list[list[object]]) -> list[str]:
     """所有非空取值都是数字的列；用于挑度量。"""
     numeric: list[str] = []
     for index, name in enumerate(columns):
+        if name.lower().endswith("_id") or name.lower() == "id":
+            continue
         values = [row[index] for row in rows if row[index] is not None]
         if values and all(_is_number(value) for value in values):
             numeric.append(name)
@@ -105,7 +108,16 @@ def choose_chart(columns: list[str], rows: list[list[object]]) -> ChartSpec:
         if measure is not None and len(rows) >= 2:
             return ChartSpec("line", time_column, measure, "时间序列趋势")
 
-    dimension = next((name for name in columns if name not in numeric), None)
+    dimension = next(
+        (
+            name
+            for name in columns
+            if name not in numeric and not (name.lower().endswith("_id") or name.lower() == "id")
+        ),
+        None,
+    )
+    if dimension is None:
+        dimension = next((name for name in columns if name not in numeric), None)
     if dimension is None:
         return ChartSpec("table", None, None, "只有度量列，没有可用于分类的维度")
     measure = next((name for name in numeric if name != dimension), None)
@@ -123,6 +135,8 @@ def choose_chart(columns: list[str], rows: list[list[object]]) -> ChartSpec:
 
 
 def _format(value: Any) -> str:
+    if isinstance(value, Decimal):
+        value = float(value)
     if isinstance(value, float):
         if abs(value) >= 100:
             return f"{value:,.0f}"
@@ -183,7 +197,7 @@ def summarize(columns: list[str], rows: list[list[object]]) -> list[str]:
                 prev = series[-2][measure_index]
                 last = series[-1][measure_index]
                 if _is_number(prev) and _is_number(last) and prev != 0:
-                    delta = (last - prev) / abs(prev) * 100
+                    delta = (float(last) - float(prev)) / abs(float(prev)) * 100
                     trend = "上升" if delta >= 0 else "下降"
                     bullets.append(
                         f"环比：{series[-1][time_index]} 较 {series[-2][time_index]} "

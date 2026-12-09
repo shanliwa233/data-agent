@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import functools
+import time
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from typing import Any, TypeVar
@@ -17,6 +18,8 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import Status, StatusCode
+
+from app.core.metrics import observe_step
 
 _SERVICE_NAME = "insightql"
 _initialized = False
@@ -44,17 +47,21 @@ def get_tracer() -> trace.Tracer:
 
 @contextmanager
 def span(name: str, **attributes: Any) -> Iterator[trace.Span]:
-    """业务 span：异常时自动记录异常并把状态置为 ERROR。"""
-    with get_tracer().start_as_current_span(name) as current:
-        for key, value in attributes.items():
-            if value is not None:
-                current.set_attribute(key, value)
-        try:
-            yield current
-        except Exception as exc:
-            current.record_exception(exc)
-            current.set_status(Status(StatusCode.ERROR, str(exc)))
-            raise
+    """业务 span：异常时自动记录异常并把状态置为 ERROR；正常/异常都记 step 耗时。"""
+    started = time.perf_counter()
+    try:
+        with get_tracer().start_as_current_span(name) as current:
+            for key, value in attributes.items():
+                if value is not None:
+                    current.set_attribute(key, value)
+            try:
+                yield current
+            except Exception as exc:
+                current.record_exception(exc)
+                current.set_status(Status(StatusCode.ERROR, str(exc)))
+                raise
+    finally:
+        observe_step(name, time.perf_counter() - started)
 
 
 def mark_error(current: trace.Span, code: str) -> None:

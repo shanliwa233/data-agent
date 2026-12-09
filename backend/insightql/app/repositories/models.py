@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -75,7 +76,7 @@ async def ensure_model_seed(
                 "endpoint": model.endpoint,
                 "model_name": model.model_name,
                 "capability": model.capability,
-                "params": cast(Any, model.params),
+                "params": json.dumps(cast(Any, model.params), ensure_ascii=False),
                 "timeout_ms": model.timeout_ms,
                 "secret_ref": model.secret_ref,
             },
