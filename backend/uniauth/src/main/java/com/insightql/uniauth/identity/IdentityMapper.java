@@ -57,4 +57,12 @@ public interface IdentityMapper {
             WHERE user_role.user_id = #{userId} AND role.status = 1
             """)
     List<String> findRoleCodes(@Param("userId") long userId);
+
+    /** 登录成功回写最近登录时间：管理台「最近登录」列直接读这一列。 */
+    @org.apache.ibatis.annotations.Update("""
+            UPDATE uniauth."user"
+            SET last_login_at = now()
+            WHERE sub = #{sub}
+            """)
+    int touchLastLogin(@Param("sub") String sub);
 }

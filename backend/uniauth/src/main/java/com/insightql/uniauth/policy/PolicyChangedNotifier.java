@@ -2,6 +2,7 @@ package com.insightql.uniauth.policy;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -58,10 +59,13 @@ public class PolicyChangedNotifier {
 
     private void dispatch(PendingEvent event) {
         try {
-            Map<String, Object> body = Map.of(
-                    "event", "policy.changed",
-                    "app", event.app(),
-                    "policy_hash", event.policyHash());
+            // 组织移动等场景没有单一 policy_hash，用可空 Map 组装，避免 Map.of 拒收 null
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("event", "policy.changed");
+            body.put("app", event.app());
+            if (event.policyHash() != null) {
+                body.put("policy_hash", event.policyHash());
+            }
             client.post()
                     .uri(platformUrl)
                     .header("X-Webhook-Token", token)

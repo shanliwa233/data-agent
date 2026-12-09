@@ -10,6 +10,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 /**
@@ -47,7 +49,14 @@ public class DefaultSecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor(entryPoint, new AntPathRequestMatcher("/oauth/**"))
                         .defaultAuthenticationEntryPointFor(entryPoint, new AntPathRequestMatcher("/api/**")))
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/oauth/logout"))
+                .csrf(csrf -> csrf
+                        // 管理台是同源 SPA：令牌放 Cookie（非 HttpOnly）+ X-XSRF-TOKEN 头，
+                        // 用明文 handler 保证「Cookie 值 == 请求头值」，不开 BREACH 的 XOR 编码
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        // 令牌型接口（平台带 Bearer 调用）与登录/登出不走 CSRF；/api/v1/admin/** 保持开启
+                        .ignoringRequestMatchers("/oauth/**", "/api/v1/authz/**", "/api/v1/data-scope",
+                                "/api/v1/audit/**", "/webhooks/**", "/login", "/logout"))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/login?logout"))

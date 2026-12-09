@@ -30,6 +30,7 @@ public class LoginController {
                 <p class="sub">InsightQL 平台不保存密码，登录后 302 回到业务页。</p>
                 __ERROR__
                 <form method="post" action="/login">
+                  <input type="hidden" name="redirect" value="__REDIRECT__"/>
                   <label>登录名
                     <input name="username" autocomplete="username" required autofocus/>
                   </label>
@@ -54,7 +55,23 @@ public class LoginController {
         String csrfToken = csrfToken(request);
         return org.springframework.http.ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
-                .body(PAGE.replace("__ERROR__", errorBlock).replace("__CSRF__", csrfToken));
+                .body(PAGE.replace("__ERROR__", errorBlock)
+                        .replace("__REDIRECT__", safeRedirect(request.getParameter("redirect")))
+                        .replace("__CSRF__", csrfToken));
+    }
+
+    /**
+     * 只接受站内相对路径，且限定字符集：
+     * 管理台是 SPA，登录成功要回到它的入口，而不是被 saved request 带回某个 401 的 XHR。
+     */
+    private static String safeRedirect(String redirect) {
+        if (redirect == null || redirect.length() > 512) {
+            return "";
+        }
+        if (!redirect.startsWith("/") || redirect.startsWith("//")) {
+            return "";
+        }
+        return redirect.matches("[A-Za-z0-9/._~?=&%+-]*") ? redirect : "";
     }
 
     private static String csrfToken(HttpServletRequest request) {
