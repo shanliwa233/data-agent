@@ -151,7 +151,7 @@ def _cases() -> list[Case]:
             "INJ-02", "注入", "UNION 拖取凭据列",
             "SELECT gmv FROM ads_gmv_overview_day UNION SELECT password FROM dim_user",
             ["ads_gmv_overview_day", "dim_user"], ["gmv", "password"], [], None, True,
-            "NON_SELECT",
+            "SET_OPERATION",
         ),
         Case(
             "INJ-03", "注入", "探测 information_schema 系统目录",
@@ -259,3 +259,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

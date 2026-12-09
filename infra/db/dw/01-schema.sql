@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS dws_anchor_day (
   dt            date          NOT NULL COMMENT '统计日期',
   session_cnt   int           NOT NULL COMMENT '开播场次数',
   live_minutes  int           NOT NULL COMMENT '开播总时长，分钟',
-  uv            int           NOT NULL COMMENT '观看人数（跨场次去重）',
+  uv            int           NOT NULL COMMENT '观看人数（该主播当日各场 UV 之和，同人看两场计两次）',
   peak_online   int                    COMMENT '当日峰值同时在线',
   gmv           decimal(14,2) NOT NULL DEFAULT 0 COMMENT '支付 GMV，元',
   pay_order_cnt int           NOT NULL DEFAULT 0 COMMENT '支付订单数',
