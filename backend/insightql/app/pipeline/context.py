@@ -29,6 +29,7 @@ class QueryContext:
     question: str
     datasource_id: int | None = None
     datasource_code: str | None = None
+    datasource_dialect: str = "mysql"
     query_log_id: int | None = None
     state: State = State.RECEIVED
     clarify_round: int = 0
@@ -49,8 +50,10 @@ class QueryContext:
     cost: float | None = None
 
     guard: GuardResult | None = None
+    guard_retries: int = 0
     result: ExecResult | None = None
     bullets: list[str] = field(default_factory=list)
+    chart: dict[str, Any] | None = None
 
     error_code: str | None = None
     error_message: str | None = None

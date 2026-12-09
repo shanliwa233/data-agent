@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+from typing import Any
 
 from app.clients.authz import DataScope
 from app.core.errors import ApiError
@@ -85,24 +86,44 @@ class FakeIntent:
 
 
 class FakeGenerator:
+    def __init__(self, repairs: list[str] | None = None) -> None:
+        self._repairs = list(repairs) if repairs else []
+        self.repair_calls: list[tuple[int, str]] = []
+
     async def generate(self, ctx: QueryContext) -> GeneratedSql:
         return GeneratedSql(
             sql="SELECT gmv FROM dws_sales LIMIT 100",
             model_code="sql-v3",
-            prompt_version="sql_generate@v1",
+            prompt_version="sql_generate@v2",
+        )
+
+    async def repair(self, ctx: QueryContext, request: Any) -> GeneratedSql:
+        self.repair_calls.append((request.attempt, request.error_code))
+        sql = self._repairs.pop(0) if self._repairs else "SELECT gmv FROM dws_sales LIMIT 100"
+        return GeneratedSql(
+            sql=sql,
+            model_code="sql-v3",
+            prompt_version="sql_fix@v2",
         )
 
 
 class FakeGuard:
-    def __init__(self, result: GuardResult) -> None:
-        self._result = result
+    def __init__(self, *results: GuardResult) -> None:
+        self._results = list(results)
 
     def check(self, sql: str, guard_ctx: GuardContext) -> GuardResult:
-        return self._result
+        if len(self._results) > 1:
+            return self._results.pop(0)
+        return self._results[0]
 
 
 class FakeExec:
+    def __init__(self, failures: list[ApiError] | None = None) -> None:
+        self._failures = list(failures) if failures else []
+
     async def execute(self, ctx: QueryContext, sql: str) -> ExecResult:
+        if self._failures:
+            raise self._failures.pop(0)
         return ExecResult(
             columns=["gmv"], rows=[[100]], row_count=1, truncated=False, duration_ms=5
         )
@@ -111,6 +132,9 @@ class FakeExec:
 class FakeInsight:
     def summarize(self, columns: list[str], rows: list[list[object]]) -> list[str]:
         return ["返回 1 行"]
+
+    def chart(self, columns: list[str], rows: list[list[object]]) -> dict[str, object]:
+        return {"type": "kpi", "x": None, "y": "gmv", "reason": "单值结果"}
 
 
 def _ctx() -> QueryContext:
@@ -153,6 +177,8 @@ def test_happy_path_emits_frames_in_order() -> None:
     assert ctx.result.row_count == 1
     assert audit.events == [("terminal", "success", None)]
     assert ctx.error_code is None
+    done = ctx.events.replay_after(0)[-1]
+    assert done.payload["chart"]["type"] == "kpi"
 
 
 def test_denied_branch_records_deny_and_error_frame() -> None:
@@ -179,6 +205,52 @@ def test_guard_blocked_fails_with_rule_and_audit() -> None:
     assert audit.events[0][0] == "blocked"
     guard_frame = next(f for f in ctx.events.replay_after(0) if f.event == "guard")
     assert guard_frame.payload["passed"] is False
+    error_frame = next(f for f in ctx.events.replay_after(0) if f.event == "error")
+    assert len(error_frame.payload["details"]["hints"]) == 3
+    assert error_frame.payload["details"]["fix_attempts"] == 2
+
+
+def test_guard_block_then_fix_succeeds() -> None:
+    """第一次被拦 → 回灌 sql_fix 一次 → 第二次通过，主链路继续到 DONE。"""
+    audit = FakeAudit()
+    blocked = GuardResult(passed=False, rule="STAR_COLUMN", cleaned_sql="")
+    passed = GuardResult(passed=True, rule=None, cleaned_sql="SELECT gmv FROM dws_sales LIMIT 100")
+    generator = FakeGenerator(repairs=["SELECT gmv FROM dws_sales LIMIT 100"])
+    ports = _ports(audit, guard=FakeGuard(blocked, passed), generator=generator)
+    ctx = asyncio.run(Orchestrator(_ctx(), ports).run())
+
+    assert ctx.state is State.DONE
+    assert ctx.guard_retries == 1
+    assert generator.repair_calls == [(1, "GUARD_BLOCK")]
+    assert [f.event for f in ctx.events.replay_after(0)].count("guard") == 2
+
+
+def test_execute_rejected_then_fix_succeeds() -> None:
+    """执行预检失败（SQL_REJECTED）属 SQL 自身问题，修正一次后应成功。"""
+    audit = FakeAudit()
+    generator = FakeGenerator(
+        repairs=["SELECT gmv FROM dws_sales WHERE dt >= '2026-12-01' LIMIT 100"]
+    )
+    executor = FakeExec(failures=[ApiError(422, "SQL_REJECTED", "EXPLAIN 失败")])
+    ports = _ports(audit, generator=generator, executor=executor)
+    ctx = asyncio.run(Orchestrator(_ctx(), ports).run())
+
+    assert ctx.state is State.DONE
+    assert generator.repair_calls == [(1, "SQL_REJECTED")]
+    assert ctx.guard_retries == 1
+
+
+def test_execute_upstream_error_not_retried() -> None:
+    """连接类故障不进入修正循环，直接按 UPSTREAM_UNAVAILABLE 终态。"""
+    audit = FakeAudit()
+    generator = FakeGenerator()
+    executor = FakeExec(failures=[ApiError(503, "UPSTREAM_UNAVAILABLE", "数据源不可用")])
+    ports = _ports(audit, generator=generator, executor=executor)
+    ctx = asyncio.run(Orchestrator(_ctx(), ports).run())
+
+    assert ctx.state is State.FAILED
+    assert ctx.error_code == "UPSTREAM_UNAVAILABLE"
+    assert generator.repair_calls == []
 
 
 def test_upstream_failure_fails_without_silent_catch() -> None:

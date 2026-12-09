@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.prompt_render import ALLOWED_VARIABLES, TEMPLATE_CODES
-from app.services.prompt_templates import builtin_content
+from app.services.prompt_templates import builtin_content, legacy_content
 
 _TEMPLATE_STAGE: dict[str, str] = {
     "intent": "intent",
@@ -119,6 +119,56 @@ async def ensure_prompt_seed(session: AsyncSession, created_by: str) -> None:
                     "created_by": created_by,
                 },
             )
+        await _upgrade_untouched_v1(session, template_id, code, created_by)
+
+
+async def _upgrade_untouched_v1(
+    session: AsyncSession, template_id: int, code: str, created_by: str
+) -> None:
+    """把仍停留在 v1 原文的模板升到当前内置版本（P1-19）。
+
+    只升「内容与 v1 原文一致」的模板：人工改过并发布的版本一律不动，
+    避免每次启动把管理台的选择覆盖回内置正文。
+    """
+    legacy = legacy_content(code)
+    if legacy is None:
+        return
+    result = await session.execute(
+        text(
+            """
+            SELECT version, content FROM t2sql.prompt_version
+            WHERE template_id = :template_id AND status = 'published'
+            ORDER BY version DESC
+            LIMIT 1
+            """
+        ),
+        {"template_id": template_id},
+    )
+    row = result.first()
+    if row is None:
+        return
+    latest, content = int(row[0]), str(row[1])
+    target = builtin_content(code)
+    if content == target or content.strip() != legacy.strip():
+        return
+    await session.execute(
+        text(
+            """
+            INSERT INTO t2sql.prompt_version (
+                template_id, version, content, variables, status, created_by, published_at
+            ) VALUES (
+                :template_id, :version, :content, :variables, 'published', :created_by, now()
+            )
+            """
+        ),
+        {
+            "template_id": template_id,
+            "version": latest + 1,
+            "content": target,
+            "variables": sorted(ALLOWED_VARIABLES),
+            "created_by": created_by,
+        },
+    )
 
 
 async def load_published(

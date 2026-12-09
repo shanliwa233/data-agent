@@ -72,6 +72,22 @@ def unknown_variables(code: str, content: str) -> frozenset[str]:
     return frozenset(referenced) - ALLOWED_VARIABLES
 
 
+def ensure_variable_set(
+    code: str, version: str, variables: dict[str, Any]
+) -> None:
+    """变量集合必须恰好是 8 个白名单键：缺一个（StrictUndefined 半成品）或多一个（塞私货）
+    都在渲染前失败。模板本身用不到的变量由装配层填占位，不允许直接省略。"""
+    keys = set(variables)
+    missing = ALLOWED_VARIABLES - keys
+    extra = keys - ALLOWED_VARIABLES
+    if missing or extra:
+        raise PromptRenderError(
+            code,
+            version,
+            f"变量集合不合法：缺少 {sorted(missing)}，多余 {sorted(extra)}",
+        )
+
+
 def render_template(
     code: str,
     version: str,
@@ -80,7 +96,7 @@ def render_template(
 ) -> RenderedPrompt:
     """渲染单条模板。
 
-    顺序：先查越权变量 → 再渲染（StrictUndefined 拦住未定义取值）。
+    顺序：越权变量 → 变量集合 → 渲染（StrictUndefined 拦住未定义取值）。
     任一步失败都抛 `PromptRenderError`，不吞异常、不补默认值。
     """
     unknown = unknown_variables(code, content)
@@ -88,6 +104,7 @@ def render_template(
         raise PromptRenderError(
             code, version, f"模板引用了白名单外变量：{sorted(unknown)}"
         )
+    ensure_variable_set(code, version, variables)
 
     env = _build_env()
     try:

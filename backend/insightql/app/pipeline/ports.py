@@ -49,9 +49,22 @@ class GeneratedSql:
     cost: float = 0.0
 
 
+@dataclass(frozen=True)
+class RepairRequest:
+    """一次自修正的输入：上一版 SQL 与失败原因（Guard 规则或执行错误码）。"""
+
+    sql: str
+    error_code: str
+    error_message: str
+    attempt: int
+
+
 class SqlGenPort(Protocol):
     async def generate(self, ctx: QueryContext) -> GeneratedSql:
         """按召回上下文与权限条件生成一条只读 SQL。"""
+
+    async def repair(self, ctx: QueryContext, request: RepairRequest) -> GeneratedSql:
+        """把失败原因回灌 `sql_fix` 模板，重生成一版；失败由实现方抛 ApiError。"""
 
 
 class GuardPort(Protocol):
@@ -67,6 +80,9 @@ class ExecPort(Protocol):
 class InsightPort(Protocol):
     def summarize(self, columns: list[str], rows: list[list[Any]]) -> list[str]:
         """生成不超过 3 条事实结论；失败由编排器兜底，不影响表格。"""
+
+    def chart(self, columns: list[str], rows: list[list[Any]]) -> dict[str, Any]:
+        """图表配置 `{"type","x","y","reason"}`；无法选型返回 `type=table`。"""
 
 
 class AuditPort(Protocol):

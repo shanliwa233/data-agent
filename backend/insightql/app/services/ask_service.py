@@ -24,21 +24,26 @@ from app.core.permissions import PERMISSION_CHAT_ASK
 from app.pipeline.context import QueryContext
 from app.pipeline.events import EventFrame, EventLog
 from app.pipeline.orchestrator import Orchestrator, Ports
-from app.pipeline.ports import GeneratedSql
+from app.pipeline.ports import GeneratedSql, RepairRequest
 from app.repositories import datasources as ds_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
 from app.repositories.semantic import TermRow
 from app.retrieval.service import RecallEngine
 from app.schemas.ask import QueryResultOut
-from app.schemas.semantic import MdlDocument
 from app.services import intent as intent_service
 from app.services.executor import ExecResult, ReadOnlyExecutor
 from app.services.guard import GuardContext, GuardResult
 from app.services.guard import check as guard_check
+from app.services.insight import choose_chart
 from app.services.insight import summarize as insight_summarize
 from app.services.model_registry import ModelConfig, ModelRegistry
 from app.services.prompt_service import PromptService
+from app.services.prompt_variables import (
+    fix_variables,
+    generate_variables,
+    history_block,
+)
 from app.services.recall import RecallContext
 from app.services.semantic_service import SemanticService
 
@@ -58,16 +63,6 @@ def _estimate_cost(model: ModelConfig, tokens_in: int, tokens_out: int) -> float
     price_in = float(model.params.get("price_in_per_1k", 0) or 0)
     price_out = float(model.params.get("price_out_per_1k", 0) or 0)
     return round(tokens_in / 1000 * price_in + tokens_out / 1000 * price_out, 6)
-
-
-def _metrics_brief(document: MdlDocument | None) -> str:
-    """把已发布 MDL 的指标口径拼成 Prompt 片段；模型只能引用，不能自造聚合。"""
-    if document is None or not document.metrics:
-        return "（未配置指标口径）"
-    return "\n".join(
-        f"- {metric.code}（{metric.name}）: {metric.expr}；口径：{metric.definition}"
-        for metric in document.metrics
-    )
 
 
 def _term_hints(question: str, terms: list[TermRow]) -> tuple[list[str], bool]:
@@ -146,6 +141,15 @@ class _GeneratorAdapter:
         self._semantic = semantic
 
     async def generate(self, ctx: QueryContext) -> GeneratedSql:
+        return await self._compose(ctx, repair=None)
+
+    async def repair(self, ctx: QueryContext, request: RepairRequest) -> GeneratedSql:
+        return await self._compose(ctx, repair=request)
+
+    async def _compose(
+        self, ctx: QueryContext, repair: RepairRequest | None
+    ) -> GeneratedSql:
+        """生成与自修正共用一条装配路径：同上下文、同模型路由、同成本口径。"""
         if ctx.recall is None or ctx.scope is None:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
         datasource_code = ctx.datasource_code or ""
@@ -157,24 +161,35 @@ class _GeneratorAdapter:
         model = self._registry.route(
             ctx.recall.table_count, ctx.recall.column_count, hit_metric=hit_metric
         )
-        metrics_text = (
-            ctx.recall.metrics_brief()
-            if ctx.recall.metrics
-            else _metrics_brief(mdl.document if mdl else None)
-        )
-        if hints:
-            metrics_text = f"{metrics_text}\n术语归一：{'；'.join(hints)}"
-        variables = {
-            "question": ctx.question,
-            "dialect": "mysql",
-            "schema": ctx.recall.schema_brief(),
-            "metrics": metrics_text,
-            "row_filter": ctx.scope.row_filter or "无额外行级条件",
-            "deny_columns": ", ".join(ctx.scope.deny_columns) or "无",
-            "examples": ctx.recall.examples_brief(),
-            "history": "（首轮，无历史）",
-        }
-        rendered = await self._prompts.render("sql_generate", variables)
+        history = history_block(ctx.question, ctx.clarify_answer)
+        document = mdl.document if mdl else None
+        if repair is None:
+            code = "sql_generate"
+            variables = generate_variables(
+                question=ctx.question,
+                dialect=ctx.datasource_dialect,
+                recall=ctx.recall,
+                scope=ctx.scope,
+                document=document,
+                term_hints=hints,
+                history=history,
+            )
+        else:
+            code = "sql_fix"
+            variables = fix_variables(
+                question=ctx.question,
+                dialect=ctx.datasource_dialect,
+                sql=repair.sql,
+                error_code=repair.error_code,
+                error_message=repair.error_message,
+                attempt=repair.attempt,
+                recall=ctx.recall,
+                scope=ctx.scope,
+                document=document,
+                term_hints=hints,
+                history=history,
+            )
+        rendered = await self._prompts.render(code, variables)
         completion = await self._complete_with_fallback(model, rendered.text, ctx)
         return GeneratedSql(
             sql=_strip_fence(completion.text),
@@ -226,6 +241,9 @@ class _InsightAdapter:
     def summarize(self, columns: list[str], rows: list[list[Any]]) -> list[str]:
         return insight_summarize(columns, rows)
 
+    def chart(self, columns: list[str], rows: list[list[Any]]) -> dict[str, Any]:
+        return choose_chart(columns, rows).to_dict()
+
 
 class _AuditAdapter:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
@@ -268,6 +286,7 @@ class _AuditAdapter:
                     "rows_returned": ctx.result.row_count if ctx.result else 0,
                     "policy_hash": ctx.scope.policy_hash if ctx.scope else None,
                     "mdl_version": ctx.mdl_version,
+                    "guard_retries": ctx.guard_retries,
                     "trace_id": ctx.trace_id,
                     "status": status,
                     "occurred_at": datetime.now(UTC).isoformat(),
@@ -413,6 +432,7 @@ class AskService:
             question=question,
             datasource_id=datasource.id,
             datasource_code=datasource.code,
+            datasource_dialect=datasource.db_type or "mysql",
         )
         async with self._session_factory() as session:
             ctx.query_log_id = await query_repo.insert_query_log(
@@ -499,12 +519,25 @@ class AskService:
         )
 
     async def history_list(
-        self, sub: str, limit: int = 20, before_id: int | None = None
+        self,
+        sub: str,
+        limit: int = 20,
+        before_id: int | None = None,
+        *,
+        statuses: list[str] | None = None,
+        from_date: str | None = None,
+        to_date: str | None = None,
     ) -> list[dict[str, Any]]:
-        """历史列表：只取本人记录，按主键倒序游标分页。"""
+        """历史列表：按主体过滤，按主键倒序游标分页；筛选条件见 `list_query_logs`。"""
         async with self._session_factory() as session:
             return await query_repo.list_query_logs(
-                session, subject_id=sub, limit=limit, before_id=before_id
+                session,
+                subject_id=sub,
+                limit=limit,
+                before_id=before_id,
+                statuses=statuses,
+                from_date=from_date,
+                to_date=to_date,
             )
 
     async def history_detail(self, sub: str, query_id: str) -> dict[str, Any]:

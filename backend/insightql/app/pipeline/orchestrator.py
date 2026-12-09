@@ -20,10 +20,12 @@ from app.pipeline.ports import (
     AuditPort,
     AuthzPort,
     ExecPort,
+    GeneratedSql,
     GuardPort,
     InsightPort,
     IntentPort,
     RecallPort,
+    RepairRequest,
     SqlGenPort,
 )
 from app.pipeline.states import TERMINAL_STATES, State
@@ -32,6 +34,16 @@ from app.services.guard import GuardContext
 logger = logging.getLogger(__name__)
 
 SpanHook = Callable[[str, str | None, str | None], None]
+
+#: 自修正上限：Guard 拦截或执行预检失败后最多重生成 2 次（docs/02 §6.5）。
+MAX_FIX_ATTEMPTS = 2
+
+#: 修正耗尽后的三个可能原因：给用户可执行的方向，而不是「查询失败」四个字。
+FIX_HINTS: tuple[str, ...] = (
+    "时间范围过大：补充或收窄 dt 条件",
+    "口径不存在：确认指标是否已在语义层登记",
+    "字段无权限：当前账号可见列不含该字段，可在历史记录页申请权限",
+)
 
 
 @dataclass(frozen=True)
@@ -117,10 +129,11 @@ class Orchestrator:
         if self._ctx.state is State.CLARIFY:
             return
         await self._generate()
-        await self._guard()
+        if not await self._guard_with_fix():
+            return
+        await self._execute_with_fix()
         if self._ctx.state is State.FAILED:
             return
-        await self._execute()
         await self._answer()
 
     # -- 节点 -------------------------------------------------------------
@@ -189,12 +202,19 @@ class Orchestrator:
         )
         if recall.need_clarify:
             # 置信度 < 0.5：先反问，不带着猜测去生成（docs/02 §5.4）。
+            # 前端按 `string[]` 渲染并原样回传补充文本，这里只给可读标签，不带 id。
             self._transition(State.CLARIFY)
+            labels: list[str] = []
+            for item in recall.candidates or []:
+                label = item.get("label") if isinstance(item, dict) else item
+                text = str(label or "").strip()
+                if text:
+                    labels.append(text)
             self._ctx.events.append(
                 "clarify",
                 {
                     "question": "你更想看哪张表的数据？",
-                    "options": recall.candidates,
+                    "options": labels,
                     "missing": ["table"],
                     "confidence": recall.confidence,
                     "round": self._ctx.clarify_round + 1,
@@ -211,15 +231,7 @@ class Orchestrator:
         self._transition(State.GENERATING)
         started = perf_counter()
         generated = await self._ports.generator.generate(self._ctx)
-        self._ctx.sql_text = generated.sql
-        self._ctx.model_code = generated.model_code
-        self._ctx.prompt_version = generated.prompt_version
-        self._ctx.tokens_in = generated.tokens_in
-        self._ctx.tokens_out = generated.tokens_out
-        self._ctx.cost = generated.cost
-        from app.core.fingerprint import sql_fingerprint
-
-        self._ctx.sql_fingerprint = sql_fingerprint(generated.sql)
+        self._apply_generated(generated)
         self._ctx.record_step("generate", int((perf_counter() - started) * 1000))
         self._ctx.events.append(
             "generate",
@@ -232,19 +244,35 @@ class Orchestrator:
         )
         self._transition(State.GUARDING)
 
-    async def _guard(self) -> None:
+    def _apply_generated(self, generated: GeneratedSql) -> None:
+        """把模型产出写回上下文；首次生成与自修正走同一条回填路径，避免字段漏写。"""
+        from app.core.fingerprint import sql_fingerprint
+
+        self._ctx.sql_text = generated.sql
+        self._ctx.model_code = generated.model_code
+        self._ctx.prompt_version = generated.prompt_version
+        self._ctx.tokens_in = generated.tokens_in
+        self._ctx.tokens_out = generated.tokens_out
+        self._ctx.cost = generated.cost
+        self._ctx.sql_fingerprint = sql_fingerprint(generated.sql)
+
+    async def _guard_once(self) -> bool:
+        """跑一次 Guard 并把结果落到上下文；通过时推进到 `executing`。"""
         started = perf_counter()
         recall = self._ctx.recall
         scope = self._ctx.scope
         if recall is None or scope is None:
             await self._fail(State.FAILED, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
-            return
+            return False
         guard_ctx = GuardContext(
             allowed_tables=[table.name for table in recall.tables],
-            allowed_columns=[column.name for table in recall.tables for column in table.columns],
+            allowed_columns=[
+                column.name for table in recall.tables for column in table.columns
+            ],
             deny_columns=list(scope.deny_columns),
             row_filter=scope.row_filter,
             max_rows=self._ctx.datasource_max_rows or 5000,
+            dialect=self._ctx.datasource_dialect,
         )
         result = self._ports.guard.check(self._ctx.sql_text or "", guard_ctx)
         self._ctx.guard = result
@@ -255,19 +283,43 @@ class Orchestrator:
                 "passed": result.passed,
                 "rule": result.rule,
                 "retry_count": result.retry_count,
+                "fix_attempts": self._ctx.guard_retries,
+                "filters_applied": result.filters_applied,
             },
         )
-        if not result.passed:
-            await self._ports.audit.record_blocked(self._ctx, result.rule or "unknown")
-            self._ctx.audit_recorded = True
-            await self._fail(
-                State.FAILED,
-                "SQL_REJECTED",
-                "语句未通过安全校验",
-                details={"rule": result.rule},
-            )
-            return
-        self._transition(State.EXECUTING)
+        if result.passed:
+            self._transition(State.EXECUTING)
+        return result.passed
+
+    async def _guard_with_fix(self) -> bool:
+        """Guard 拦截即回灌 `sql_fix` 修正，最多 2 次；仍失败记 `sql.blocked` 并终态。"""
+        for attempt in range(MAX_FIX_ATTEMPTS + 1):
+            if await self._guard_once():
+                return True
+            if self._ctx.state is State.FAILED:
+                return False
+            if attempt >= MAX_FIX_ATTEMPTS:
+                break
+            rule = self._ctx.guard.rule if self._ctx.guard else "unknown"
+            if not await self._try_repair(
+                "GUARD_BLOCK", f"未通过安全校验：{rule}", attempt + 1
+            ):
+                break
+
+        rule = self._ctx.guard.rule if self._ctx.guard else "unknown"
+        await self._ports.audit.record_blocked(self._ctx, rule or "unknown")
+        self._ctx.audit_recorded = True
+        await self._fail(
+            State.FAILED,
+            "SQL_REJECTED",
+            "语句未通过安全校验",
+            details={
+                "rule": rule,
+                "fix_attempts": self._ctx.guard_retries,
+                "hints": list(FIX_HINTS),
+            },
+        )
+        return False
 
     async def _execute(self) -> None:
         sql = self._ctx.guard.cleaned_sql if self._ctx.guard else (self._ctx.sql_text or "")
@@ -284,6 +336,105 @@ class Orchestrator:
         )
         self._transition(State.ANSWERING)
 
+    async def _execute_with_fix(self) -> None:
+        """执行预检失败属「SQL 自身有问题」，回灌修正；连接类故障直接上抛，不浪费重试。"""
+        for attempt in range(MAX_FIX_ATTEMPTS + 1):
+            try:
+                await self._execute()
+                return
+            except ApiError as exc:
+                if exc.code != "SQL_REJECTED":
+                    raise
+                if attempt >= MAX_FIX_ATTEMPTS:
+                    raise ApiError(
+                        422,
+                        "SQL_REJECTED",
+                        "查询未能通过预检，请补充时间范围或收敛查询条件",
+                        details={
+                            "fix_attempts": self._ctx.guard_retries,
+                            "hints": list(FIX_HINTS),
+                        },
+                    ) from exc
+                if not await self._try_repair("SQL_REJECTED", exc.message, attempt + 1):
+                    raise
+                if not await self._guard_once():
+                    rule = self._ctx.guard.rule if self._ctx.guard else "unknown"
+                    await self._ports.audit.record_blocked(self._ctx, rule or "unknown")
+                    self._ctx.audit_recorded = True
+                    await self._fail(
+                        State.FAILED,
+                        "SQL_REJECTED",
+                        "语句未通过安全校验",
+                        details={"rule": rule, "hints": list(FIX_HINTS)},
+                    )
+                    return
+
+    async def _try_repair(self, code: str, message: str, attempt: int) -> bool:
+        """重生成一版 SQL；模型不可用或模板渲染失败时不中断主链路，交由上层判失败。"""
+        if self._ctx.state is State.EXECUTING:
+            self._transition(State.GUARDING)
+        self._transition(State.GENERATING)
+        started = perf_counter()
+        request = RepairRequest(
+            sql=self._ctx.sql_text or "",
+            error_code=code,
+            error_message=message,
+            attempt=attempt,
+        )
+        try:
+            generated = await self._ports.generator.repair(self._ctx, request)
+        except ApiError as exc:
+            logger.warning(
+                "sql fix unavailable",
+                extra={
+                    "event": "guard.retry",
+                    "trace_id": self._ctx.trace_id,
+                    "attempt": attempt,
+                    "error_code": exc.code,
+                    "error": exc.message,
+                },
+            )
+            return False
+        except Exception as exc:
+            logger.warning(
+                "sql fix failed",
+                extra={
+                    "event": "guard.retry",
+                    "trace_id": self._ctx.trace_id,
+                    "attempt": attempt,
+                    "error": str(exc),
+                },
+            )
+            return False
+
+        self._ctx.guard_retries += 1
+        self._apply_generated(generated)
+        self._ctx.record_step("generate", int((perf_counter() - started) * 1000))
+        self._ctx.events.append(
+            "generate",
+            {
+                "model": generated.model_code,
+                "sql_fingerprint": self._ctx.sql_fingerprint,
+                "mdl_version": self._ctx.mdl_version,
+                "repair_attempt": attempt,
+                "reason": code,
+                "duration_ms": self._ctx.step_ms.get("generate", 0),
+            },
+        )
+        logger.info(
+            "guard.retry",
+            extra={
+                "event": "guard.retry",
+                "trace_id": self._ctx.trace_id,
+                "sub": self._ctx.sub,
+                "attempt": attempt,
+                "reason": code,
+                "sql_fingerprint": self._ctx.sql_fingerprint,
+            },
+        )
+        self._transition(State.GUARDING)
+        return True
+
     async def _answer(self) -> None:
         result = self._ctx.result
         if result is None:
@@ -299,7 +450,10 @@ class Orchestrator:
                 extra={"trace_id": self._ctx.trace_id, "error": str(exc)},
             )
             self._ctx.bullets = []
-        self._ctx.events.append("insight", {"bullets": self._ctx.bullets})
+        self._ctx.chart = self._choose_chart(result.columns, result.rows)
+        self._ctx.events.append(
+            "insight", {"bullets": self._ctx.bullets, "chart": self._ctx.chart}
+        )
 
         self._ctx.events.append(
             "done",
@@ -309,6 +463,7 @@ class Orchestrator:
                 "columns": result.columns,
                 "rows": result.rows,
                 "truncated": result.truncated,
+                "chart": self._ctx.chart,
             },
         )
         self._transition(State.DONE)
@@ -324,6 +479,19 @@ class Orchestrator:
         await self._ports.audit.record_deny(self._ctx, reason)
         self._ctx.audit_recorded = True
         self._emit_error("AUTHZ_DENIED", reason, {"policy_hash": policy_hash})
+
+    def _choose_chart(
+        self, columns: list[str], rows: list[list[object]]
+    ) -> dict[str, Any]:
+        """图表选型失败降级纯表格：洞察与图表都不能拖垮结果返回。"""
+        try:
+            return self._ports.insight.chart(columns, rows)
+        except Exception as exc:
+            logger.warning(
+                "chart selection failed",
+                extra={"trace_id": self._ctx.trace_id, "error": str(exc)},
+            )
+            return {"type": "table", "x": None, "y": None, "reason": "选型失败，降级表格"}
 
     async def _fail(
         self,

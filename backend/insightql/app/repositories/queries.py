@@ -64,13 +64,34 @@ async def list_query_logs(
     subject_id: str,
     limit: int = 20,
     before_id: int | None = None,
+    statuses: list[str] | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
 ) -> list[dict[str, Any]]:
-    """按主体倒序拉历史记录；`before_id` 用于上一页游标，只取本人记录。"""
+    """按主体倒序拉历史记录；`before_id` 用于上一页游标。
+
+    过滤口径（P1-24）：`subject_id` 由路由层决定（本人，或具备 `audit:read` 后查他人）；
+    `statuses` 命中状态白名单；日期按上海时区切日，`to_date` 含当天。
+    """
     conditions = ["subject_id = :subject_id"]
     params: dict[str, Any] = {"subject_id": subject_id, "limit": limit}
     if before_id is not None:
         conditions.append("id < :before_id")
         params["before_id"] = before_id
+    if statuses:
+        # 逐值绑定：text() 不展开列表参数，asyncpg 下 `ANY(:list)` 会报类型错。
+        placeholders = ", ".join(f":status_{index}" for index in range(len(statuses)))
+        conditions.append(f"status IN ({placeholders})")
+        for index, value in enumerate(statuses):
+            params[f"status_{index}"] = value
+    if from_date:
+        conditions.append("created_at >= CAST(:from_date AS date AT TIME ZONE 'Asia/Shanghai')")
+        params["from_date"] = from_date
+    if to_date:
+        conditions.append(
+            "created_at < CAST(:to_date AS date AT TIME ZONE 'Asia/Shanghai') + interval '1 day'"
+        )
+        params["to_date"] = to_date
     rows = (
         await session.execute(
             text(

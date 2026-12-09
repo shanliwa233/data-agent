@@ -13,8 +13,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from app.api.deps import get_ask_service, get_auth
+from app.api.deps import get_ask_service, get_auth, get_authz_client
+from app.clients.authz import AuthzClient
+from app.core.errors import ApiError
 from app.core.middleware import AuthContext
+from app.core.permissions import PERMISSION_AUDIT_READ
 from app.schemas.ask import (
     AskAccepted,
     AskRequest,
@@ -117,10 +120,40 @@ async def clarify(
 async def query_list(
     auth: _Auth,
     ask_service: _AskService,
+    authz: Annotated[AuthzClient, Depends(get_authz_client)],
     limit: int = 20,
     before_id: int | None = None,
+    status: str | None = None,
+    subject: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
 ) -> QueryLogListOut:
-    rows = await ask_service.history_list(auth.sub, limit=limit, before_id=before_id)
+    """历史列表：本人记录默认可见；查他人需要 `text2sql:audit:read`。
+
+    状态用逗号分隔（如 `success,failed`），日期为 `YYYY-MM-DD`，按上海时区切日。
+    """
+    target = auth.sub
+    if subject and subject.strip() and subject.strip() != auth.sub:
+        results, policy_hash = await authz.batch_check(
+            auth.sub, [PERMISSION_AUDIT_READ], auth.token
+        )
+        if not results[0]:
+            raise ApiError(
+                403,
+                "AUTHZ_DENIED",
+                "查看他人历史需要 text2sql:audit:read 权限点",
+                details={"policy_hash": policy_hash, "permission": PERMISSION_AUDIT_READ},
+            )
+        target = subject.strip()
+    statuses = [item.strip() for item in (status or "").split(",") if item.strip()]
+    rows = await ask_service.history_list(
+        target,
+        limit=limit,
+        before_id=before_id,
+        statuses=statuses or None,
+        from_date=from_date or None,
+        to_date=to_date or None,
+    )
     items = [
         QueryLogItem(
             query_id=row["id"],
