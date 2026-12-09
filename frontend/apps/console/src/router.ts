@@ -45,6 +45,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "工作台", nav: true },
       },
       {
+        path: "semantic",
+        name: "semantic",
+        component: () => import("./views/SemanticView.vue"),
+        meta: { title: "语义模型", nav: true, perm: PERMISSIONS.semanticEdit },
+      },
+      {
+        path: "knowledge",
+        name: "knowledge",
+        component: () => import("./views/KnowledgeView.vue"),
+        meta: { title: "知识库", nav: true, perm: PERMISSIONS.knowledgeManage },
+      },
+      {
         path: "datasources",
         name: "datasources",
         component: () => import("./views/DatasourcesView.vue"),

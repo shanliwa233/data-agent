@@ -1,11 +1,118 @@
 <script setup lang="ts">
 import { BRAND } from "@insightql/ui";
+import { onMounted, ref } from "vue";
+
+import { getMe, type Me } from "./api";
+import OrgView from "./views/OrgView.vue";
+import RoleView from "./views/RoleView.vue";
+import UserView from "./views/UserView.vue";
+
+type TabKey = "users" | "orgs" | "roles";
+
+const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
+  { key: "users", label: "用户" },
+  { key: "orgs", label: "组织" },
+  { key: "roles", label: "角色" },
+];
+
+const me = ref<Me | null>(null);
+const active = ref<TabKey>("users");
+const loading = ref(true);
+const error = ref("");
+
+async function loadMe(): Promise<void> {
+  loading.value = true;
+  error.value = "";
+  try {
+    me.value = await getMe();
+  } catch (exception) {
+    error.value = (exception as Error).message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function logout(): Promise<void> {
+  try {
+    await fetch("/logout", { method: "POST", credentials: "include" });
+  } finally {
+    window.location.href = "/login?logout";
+  }
+}
+
+onMounted(() => {
+  void loadMe();
+});
 </script>
 
 <template>
-  <main style="font-family: sans-serif; padding: 48px; line-height: 1.7">
-    <h1>{{ BRAND }} 认证管理台</h1>
-    <p>P1 交付：用户、角色、权限点、数据策略、审计查询等 8 页（见 docs/02 第 11 章）。</p>
-    <p>W1 仅保留工程骨架与构建链路，未实现页面；认证中心本体在 8081，管理台数据由 <code>/api/v1</code> 提供。</p>
-  </main>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-brand">
+        <strong>{{ BRAND }} 认证管理台</strong>
+        <span>用户 / 组织 / 角色 · 认证中心唯一身份源</span>
+      </div>
+      <div class="app-user">
+        <template v-if="me">
+          <span>{{ me.display_name || me.login_name }}（{{ me.sub }}）</span>
+          <span class="mono">{{ me.org_path }}</span>
+          <button
+            class="btn"
+            @click="logout()"
+          >
+            退出
+          </button>
+        </template>
+        <span
+          v-else-if="loading"
+          class="muted"
+        >正在校验会话…</span>
+      </div>
+    </header>
+
+    <nav class="app-tabs">
+      <button
+        v-for="tab in TABS"
+        :key="tab.key"
+        class="app-tab"
+        :class="{ 'is-active': active === tab.key }"
+        @click="active = tab.key"
+      >
+        {{ tab.label }}
+      </button>
+    </nav>
+
+    <main class="app-main">
+      <p
+        v-if="error"
+        class="notice notice-error"
+      >
+        {{ error }}
+        <a
+          class="btn-link login-link"
+          href="/login"
+        >去登录</a>
+      </p>
+
+      <template v-else-if="me && !me.admin">
+        <p class="notice notice-warn">
+          当前账号（{{ me.sub }}）没有 <code class="mono">text2sql:admin</code> 权限点，不能进入管理台。
+          如需管理权限，请联系平台管理员在「角色」页授予。
+        </p>
+      </template>
+
+      <template v-else-if="me">
+        <UserView v-if="active === 'users'" />
+        <OrgView v-else-if="active === 'orgs'" />
+        <RoleView v-else />
+      </template>
+
+      <p
+        v-else-if="!loading"
+        class="empty"
+      >
+        会话失效，请重新登录
+      </p>
+    </main>
+  </div>
 </template>
