@@ -17,7 +17,7 @@
 | Vite | 7.x | 构建，产物纯静态 |
 | Vue Router | 4.5.x | 路由 `meta.perm` 驱动菜单与守卫 |
 | Pinia | 3.x | 仅放会话、权限点、UI 偏好 |
-| Element Plus | 2.9.x | 表格、表单、抽屉、日期选择 |
+| Element Plus | 2.14.x | 表格、表单、抽屉、日期选择；按需引入，见 §11 |
 | ECharts | 5.6.x | Text2Chart 图表 |
 | Axios | 1.7.x | HTTP；401 统一跳认证中心，403 统一提示申请权限 |
 | pnpm / Node.js | 10.x / 22 LTS | 构建环境，不进生产镜像 |
@@ -106,7 +106,7 @@ frontend/
 ## 5. 权限点与能力判定
 
 - 权限码集中定义在 `packages/auth/permissions.ts`，与认证中心注册的 11 个一一对应；禁止在组件里写字符串字面量。
-- 登录后调一次 `POST /api/v1/authz/batch-check` 批量取全部权限点，结果存 Pinia 并打时间戳；**超过 60s 的缓存必须重新拉取**（与后端 TTL 对齐），收到 403 时立即失效重拉。
+- 权限点来源只有一个：`GET /api/v1/me/permissions`（平台 BFF 用用户令牌代调认证中心 `batch-check`，一次问完全部 11 个点）。前端不直连 8081，也不保留本地兜底常量；结果存 Pinia 并打时间戳，**超过 60s 的缓存必须重新拉取**（与后端 TTL 对齐），收到 403 时立即失效重拉。
 - 能力判定只表达「能不能看到入口」，不表达「能看到哪些数据」；数据范围由后端的 `row_filter` / `mask_columns` 决定，前端不做二次过滤兜底。
 - 禁止用角色名判断（`role === 'admin'`），禁止用页面路径猜权限。
 
@@ -115,7 +115,7 @@ frontend/
 ## 6. API 层
 
 - `packages/api` 的类型由 `pnpm gen:api` 从 `/api/v1/openapi.json` 生成，**不手写**请求/响应 DTO；字段改名先改后端再重生成。
-- Axios 实例统一：`baseURL=/api`、`withCredentials`、超时 30s、`traceparent` 头透传（从当前会话 trace 或新建）、响应错误归一化成 `{code, message, trace_id}`。
+- 统一走 `packages/api` 的 `apiFetch`（原生 `fetch`，`API_BASE` 取 `VITE_API_BASE`，默认 `http://localhost:8080`）：`credentials: 'include'`、有 body 时带 `Content-Type`、由 `setAccessTokenProvider` 注入 `Authorization: Bearer`，错误归一化成 `ApiError{status, code, message, details}`，403 的 `details` 带 `permission` / `policy_hash`。
 - 只对幂等 GET 做一次重试；`POST /ask`、导出、发布类接口**不自动重试**。
 - SSE 用 `fetch` + `ReadableStream` 解析（`EventSource` 不能带 Authorization 头），提交走 `POST /api/v1/ask` 拿 `query_id`，订阅 `GET /api/v1/ask/{id}/stream`；事件类型只有 `recall`、`generate`、`guard`、`execute`、`insight`、`done` 与 `error`，`meta` / `sql` / `table` / `chart` 是事件 `payload` 字段而非事件类型；组件卸载必须 `AbortController.abort()`。
 - 所有列表用游标分页；表格「加载更多」不重置已加载数据。
@@ -221,7 +221,9 @@ frontend/
 ## 11. 性能
 
 - 路由级懒加载；ECharts 按需引入（`echarts/core` + 具体 chart），禁止整包引入。
-- 首屏 JS gzip 后 ≤ 300KB；超出先拆包再谈优化。
+- 组件库：Element Plus 只走按需解析（`unplugin-vue-components` 的 `ElementPlusResolver` + `unplugin-auto-import`），模板里直接写 `<el-form>`；**禁止 `app.use(ElementPlus)`、禁止 `import "element-plus/dist/index.css"`**——全量注册实测首屏从 45.0 kB 涨到 398.6 kB gzip。
+- 首屏预算门禁：`pnpm --filter @insightql/console build:budget`。首屏（`index.html` 直接引用的 js+css）≤ 120 kB gzip、单 chunk ≤ 160 kB、全产物 ≤ 900 kB，超了脚本非 0 退出，先拆包再谈优化。
+- 判断第三方库体积不要用 esbuild 单点测量：它对 barrel 导入不 tree-shake，会误判「按需无效」。以 `vite build` 产物为准。
 - 长列表用虚拟滚动或分页；SSE 流式渲染时批量合并 DOM 更新（每 50ms 或每 20 条 flush 一次）。
 - 图片走懒加载 + 固定宽高比，避免布局抖动。
 - 页面切换保留滚动位置（`scrollBehavior` + `savedPosition`）。

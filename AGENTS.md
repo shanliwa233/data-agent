@@ -191,6 +191,10 @@ text2sql/
 ## 6. 本地联调
 
 ```bash
+# 0. 直播电商数仓（MySQL 8.0，宿主 3307，库 live_dw）：21 张表 + 演示数据
+#    只读账号 t2sql_ro 只可见 6 dim + 5 dws + 3 ads 共 14 张；口径与参数见 docs/05-development/dw-dataset.md
+docker compose up -d --wait mysql-dw && make dw-data
+
 # 1. 认证中心（8081，JDK 21 + Spring Boot 3.5 + Spring Authorization Server，Maven）
 #    种子数据含 1 个超管、2 个角色、1 个应用 insightql_web
 cd backend/uniauth && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081

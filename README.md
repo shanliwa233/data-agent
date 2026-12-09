@@ -15,6 +15,8 @@
 | [docs/contracts/](docs/contracts/) | OpenAPI 草案、SSE 帧 Schema、错误码、契约冻结记录 | 前后端联调、契约测试 |
 | [docs/eval/](docs/eval/) | 50 题模板、30 题初版、标准 SQL、口径疑问清单 | 评测、出题、口径对齐 |
 | [docs/05-development/branching.md](docs/05-development/branching.md) | 分支策略与合并规则 | 提交 PR 前 |
+| [docs/05-development/dw-dataset.md](docs/05-development/dw-dataset.md) | 直播电商数仓表清单、口径、账号与生成参数 | 造数、比对口径 |
+| [docs/05-development/w2-delivery.md](docs/05-development/w2-delivery.md) | W2 交付：数据源接入、策略引擎、评审点复验命令 | W2 验收、交接 |
 
 ## 目录
 
@@ -25,7 +27,7 @@ text2sql/
 │  ├─ 02-功能详细设计.md        # 模块设计 + 数据库设计（平台库 20 / 认证库 13 / 数仓 21 张表）
 │  ├─ 03-系统架构设计.md        # 架构 / 部署 / 可观测
 │  ├─ 04-开发计划/              # P0 最小闭环与 WBS
-│  ├─ 05-development/           # 分支策略
+│  ├─ 05-development/           # 分支策略、数仓数据集、W2 交付说明
 │  ├─ contracts/                # OpenAPI、SSE、错误码
 │  └─ eval/                     # 题库、SQL 规范、口径疑问
 ├─ prototype/
@@ -51,17 +53,23 @@ docker compose exec -T pg-uniauth psql -U uniauth_owner -d uniauth -f - < infra/
 # 2) 平台库：Alembic 建 P0 九张表
 cd backend/insightql && uv sync --extra dev && uv run alembic upgrade head && cd ../..
 
-# 3) 认证中心 8081 + 问数服务 8080 + 控制台 5173
+# 3) 直播电商数仓（MySQL 8.0，3307）：21 张表 + 3000 单演示数据
+docker compose up -d --wait mysql-dw
+make dw-data                               # = uv run ... scripts/gen_dw_data.py
+
+# 4) 认证中心 8081 + 问数服务 8080 + 控制台 5173
 cd backend/uniauth && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
 cd backend/insightql && uv run uvicorn app.main:app --port 8080
 cd frontend && pnpm install && pnpm dev:console
 
-# 4) 验收：302 → 登录 → 回调换 token → 11 个权限点
+# 5) 验收：302 → 登录 → 回调换 token → 11 个权限点
 bash scripts/dev/verify.sh
 bash scripts/dev/oidc-token.sh --rotation-check
 ```
 
-`make up / make migrate / make seed / make token / make verify` 与上面等价（Windows 无 make 时直接执行命令）。
+`make up / make migrate / make seed / make dw-up / make dw-data / make token / make verify` 与上面等价（Windows 无 make 时执行 `pwsh scripts/dev/tasks.ps1 dw-data "--orders 3000"` 或直接跑 uv 命令）。
+
+数仓的表清单、指标口径、账号权限与生成参数见 `docs/05-development/dw-dataset.md`。
 
 ## 快速开始（只看原型）
 
