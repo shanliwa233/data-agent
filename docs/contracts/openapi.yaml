@@ -1,384 +1,501 @@
 openapi: 3.1.0
 info:
-  title: InsightQL P0 契约（BFF + 认证中心）
-  version: 0.1.0-draft
-  description: |
-    P0-08 契约冻结草案。平台 BFF 默认 http://localhost:8080，认证中心默认 http://localhost:8081；
-    需要跨服务的 operation 单独覆盖 servers。所有错误响应固定
-    `{code, message, trace_id, details}`，`message` 不得回显堆栈、SQL 全文或内部地址。
+  title: InsightQL 契约（平台 BFF + 认证中心 + 管理台）
+  version: 1.0.0-p1
+  description: 平台 BFF 默认 http://localhost:8080，认证中心默认 http://localhost:8081。平台路径由 FastAPI 路由自动生成（w8-openapi-sync.py），认证中心与管理台路径人工维护。错误响应固定
+    `{code, message, trace_id, details}`。
 servers:
-  - url: http://localhost:8080
-    description: 平台 BFF（FastAPI）
-  - url: http://localhost:8081
-    description: 认证中心（Spring Authorization Server）
+- url: http://localhost:8080
+  description: 平台 BFF（FastAPI）
+- url: http://localhost:8081
+  description: 认证中心（Spring Authorization Server）
 tags:
-  - name: bff
-    description: 平台 BFF，浏览器只与这一层交互
-  - name: auth-center
-    description: OIDC / OAuth 2.1 与授权、数据范围契约
-  - name: audit
-    description: 审计事件上报契约
+- name: bff
+  description: 平台 BFF，浏览器只与这一层交互
+- name: auth-center
+  description: OIDC / OAuth 2.1 与授权、数据范围契约
+- name: audit
+  description: 审计事件上报契约
+- name: admin
+  description: 认证管理台（Spring Session）
 paths:
-  /healthz:
+  /api/v1/admin/apps:
     get:
-      tags: [bff]
-      operationId: healthz
-      security: []
+      tags:
+      - admin
+      summary: 应用接入清单
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
       responses:
-        "200":
-          description: 存活探针
+        '200':
+          description: 成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Health"
-  /oauth/login:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/audit:
     get:
-      tags: [bff]
-      operationId: bffLogin
-      security: []
-      description: 生成 PKCE/state/nonce 后 302 到认证中心 `/oauth/authorize`，不在本地校验密码。
+      tags:
+      - admin
+      summary: 审计检索
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
       responses:
-        "302":
-          description: 跳转认证中心
-          headers:
-            Location:
+        '200':
+          description: 成功
+          content:
+            application/json:
               schema:
-                type: string
-                format: uri
-  /oauth/callback:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/audit/stats:
     get:
-      tags: [bff]
-      operationId: bffCallback
-      security: []
+      tags:
+      - admin
+      summary: 审计统计
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/me:
+    get:
+      tags:
+      - admin
+      summary: 当前登录人、权限点与 CSRF 头名
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/orgs:
+    get:
+      tags:
+      - admin
+      summary: 组织树
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - admin
+      summary: 新建组织
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/orgs/{id}:
+    patch:
+      tags:
+      - admin
+      summary: 改名/移动/停用组织
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
       parameters:
-        - $ref: "#/components/parameters/OAuthCode"
-        - $ref: "#/components/parameters/OAuthState"
-        - name: error
-          in: query
-          schema:
-            type: string
-        - name: error_description
-          in: query
-          schema:
-            type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
-        "303":
-          description: 换 token 成功，303 回前端 `/dashboard?login=ok`，refresh 写 HttpOnly Cookie
-          headers:
-            Set-Cookie:
-              schema:
-                type: string
-            Location:
-              schema:
-                type: string
-                format: uri
-        "400":
-          $ref: "#/components/responses/BadRequest"
-  /oauth/refresh:
-    post:
-      tags: [bff]
-      operationId: bffRefresh
-      security:
-        - sessionCookie: []
-      description: 从 HttpOnly Cookie 读取 refresh_token，轮换后返回新的 access_token 与 refresh Cookie。
-      responses:
-        "200":
-          description: 新的会话载荷
+        '200':
+          description: 成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SessionPayload"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-  /oauth/logout:
-    post:
-      tags: [bff]
-      operationId: bffLogout
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/permissions:
+    get:
+      tags:
+      - admin
+      summary: 权限点清单
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
       security:
-        - bearerAuth: []
+      - sessionCookie: []
+      parameters: []
       responses:
-        "204":
-          description: 吊销会话并清除 refresh Cookie
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/policies:
+    get:
+      tags:
+      - admin
+      summary: 数据权限策略
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/policies/conflicts:
+    get:
+      tags:
+      - admin
+      summary: 策略冲突检测
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/policies/format:
+    post:
+      tags:
+      - admin
+      summary: 策略格式化
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/policies/simulate:
+    post:
+      tags:
+      - admin
+      summary: 策略试算
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/roles:
+    get:
+      tags:
+      - admin
+      summary: 角色清单
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - admin
+      summary: 新建角色并授予权限点
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/roles/{id}:
+    patch:
+      tags:
+      - admin
+      summary: 修改角色
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/sessions:
+    get:
+      tags:
+      - admin
+      summary: 在线会话
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/sessions/revoke-all:
+    post:
+      tags:
+      - admin
+      summary: 强制下线某用户全部会话
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/sessions/{id}/revoke:
+    post:
+      tags:
+      - admin
+      summary: 强制下线单个会话
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/users:
+    get:
+      tags:
+      - admin
+      summary: 用户分页
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/users/{id}/status:
+    patch:
+      tags:
+      - admin
+      summary: 停用/启用用户并吊销会话
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/ask:
     post:
-      tags: [bff]
-      operationId: ask
-      security:
-        - bearerAuth: []
+      tags:
+      - 问数
+      summary: Ask
+      operationId: ask_api_v1_ask_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AskRequest"
+              $ref: '#/components/schemas/AskRequest'
+        required: true
       responses:
-        "202":
-          description: 已受理，返回 query_id 与流式地址
+        '202':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AskAccepted"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "422":
-          $ref: "#/components/responses/Unprocessable"
-        "429":
-          $ref: "#/components/responses/RateLimited"
-        "503":
-          $ref: "#/components/responses/UpstreamUnavailable"
+                $ref: '#/components/schemas/AskAccepted'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/ask/{query_id}/stream:
     get:
-      tags: [bff]
-      operationId: askStream
-      security:
-        - bearerAuth: []
+      tags:
+      - 问数
+      summary: Stream
+      operationId: stream_api_v1_ask__query_id__stream_get
       parameters:
-        - $ref: "#/components/parameters/QueryId"
-        - name: Last-Event-ID
-          in: header
-          description: SSE 断线续传；服务端只保证已落库的 stage 摘要可重放
-          schema:
-            type: string
-      responses:
-        "200":
-          description: |
-            SSE 流。每帧 `{event, stage, elapsed_ms, payload}`，事件顺序
-            recall → generate → guard → execute → insight → done；失败以 error 终止。
-            done 之前 payload 不含完整结果集。
-          content:
-            text/event-stream:
-              schema:
-                $ref: "#/components/schemas/SseFrame"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-  /api/v1/queries/{query_id}:
-    get:
-      tags: [bff]
-      operationId: getQuery
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/QueryId"
-      responses:
-        "200":
-          description: 查询状态或结果
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryResult"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-  /api/v1/clarify/{query_id}:
-    post:
-      tags: [bff]
-      operationId: clarify
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/QueryId"
-      requestBody:
+      - name: query_id
+        in: path
         required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ClarifyAnswer"
+        schema:
+          type: string
+          title: Query Id
       responses:
-        "202":
-          description: 澄清已受理，继续流水线
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /api/v1/feedback:
-    post:
-      tags: [bff]
-      operationId: feedback
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Feedback"
-      responses:
-        "202":
-          description: 反馈已写入 outbox
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-  /oauth/authorize:
-    get:
-      tags: [auth-center]
-      operationId: authorize
-      servers:
-        - url: http://localhost:8081
-      security: []
-      description: 强制 PKCE S256；缺 code_challenge、method 非 S256 或 redirect_uri 非白名单直接 400。
-      parameters:
-        - name: response_type
-          in: query
-          required: true
-          schema:
-            type: string
-            const: code
-        - name: client_id
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: redirect_uri
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uri
-        - name: scope
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: state
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: code_challenge
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: code_challenge_method
-          in: query
-          required: true
-          schema:
-            type: string
-            const: S256
-        - name: nonce
-          in: query
-          schema:
-            type: string
-      responses:
-        "302":
-          description: 已登录时带 code 302 回 redirect_uri；未登录时 302 到登录页
-        "400":
-          $ref: "#/components/responses/BadRequest"
-  /oauth/token:
-    post:
-      tags: [auth-center]
-      operationId: token
-      servers:
-        - url: http://localhost:8081
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: "#/components/schemas/TokenRequest"
-      responses:
-        "200":
-          description: authorization_code 或 refresh_token 换发；refresh 轮换后旧 token 失效
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TokenResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-  /oauth/introspect:
-    post:
-      tags: [auth-center]
-      operationId: introspect
-      servers:
-        - url: http://localhost:8081
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [token]
-              properties:
-                token:
-                  type: string
-                token_type_hint:
-                  type: string
-      responses:
-        "200":
-          description: 令牌校验结果
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Introspection"
-  /oauth/userinfo:
-    get:
-      tags: [auth-center]
-      operationId: userinfo
-      servers:
-        - url: http://localhost:8081
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: 用户身份
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserInfo"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-  /api/v1/authz/batch-check:
-    post:
-      tags: [auth-center]
-      operationId: batchCheck
-      servers:
-        - url: http://localhost:8081
-      security:
-        - bearerAuth: []
-      description: P0 只冻结契约，W2 实现求值；平台不得在业务分支硬编码角色。
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BatchCheckRequest"
-      responses:
-        "200":
-          description: 批量权限点结果
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BatchCheckResponse"
-  /api/v1/data-scope:
-    get:
-      tags: [auth-center]
-      operationId: dataScope
-      servers:
-        - url: http://localhost:8081
-      security:
-        - bearerAuth: []
-      description: P0 只冻结契约，W2 实现；返回 row_filter、deny_columns、mask_columns、policy_hash。
-      responses:
-        "200":
-          description: 数据范围快照
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DataScope"
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/audit/events:
     post:
-      tags: [audit]
+      tags:
+      - audit
       operationId: ingestAuditEvents
       servers:
-        - url: http://localhost:8081
+      - url: http://localhost:8081
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       description: 批量、异步、幂等，按 event_id 去重；append-only。
       requestBody:
         required: true
@@ -386,33 +503,1635 @@ paths:
           application/json:
             schema:
               type: object
-              required: [events]
+              required:
+              - events
               properties:
                 events:
                   type: array
                   maxItems: 100
                   items:
-                    $ref: "#/components/schemas/AuditEvent"
+                    $ref: '#/components/schemas/AuditEvent'
       responses:
-        "202":
+        '202':
           description: 已接收
-  /webhooks:
+  /api/v1/authz/batch-check:
     post:
-      tags: [auth-center]
-      operationId: webhook
+      tags:
+      - auth-center
+      operationId: batchCheck
       servers:
-        - url: http://localhost:8081
-      security: []
-      description: 认证中心向平台推送 user.created/user.disabled/role.changed/policy.changed。
+      - url: http://localhost:8081
+      security:
+      - bearerAuth: []
+      description: P0 只冻结契约，W2 实现求值；平台不得在业务分支硬编码角色。
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/WebhookEvent"
+              $ref: '#/components/schemas/BatchCheckRequest'
       responses:
-        "202":
-          description: 已接收
+        '200':
+          description: 批量权限点结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchCheckResponse'
+  /api/v1/clarify/{query_id}:
+    post:
+      tags:
+      - 问数
+      summary: Clarify
+      operationId: clarify_api_v1_clarify__query_id__post
+      parameters:
+      - name: query_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Query Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClarifyAnswer'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskAccepted'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/data-scope:
+    get:
+      tags:
+      - auth-center
+      operationId: dataScope
+      servers:
+      - url: http://localhost:8081
+      security:
+      - bearerAuth: []
+      description: P0 只冻结契约，W2 实现；返回 row_filter、deny_columns、mask_columns、policy_hash。
+      responses:
+        '200':
+          description: 数据范围快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataScope'
+  /api/v1/datasources:
+    get:
+      tags:
+      - datasources
+      summary: 数据源列表
+      operationId: list_datasources_api_v1_datasources_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DatasourceOut'
+                type: array
+                title: Response List Datasources Api V1 Datasources Get
+    post:
+      tags:
+      - datasources
+      summary: 新建数据源
+      operationId: create_datasource_api_v1_datasources_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatasourceCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/datasources/{datasource_id}:
+    get:
+      tags:
+      - datasources
+      summary: 数据源详情
+      operationId: get_datasource_api_v1_datasources__datasource_id__get
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - datasources
+      summary: 停用并删除数据源（保留审计事件）
+      operationId: delete_datasource_api_v1_datasources__datasource_id__delete
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/datasources/{datasource_id}/scope:
+    get:
+      tags:
+      - datasources
+      summary: 当前账号在该数据源上的数据范围（来自认证中心，60s 缓存）
+      operationId: preview_scope_api_v1_datasources__datasource_id__scope_get
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataScopeOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/datasources/{datasource_id}/sync:
+    post:
+      tags:
+      - datasources
+      summary: 立即同步 Schema
+      operationId: sync_datasource_api_v1_datasources__datasource_id__sync_post
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncDiff'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/datasources/{datasource_id}/tables:
+    get:
+      tags:
+      - datasources
+      summary: 已同步的表与字段（只读）
+      operationId: list_tables_api_v1_datasources__datasource_id__tables_get
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TableMetaOut'
+                title: Response List Tables Api V1 Datasources  Datasource Id  Tables Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/datasources/{datasource_id}/test:
+    post:
+      tags:
+      - datasources
+      summary: 只读连通性测试
+      operationId: test_datasource_api_v1_datasources__datasource_id__test_post
+      parameters:
+      - name: datasource_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionTestResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/feedback:
+    post:
+      tags:
+      - 反馈
+      summary: 提交反馈：同提问同人只保留一条，改判覆盖
+      operationId: submit_api_v1_feedback_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - 反馈
+      summary: 查看某条提问下我的反馈（用于刷新后回显）
+      operationId: list_feedback_api_v1_feedback_get
+      parameters:
+      - name: query_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          exclusiveMinimum: 0
+          title: Query Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackListOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/feedback/{feedback_id}:
+    delete:
+      tags:
+      - 反馈
+      summary: 撤销反馈
+      operationId: revoke_api_v1_feedback__feedback_id__delete
+      parameters:
+      - name: feedback_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Feedback Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/datasources:
+    get:
+      tags:
+      - knowledge
+      summary: 知识页数据源下拉
+      operationId: list_datasources_api_v1_knowledge_datasources_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SemanticDatasourceOut'
+                type: array
+                title: Response List Datasources Api V1 Knowledge Datasources Get
+  /api/v1/knowledge/samples:
+    get:
+      tags:
+      - knowledge
+      summary: 样例列表（可按表过滤）
+      operationId: list_samples_api_v1_knowledge_samples_get
+      parameters:
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      - name: table
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Table
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SampleQaOut'
+                title: Response List Samples Api V1 Knowledge Samples Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - knowledge
+      summary: 导入样例（先校验，失败不入库）
+      operationId: create_sample_api_v1_knowledge_samples_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SampleQaCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleQaOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/samples/validate:
+    post:
+      tags:
+      - knowledge
+      summary: 导入前校验样例 SQL
+      operationId: validate_sample_api_v1_knowledge_samples_validate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SampleQaCreate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleValidation'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/terms:
+    get:
+      tags:
+      - knowledge
+      summary: 术语与同义词列表
+      operationId: list_terms_api_v1_knowledge_terms_get
+      parameters:
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Keyword
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TermOut'
+                title: Response List Terms Api V1 Knowledge Terms Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - knowledge
+      summary: 新增或更新术语（同义词归一）
+      operationId: upsert_term_api_v1_knowledge_terms_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/knowledge/terms/{word}:
+    delete:
+      tags:
+      - knowledge
+      summary: 删除术语
+      operationId: delete_term_api_v1_knowledge_terms__word__delete
+      parameters:
+      - name: word
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Word
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/permissions:
+    get:
+      tags:
+      - me
+      summary: 当前登录人的权限点（认证中心 batch-check 代取，前端缓存 60s）
+      operationId: my_permissions_api_v1_me_permissions_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPermissionsOut'
+  /api/v1/models:
+    get:
+      tags:
+      - models
+      summary: 模型清单与近 7 天成本
+      operationId: list_models_api_v1_models_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelListOut'
+  /api/v1/models/{code}:
+    patch:
+      tags:
+      - models
+      summary: 更新权重/状态/单价
+      operationId: update_model_api_v1_models__code__patch
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelUpdateIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/models/{code}/health:
+    get:
+      tags:
+      - models
+      summary: 配置自检
+      operationId: model_health_api_v1_models__code__health_get
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelHealthOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/prompts/preview:
+    post:
+      tags:
+      - prompts
+      summary: 按 8 变量渲染预览
+      operationId: preview_api_v1_prompts_preview_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptPreviewIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptPreviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/prompts/templates:
+    get:
+      tags:
+      - prompts
+      summary: 模板清单
+      operationId: list_templates_api_v1_prompts_templates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PromptTemplateOut'
+                type: array
+                title: Response List Templates Api V1 Prompts Templates Get
+  /api/v1/prompts/templates/{code}/versions:
+    get:
+      tags:
+      - prompts
+      summary: 模板版本列表
+      operationId: list_versions_api_v1_prompts_templates__code__versions_get
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PromptVersionOut'
+                title: Response List Versions Api V1 Prompts Templates  Code  Versions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - prompts
+      summary: 新建草稿版本
+      operationId: create_version_api_v1_prompts_templates__code__versions_post
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptVersionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/prompts/versions/{version_id}/publish:
+    post:
+      tags:
+      - prompts
+      summary: 发布版本（带门禁）
+      operationId: publish_version_api_v1_prompts_versions__version_id__publish_post
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Version Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptPublishIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/queries:
+    get:
+      tags:
+      - 问数
+      summary: Query List
+      description: '历史列表：本人记录默认可见；查他人需要 `text2sql:audit:read`。
+
+
+        状态用逗号分隔（如 `success,failed`），日期为 `YYYY-MM-DD`，按上海时区切日。'
+      operationId: query_list_api_v1_queries_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Limit
+      - name: before_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Before Id
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: subject
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subject
+      - name: from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Date
+      - name: to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryLogListOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/queries/{query_id}:
+    get:
+      tags:
+      - 问数
+      summary: Query Result
+      operationId: query_result_api_v1_queries__query_id__get
+      parameters:
+      - name: query_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Query Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryLogDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/recall/rebuild:
+    post:
+      tags:
+      - recall
+      summary: 全量重建召回索引
+      operationId: recall_rebuild_api_v1_recall_rebuild_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecallRebuildIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallIndexOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/recall/status:
+    get:
+      tags:
+      - recall
+      summary: 召回索引状态
+      operationId: recall_status_api_v1_recall_status_get
+      parameters:
+      - name: datasource
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+          default: live_dw
+          title: Datasource
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/RecallIndexOut'
+                - type: 'null'
+                title: Response Recall Status Api V1 Recall Status Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/datasources:
+    get:
+      tags:
+      - semantic
+      summary: 语义页数据源下拉
+      operationId: list_datasources_api_v1_semantic_datasources_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SemanticDatasourceOut'
+                type: array
+                title: Response List Datasources Api V1 Semantic Datasources Get
+  /api/v1/semantic/join-paths:
+    get:
+      tags:
+      - semantic
+      summary: Join 路径列表
+      operationId: list_join_paths_api_v1_semantic_join_paths_get
+      parameters:
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Model Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JoinPathOut'
+                title: Response List Join Paths Api V1 Semantic Join Paths Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - semantic
+      summary: 新增 Join 路径（两端必须是已声明实体表）
+      operationId: create_join_path_api_v1_semantic_join_paths_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinPathCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinPathOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/join-paths/{path_id}:
+    delete:
+      tags:
+      - semantic
+      summary: 删除 Join 路径（仅草稿）
+      operationId: delete_join_path_api_v1_semantic_join_paths__path_id__delete
+      parameters:
+      - name: path_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Path Id
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/metrics:
+    get:
+      tags:
+      - semantic
+      summary: 指标列表
+      operationId: list_metrics_api_v1_semantic_metrics_get
+      parameters:
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Model Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MetricOut'
+                title: Response List Metrics Api V1 Semantic Metrics Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - semantic
+      summary: 新增指标（写入草稿，发布后生效）
+      operationId: create_metric_api_v1_semantic_metrics_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetricCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/metrics/{code}:
+    put:
+      tags:
+      - semantic
+      summary: 修改指标（仅草稿）
+      operationId: update_metric_api_v1_semantic_metrics__code__put
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetricCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - semantic
+      summary: 删除指标（仅草稿）
+      operationId: delete_metric_api_v1_semantic_metrics__code__delete
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/models:
+    get:
+      tags:
+      - semantic
+      summary: 语义模型版本列表
+      operationId: list_models_api_v1_semantic_models_get
+      parameters:
+      - name: datasource_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Datasource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModelVersionOut'
+                title: Response List Models Api V1 Semantic Models Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - semantic
+      summary: 新建草稿（省略 mdl 时复制生效版本）
+      operationId: create_model_api_v1_semantic_models_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelVersionDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/models/{model_id}:
+    get:
+      tags:
+      - semantic
+      summary: 版本详情与 diff
+      operationId: get_model_api_v1_semantic_models__model_id__get
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Model Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelVersionDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - semantic
+      summary: 替换草稿 MDL
+      operationId: update_model_api_v1_semantic_models__model_id__put
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Model Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelVersionDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - semantic
+      summary: 删除草稿
+      operationId: delete_model_api_v1_semantic_models__model_id__delete
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Model Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/models/{model_id}/publish:
+    post:
+      tags:
+      - semantic
+      summary: 发布语义模型版本
+      operationId: publish_model_api_v1_semantic_models__model_id__publish_post
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Model Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/semantic/models/{model_id}/rollback:
+    post:
+      tags:
+      - semantic
+      summary: 回滚到指定版本（旧版本 re-publish）
+      operationId: rollback_model_api_v1_semantic_models__model_id__rollback_post
+      parameters:
+      - name: model_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Model Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/stats/overview:
+    get:
+      tags:
+      - stats
+      summary: 工作台概览：今日提问、成功率、耗时、最近失败与数据资产
+      operationId: overview_api_v1_stats_overview_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsOverviewOut'
+  /healthz:
+    get:
+      tags:
+      - ops
+      summary: 存活探针
+      operationId: healthz_healthz_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Healthz Healthz Get
+  /oauth/authorize:
+    get:
+      tags:
+      - auth-center
+      operationId: authorize
+      servers:
+      - url: http://localhost:8081
+      security: []
+      description: 强制 PKCE S256；缺 code_challenge、method 非 S256 或 redirect_uri 非白名单直接 400。
+      parameters:
+      - name: response_type
+        in: query
+        required: true
+        schema:
+          type: string
+          const: code
+      - name: client_id
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: redirect_uri
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: scope
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code_challenge
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code_challenge_method
+        in: query
+        required: true
+        schema:
+          type: string
+          const: S256
+      - name: nonce
+        in: query
+        schema:
+          type: string
+      responses:
+        '302':
+          description: 已登录时带 code 302 回 redirect_uri；未登录时 302 到登录页
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /oauth/callback:
+    get:
+      tags:
+      - bff-session
+      summary: 授权码回调：换令牌并建立会话
+      operationId: callback_oauth_callback_get
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: error
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /oauth/introspect:
+    post:
+      tags:
+      - auth-center
+      operationId: introspect
+      servers:
+      - url: http://localhost:8081
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+                token_type_hint:
+                  type: string
+      responses:
+        '200':
+          description: 令牌校验结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Introspection'
+  /oauth/login:
+    get:
+      tags:
+      - bff-session
+      summary: 跳转认证中心（PKCE S256）
+      operationId: login_oauth_login_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /oauth/logout:
+    post:
+      tags:
+      - bff-session
+      summary: 退出登录：吊销令牌并清 Cookie
+      operationId: logout_oauth_logout_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /oauth/refresh:
+    post:
+      tags:
+      - bff-session
+      summary: 刷新令牌（refresh 轮换，旧 refresh 由认证中心作废）
+      operationId: refresh_oauth_refresh_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /oauth/token:
+    post:
+      tags:
+      - auth-center
+      operationId: token
+      servers:
+      - url: http://localhost:8081
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: authorization_code 或 refresh_token 换发；refresh 轮换后旧 token 失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /oauth/userinfo:
+    get:
+      tags:
+      - auth-center
+      operationId: userinfo
+      servers:
+      - url: http://localhost:8081
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: 用户身份
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /webhooks:
+    post:
+      tags:
+      - webhooks
+      summary: 接收认证中心事件并失效鉴权缓存
+      operationId: receive_event_webhooks_post
+      parameters:
+      - name: x-webhook-token
+        in: header
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: X-Webhook-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEvent'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Receive Event Webhooks Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   securitySchemes:
     bearerAuth:
@@ -446,13 +2165,13 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unauthorized:
       description: 未登录或令牌失效
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
           example:
             code: AUTH_REQUIRED
             message: 未登录或令牌缺失
@@ -463,60 +2182,65 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     NotFound:
       description: 查询不存在或已过期
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     Conflict:
       description: 语义模型版本冲突
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unprocessable:
       description: 参数或 SQL 不合规
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     RateLimited:
       description: 限流
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     UpstreamUnavailable:
       description: 模型或数据源不可用，必须说明降级路径
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
     Health:
       type: object
-      required: [status]
+      required:
+      - status
       properties:
         status:
           type: string
           const: ok
     ErrorEnvelope:
       type: object
-      required: [code, message, trace_id, details]
+      required:
+      - code
+      - message
+      - trace_id
+      - details
       additionalProperties: false
       properties:
         code:
           type: string
           enum:
-            - AUTH_REQUIRED
-            - AUTHZ_DENIED
-            - SEMANTIC_VERSION_CONFLICT
-            - INVALID_ARGUMENT
-            - SQL_REJECTED
-            - RATE_LIMITED
-            - UPSTREAM_UNAVAILABLE
+          - AUTH_REQUIRED
+          - AUTHZ_DENIED
+          - SEMANTIC_VERSION_CONFLICT
+          - INVALID_ARGUMENT
+          - SQL_REJECTED
+          - RATE_LIMITED
+          - UPSTREAM_UNAVAILABLE
         message:
           type: string
           description: 面向用户；不得包含堆栈、SQL 全文或内部地址
@@ -528,15 +2252,36 @@ components:
     SseFrame:
       type: object
       description: 单帧摘要；逐事件的 payload 约束以 sse-events.schema.json 为准
-      required: [event, stage, seq, elapsed_ms, payload]
+      required:
+      - event
+      - stage
+      - seq
+      - elapsed_ms
+      - payload
       additionalProperties: false
       properties:
         event:
           type: string
-          enum: [recall, generate, guard, execute, insight, done, clarify, error]
+          enum:
+          - recall
+          - generate
+          - guard
+          - execute
+          - insight
+          - done
+          - clarify
+          - error
         stage:
           type: string
-          enum: [recall, generate, guard, execute, insight, done, clarify, error]
+          enum:
+          - recall
+          - generate
+          - guard
+          - execute
+          - insight
+          - done
+          - clarify
+          - error
         seq:
           type: integer
           minimum: 1
@@ -549,7 +2294,9 @@ components:
           additionalProperties: true
     SessionPayload:
       type: object
-      required: [sub, permissions]
+      required:
+      - sub
+      - permissions
       properties:
         sub:
           type: string
@@ -561,10 +2308,11 @@ components:
           type: array
           items:
             type: string
-            pattern: "^text2sql:[a-z]+:[a-z]+$"
+            pattern: ^text2sql:[a-z]+:[a-z]+$
     AskRequest:
       type: object
-      required: [question]
+      required:
+      - question
       additionalProperties: false
       properties:
         question:
@@ -579,7 +2327,9 @@ components:
           description: P0 默认取当前用户唯一只读数据源
     AskAccepted:
       type: object
-      required: [query_id, stream_url]
+      required:
+      - query_id
+      - stream_url
       properties:
         query_id:
           type: string
@@ -588,13 +2338,26 @@ components:
           format: uri-reference
     QueryResult:
       type: object
-      required: [query_id, status]
+      required:
+      - query_id
+      - status
       properties:
         query_id:
           type: string
         status:
           type: string
-          enum: [received, authz, linking, generating, guarding, executing, answering, done, clarify, failed, denied]
+          enum:
+          - received
+          - authz
+          - linking
+          - generating
+          - guarding
+          - executing
+          - answering
+          - done
+          - clarify
+          - failed
+          - denied
         columns:
           type: array
           items:
@@ -616,10 +2379,11 @@ components:
           type: string
           description: 仅在持有 sql:view 权限时由前端展示；结果表本身不依赖它
         error:
-          $ref: "#/components/schemas/ErrorEnvelope"
+          $ref: '#/components/schemas/ErrorEnvelope'
     ClarifyAnswer:
       type: object
-      required: [answer]
+      required:
+      - answer
       properties:
         answer:
           type: string
@@ -627,26 +2391,41 @@ components:
           type: string
     Feedback:
       type: object
-      required: [query_id, rating]
+      required:
+      - query_id
+      - rating
       properties:
         query_id:
           type: string
         rating:
           type: string
-          enum: [up, down]
+          enum:
+          - up
+          - down
         comment:
           type: string
           maxLength: 500
         error_type:
           type: string
-          enum: [none, table_miss, column_miss, syntax, wrong_agg, wrong_filter, empty]
+          enum:
+          - none
+          - table_miss
+          - column_miss
+          - syntax
+          - wrong_agg
+          - wrong_filter
+          - empty
     TokenRequest:
       type: object
-      required: [grant_type, client_id]
+      required:
+      - grant_type
+      - client_id
       properties:
         grant_type:
           type: string
-          enum: [authorization_code, refresh_token]
+          enum:
+          - authorization_code
+          - refresh_token
         code:
           type: string
         redirect_uri:
@@ -662,7 +2441,10 @@ components:
           type: string
     TokenResponse:
       type: object
-      required: [access_token, token_type, expires_in]
+      required:
+      - access_token
+      - token_type
+      - expires_in
       properties:
         access_token:
           type: string
@@ -679,7 +2461,8 @@ components:
           type: string
     Introspection:
       type: object
-      required: [active]
+      required:
+      - active
       properties:
         active:
           type: boolean
@@ -691,7 +2474,8 @@ components:
           type: integer
     UserInfo:
       type: object
-      required: [sub]
+      required:
+      - sub
       properties:
         sub:
           type: string
@@ -701,7 +2485,8 @@ components:
           type: string
     BatchCheckRequest:
       type: object
-      required: [checks]
+      required:
+      - checks
       properties:
         checks:
           type: array
@@ -709,22 +2494,28 @@ components:
           maxItems: 100
           items:
             type: object
-            required: [code]
+            required:
+            - code
             properties:
               code:
                 type: string
-                pattern: "^text2sql:[a-z]+:[a-z]+$"
+                pattern: ^text2sql:[a-z]+:[a-z]+$
               resource:
                 type: string
     BatchCheckResponse:
       type: object
-      required: [results, ttl, policy_hash]
+      required:
+      - results
+      - ttl
+      - policy_hash
       properties:
         results:
           type: array
           items:
             type: object
-            required: [code, allowed]
+            required:
+            - code
+            - allowed
             properties:
               code:
                 type: string
@@ -735,10 +2526,15 @@ components:
           maximum: 60
         policy_hash:
           type: string
-          pattern: "^[0-9a-f]{8}$"
+          pattern: ^[0-9a-f]{8}$
     DataScope:
       type: object
-      required: [tables, row_filter, deny_columns, mask_columns, policy_hash]
+      required:
+      - tables
+      - row_filter
+      - deny_columns
+      - mask_columns
+      - policy_hash
       properties:
         tables:
           type: array
@@ -758,10 +2554,14 @@ components:
             type: string
         policy_hash:
           type: string
-          pattern: "^[0-9a-f]{8}$"
+          pattern: ^[0-9a-f]{8}$
     AuditEvent:
       type: object
-      required: [event_id, event, subject, ts]
+      required:
+      - event_id
+      - event
+      - subject
+      - ts
       properties:
         event_id:
           type: string
@@ -781,16 +2581,2099 @@ components:
           additionalProperties: true
     WebhookEvent:
       type: object
-      required: [event_id, type, ts]
+      required:
+      - event_id
+      - type
+      - ts
       properties:
         event_id:
           type: string
         type:
           type: string
-          enum: [user.created, user.disabled, role.changed, policy.changed]
+          enum:
+          - user.created
+          - user.disabled
+          - role.changed
+          - policy.changed
         ts:
           type: string
           format: date-time
         payload:
           type: object
           additionalProperties: true
+    ColumnMetaOut:
+      properties:
+        column_name:
+          type: string
+          title: Column Name
+        data_type:
+          type: string
+          title: Data Type
+        column_comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Column Comment
+        is_nullable:
+          type: boolean
+          title: Is Nullable
+        is_partition:
+          type: boolean
+          title: Is Partition
+        distinct_est:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Distinct Est
+        is_sensitive:
+          type: boolean
+          title: Is Sensitive
+        mask_rule:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mask Rule
+      type: object
+      required:
+      - column_name
+      - data_type
+      - column_comment
+      - is_nullable
+      - is_partition
+      - distinct_est
+      - is_sensitive
+      - mask_rule
+      title: ColumnMetaOut
+    ConnectionTestResult:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        latency_ms:
+          type: integer
+          title: Latency Ms
+        server_version:
+          type: string
+          title: Server Version
+        database:
+          type: string
+          title: Database
+        visible_tables:
+          type: integer
+          title: Visible Tables
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - ok
+      - latency_ms
+      - server_version
+      - database
+      - visible_tables
+      - message
+      title: ConnectionTestResult
+      description: 连通性测试结果：只回显库版本与可见表数，不回显连接串。
+    DataScopeOut:
+      properties:
+        datasource:
+          type: string
+          title: Datasource
+        tables:
+          items:
+            type: string
+          type: array
+          title: Tables
+        deny_tables:
+          items:
+            type: string
+          type: array
+          title: Deny Tables
+          default: []
+        row_filter:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Row Filter
+        deny_columns:
+          items:
+            type: string
+          type: array
+          title: Deny Columns
+        mask_columns:
+          additionalProperties:
+            type: string
+          type: object
+          title: Mask Columns
+        policy_hash:
+          type: string
+          title: Policy Hash
+        expires_in:
+          type: integer
+          title: Expires In
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - datasource
+      - tables
+      - row_filter
+      - deny_columns
+      - mask_columns
+      - policy_hash
+      - expires_in
+      title: DataScopeOut
+      description: 认证中心 data-scope 的转发视图；平台不自造行级条件。
+    DatasourceCreate:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: 数据源编码，问数请求里引用，如 live_dw
+        name:
+          type: string
+          maxLength: 64
+          title: Name
+          description: 展示名称
+        db_type:
+          type: string
+          title: Db Type
+          description: 库类型：mysql / doris / clickhouse / postgres
+          default: mysql
+        host:
+          type: string
+          maxLength: 128
+          title: Host
+        port:
+          type: integer
+          maximum: 65535.0
+          minimum: 1.0
+          title: Port
+        db_name:
+          type: string
+          maxLength: 64
+          title: Db Name
+        account_mode:
+          type: string
+          enum:
+          - readonly
+          - sso
+          title: Account Mode
+          default: readonly
+        secret_ref:
+          type: string
+          maxLength: 128
+          title: Secret Ref
+          description: KMS 引用，如 kms://ds/live_dw_ro
+        max_rows:
+          type: integer
+          maximum: 10000.0
+          minimum: 1.0
+          title: Max Rows
+          description: 单次返回行数上限
+          default: 5000
+        query_timeout_s:
+          type: integer
+          maximum: 300.0
+          minimum: 1.0
+          title: Query Timeout S
+          default: 30
+      type: object
+      required:
+      - code
+      - name
+      - host
+      - port
+      - db_name
+      - secret_ref
+      title: DatasourceCreate
+      description: 接入表单只收连接与限额，不收明文口令（口令在 KMS）。
+    DatasourceHealthOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+        status:
+          type: integer
+          title: Status
+        table_count:
+          type: integer
+          title: Table Count
+        column_count:
+          type: integer
+          title: Column Count
+        last_sync_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Sync At
+      type: object
+      required:
+      - code
+      - name
+      - status
+      - table_count
+      - column_count
+      - last_sync_at
+      title: DatasourceHealthOut
+    DatasourceOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+        db_type:
+          type: string
+          title: Db Type
+        host:
+          type: string
+          title: Host
+        port:
+          type: integer
+          title: Port
+        db_name:
+          type: string
+          title: Db Name
+        account_mode:
+          type: string
+          title: Account Mode
+        secret_ref:
+          type: string
+          title: Secret Ref
+        max_rows:
+          type: integer
+          title: Max Rows
+        query_timeout_s:
+          type: integer
+          title: Query Timeout S
+        status:
+          type: integer
+          title: Status
+        last_sync_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Sync At
+        created_by:
+          type: string
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - code
+      - name
+      - db_type
+      - host
+      - port
+      - db_name
+      - account_mode
+      - secret_ref
+      - max_rows
+      - query_timeout_s
+      - status
+      - last_sync_at
+      - created_by
+      - created_at
+      - updated_at
+      title: DatasourceOut
+      description: 对外视图：只有引用，没有口令；`secret_ref` 供管理员核对是否配错。
+    FailedQueryOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        question:
+          type: string
+          title: Question
+        status:
+          type: string
+          title: Status
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - question
+      - status
+      - error_code
+      - duration_ms
+      - created_at
+      title: FailedQueryOut
+      description: 最近失败：只给归因必需字段，不回显 SQL 与结果集（红线 11）。
+    FeedbackCreate:
+      properties:
+        query_id:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Query Id
+        type:
+          type: string
+          enum:
+          - useful
+          - useless
+          - wrong
+          title: Type
+        reason_code:
+          anyOf:
+          - type: string
+            enum:
+            - WRONG_METRIC
+            - WRONG_TABLE
+            - EMPTY
+            - NO_PERM
+          - type: 'null'
+          title: Reason Code
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Comment
+      type: object
+      required:
+      - query_id
+      - type
+      title: FeedbackCreate
+      description: 一次反馈；`reason_code` 只在点踩/纠错时必填（前端四选一）。
+    FeedbackListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/FeedbackOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: FeedbackListOut
+    FeedbackOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        query_id:
+          type: integer
+          title: Query Id
+        type:
+          type: string
+          enum:
+          - useful
+          - useless
+          - wrong
+          title: Type
+        reason_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason Code
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        attributed_to:
+          anyOf:
+          - type: string
+            enum:
+            - semantic
+            - prompt
+            - model
+            - knowledge
+          - type: 'null'
+          title: Attributed To
+        attribution_rule:
+          type: string
+          title: Attribution Rule
+          default: ''
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - query_id
+      - type
+      - created_at
+      title: FeedbackOut
+      description: 反馈落库结果；`attributed_to` 由规则版归因给出，可能为空（如权限类）。
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    JoinPathCreate:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        left_table:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Left Table
+        left_column:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Left Column
+        right_table:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Right Table
+        right_column:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Right Column
+        join_type:
+          type: string
+          enum:
+          - left
+          - inner
+          title: Join Type
+          default: left
+        priority:
+          type: integer
+          maximum: 999.0
+          minimum: 1.0
+          title: Priority
+          default: 100
+        note:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - datasource_id
+      - left_table
+      - left_column
+      - right_table
+      - right_column
+      title: JoinPathCreate
+      description: Join 路径：两端必须是 MDL 已声明的实体表，未声明即拒绝。
+    JoinPathOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        semantic_model_id:
+          type: integer
+          title: Semantic Model Id
+        left_table:
+          type: string
+          title: Left Table
+        left_column:
+          type: string
+          title: Left Column
+        right_table:
+          type: string
+          title: Right Table
+        right_column:
+          type: string
+          title: Right Column
+        join_type:
+          type: string
+          enum:
+          - left
+          - inner
+          title: Join Type
+        priority:
+          type: integer
+          title: Priority
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - id
+      - semantic_model_id
+      - left_table
+      - left_column
+      - right_table
+      - right_column
+      - join_type
+      - priority
+      - note
+      title: JoinPathOut
+    MdlDiff:
+      properties:
+        entities:
+          items:
+            $ref: '#/components/schemas/MdlDiffEntry'
+          type: array
+          title: Entities
+        dimensions:
+          items:
+            $ref: '#/components/schemas/MdlDiffEntry'
+          type: array
+          title: Dimensions
+        metrics:
+          items:
+            $ref: '#/components/schemas/MdlDiffEntry'
+          type: array
+          title: Metrics
+        hierarchies:
+          items:
+            $ref: '#/components/schemas/MdlDiffEntry'
+          type: array
+          title: Hierarchies
+        synonyms:
+          items:
+            $ref: '#/components/schemas/MdlDiffEntry'
+          type: array
+          title: Synonyms
+      type: object
+      title: MdlDiff
+      description: 版本 diff 摘要：按 5 个集合分组，前端据此渲染「新增/删除/改动」。
+    MdlDiffEntry:
+      properties:
+        kind:
+          type: string
+          enum:
+          - added
+          - removed
+          - changed
+          title: Kind
+        key:
+          type: string
+          title: Key
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+        fields:
+          items:
+            type: string
+          type: array
+          title: Fields
+      type: object
+      required:
+      - kind
+      - key
+      title: MdlDiffEntry
+      description: 一个变更对象：`kind` 固定 added / removed / changed。
+    MdlDimension:
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Name
+        column:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Column
+        type:
+          type: string
+          enum:
+          - categorical
+          - time
+          - number
+          title: Type
+          default: categorical
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - column
+      title: MdlDimension
+      description: MDL 维度：可分组字段，`column` 用 `表.列` 形式，便于校验归属。
+    MdlDocument:
+      properties:
+        entities:
+          items:
+            $ref: '#/components/schemas/MdlEntity'
+          type: array
+          title: Entities
+        dimensions:
+          items:
+            $ref: '#/components/schemas/MdlDimension'
+          type: array
+          title: Dimensions
+        metrics:
+          items:
+            $ref: '#/components/schemas/MdlMetric'
+          type: array
+          title: Metrics
+        hierarchies:
+          items:
+            $ref: '#/components/schemas/MdlHierarchy'
+          type: array
+          title: Hierarchies
+        synonyms:
+          items:
+            $ref: '#/components/schemas/MdlSynonym'
+          type: array
+          title: Synonyms
+      additionalProperties: false
+      type: object
+      required:
+      - entities
+      - dimensions
+      - metrics
+      - hierarchies
+      - synonyms
+      title: MdlDocument
+      description: 整份 MDL：5 个集合缺一不可，空集合也要显式给 `[]`。
+    MdlEntity:
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Name
+        table:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Table
+        primary_key:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Primary Key
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - table
+      - primary_key
+      title: MdlEntity
+      description: MDL 实体：一张可被问数的表与它的主键。
+    MdlHierarchy:
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Name
+        levels:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Levels
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - levels
+      title: MdlHierarchy
+      description: MDL 层级：同一分析路径上的维度顺序，如 类目 L1 → L2 → L3。
+    MdlMetric:
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,63}$
+          title: Code
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Name
+        definition:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Definition
+        expr:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Expr
+        depends_tables:
+          items:
+            type: string
+          type: array
+          title: Depends Tables
+        unit:
+          anyOf:
+          - type: string
+            maxLength: 16
+          - type: 'null'
+          title: Unit
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - name
+      - definition
+      - expr
+      title: MdlMetric
+      description: MDL 指标：口径 + 聚合片段；`expr` 只能是聚合表达式，不能含子查询。
+    MdlSynonym:
+      properties:
+        word:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Word
+        target:
+          type: string
+          maxLength: 128
+          minLength: 3
+          title: Target
+      additionalProperties: false
+      type: object
+      required:
+      - word
+      - target
+      title: MdlSynonym
+      description: MDL 同义词：口语词到指标/字段/表的指向。
+    MetricCreate:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,63}$
+          title: Code
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Name
+        definition:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Definition
+        expr:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Expr
+        depends_tables:
+          items:
+            type: string
+          type: array
+          title: Depends Tables
+        unit:
+          anyOf:
+          - type: string
+            maxLength: 16
+          - type: 'null'
+          title: Unit
+      type: object
+      required:
+      - datasource_id
+      - code
+      - name
+      - definition
+      - expr
+      title: MetricCreate
+      description: 指标新增/更新：`expr` 在服务层按 AST 校验为聚合片段。
+    MetricOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        semantic_model_id:
+          type: integer
+          title: Semantic Model Id
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+        definition:
+          type: string
+          title: Definition
+        expr:
+          type: string
+          title: Expr
+        depends_tables:
+          items:
+            type: string
+          type: array
+          title: Depends Tables
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
+        status:
+          type: integer
+          title: Status
+      type: object
+      required:
+      - id
+      - semantic_model_id
+      - code
+      - name
+      - definition
+      - expr
+      - depends_tables
+      - unit
+      - status
+      title: MetricOut
+    ModelCreate:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        mdl:
+          anyOf:
+          - $ref: '#/components/schemas/MdlDocument'
+          - type: 'null'
+        changelog:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Changelog
+      type: object
+      required:
+      - datasource_id
+      title: ModelCreate
+      description: 新建草稿：`mdl` 省略时复制当前生效版本，便于「改一个指标」的最小操作。
+    ModelHealthOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        status:
+          type: string
+          title: Status
+        configured:
+          type: boolean
+          title: Configured
+        provider:
+          type: string
+          title: Provider
+        model_name:
+          type: string
+          title: Model Name
+      type: object
+      required:
+      - code
+      - status
+      - configured
+      - provider
+      - model_name
+      title: ModelHealthOut
+    ModelListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ModelOut'
+          type: array
+          title: Items
+        fallback_chain:
+          items:
+            type: string
+          type: array
+          title: Fallback Chain
+      type: object
+      required:
+      - items
+      - fallback_chain
+      title: ModelListOut
+    ModelOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        provider:
+          type: string
+          title: Provider
+        model_name:
+          type: string
+          title: Model Name
+        capability:
+          type: string
+          title: Capability
+        endpoint:
+          type: string
+          title: Endpoint
+        secret_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Secret Ref
+        params:
+          additionalProperties: true
+          type: object
+          title: Params
+        weight:
+          type: integer
+          title: Weight
+        concurrency:
+          type: integer
+          title: Concurrency
+        timeout_ms:
+          type: integer
+          title: Timeout Ms
+        status:
+          type: string
+          title: Status
+        price_in:
+          type: number
+          title: Price In
+        price_out:
+          type: number
+          title: Price Out
+        fallback_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fallback Code
+        usage:
+          $ref: '#/components/schemas/ModelUsageOut'
+      type: object
+      required:
+      - code
+      - provider
+      - model_name
+      - capability
+      - endpoint
+      - secret_ref
+      - params
+      - weight
+      - concurrency
+      - timeout_ms
+      - status
+      - price_in
+      - price_out
+      - fallback_code
+      - usage
+      title: ModelOut
+    ModelUpdate:
+      properties:
+        mdl:
+          $ref: '#/components/schemas/MdlDocument'
+        expected_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Expected Version
+      type: object
+      required:
+      - mdl
+      title: ModelUpdate
+      description: 整份替换草稿 MDL；`expected_version` 用于乐观并发，不匹配返回 409。
+    ModelUpdateIn:
+      properties:
+        weight:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Weight
+        status:
+          type: string
+          pattern: ^(active|canary|disabled)$
+          title: Status
+        price_in:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Price In
+        price_out:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Price Out
+        concurrency:
+          type: integer
+          maximum: 64.0
+          minimum: 1.0
+          title: Concurrency
+        timeout_ms:
+          type: integer
+          maximum: 120000.0
+          minimum: 1000.0
+          title: Timeout Ms
+      type: object
+      required:
+      - weight
+      - status
+      - price_in
+      - price_out
+      - concurrency
+      - timeout_ms
+      title: ModelUpdateIn
+    ModelUsageOut:
+      properties:
+        calls_7d:
+          type: integer
+          title: Calls 7D
+          default: 0
+        tokens_in_7d:
+          type: integer
+          title: Tokens In 7D
+          default: 0
+        tokens_out_7d:
+          type: integer
+          title: Tokens Out 7D
+          default: 0
+        cost_7d:
+          type: number
+          title: Cost 7D
+          default: 0.0
+        cost_per_call:
+          type: number
+          title: Cost Per Call
+          default: 0.0
+      type: object
+      title: ModelUsageOut
+    ModelVersionDetail:
+      properties:
+        id:
+          type: integer
+          title: Id
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        datasource_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Datasource Code
+        version:
+          type: integer
+          title: Version
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+          title: Status
+        changelog:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Changelog
+        published_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published By
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        metric_count:
+          type: integer
+          title: Metric Count
+          default: 0
+        join_path_count:
+          type: integer
+          title: Join Path Count
+          default: 0
+        mdl:
+          $ref: '#/components/schemas/MdlDocument'
+        diff:
+          anyOf:
+          - $ref: '#/components/schemas/MdlDiff'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - datasource_id
+      - version
+      - status
+      - changelog
+      - published_by
+      - published_at
+      - created_at
+      - mdl
+      title: ModelVersionDetail
+      description: 版本详情：MDL 正文 + 相对当前生效版本的 diff。
+    ModelVersionOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        datasource_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Datasource Code
+        version:
+          type: integer
+          title: Version
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - archived
+          title: Status
+        changelog:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Changelog
+        published_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published By
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        metric_count:
+          type: integer
+          title: Metric Count
+          default: 0
+        join_path_count:
+          type: integer
+          title: Join Path Count
+          default: 0
+      type: object
+      required:
+      - id
+      - datasource_id
+      - version
+      - status
+      - changelog
+      - published_by
+      - published_at
+      - created_at
+      title: ModelVersionOut
+      description: 版本列表项：不带 MDL 正文，列表接口不背大对象。
+    MyPermissionsOut:
+      properties:
+        sub:
+          type: string
+          title: Sub
+        permissions:
+          items:
+            $ref: '#/components/schemas/PermissionItem'
+          type: array
+          title: Permissions
+        allowed:
+          items:
+            type: string
+          type: array
+          title: Allowed
+        policy_hash:
+          type: string
+          title: Policy Hash
+        ttl:
+          type: integer
+          title: Ttl
+      type: object
+      required:
+      - sub
+      - permissions
+      - policy_hash
+      - ttl
+      title: MyPermissionsOut
+      description: BFF 代取的权限点快照：前端只消费结果，不自己算角色。
+    PermissionItem:
+      properties:
+        code:
+          type: string
+          title: Code
+        allowed:
+          type: boolean
+          title: Allowed
+      type: object
+      required:
+      - code
+      - allowed
+      title: PermissionItem
+      description: 单个权限点的校验结果；`allowed=false` 用于前端展示「申请权限」。
+    PromptPreviewIn:
+      properties:
+        code:
+          type: string
+          maxLength: 48
+          minLength: 1
+          title: Code
+        content:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Content
+        variables:
+          additionalProperties:
+            type: string
+          type: object
+          title: Variables
+      type: object
+      required:
+      - code
+      - content
+      title: PromptPreviewIn
+    PromptPreviewOut:
+      properties:
+        text:
+          type: string
+          title: Text
+        unknown_variables:
+          items:
+            type: string
+          type: array
+          title: Unknown Variables
+      type: object
+      required:
+      - text
+      - unknown_variables
+      title: PromptPreviewOut
+    PromptPublishIn:
+      properties:
+        ex:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Ex
+          description: 私有评测集执行准确率
+        permission_regression:
+          type: boolean
+          title: Permission Regression
+          description: 权限回归是否全绿
+        injection:
+          type: boolean
+          title: Injection
+          description: 注入用例是否 0 越界
+        cost_delta:
+          type: number
+          maximum: 10.0
+          minimum: -1.0
+          title: Cost Delta
+          description: 成本相比线上的增幅
+        canary_percent:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Canary Percent
+          default: 0
+      type: object
+      required:
+      - ex
+      - permission_regression
+      - injection
+      - cost_delta
+      title: PromptPublishIn
+    PromptTemplateOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+        stage:
+          type: string
+          title: Stage
+        description:
+          type: string
+          title: Description
+        published_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Published Version
+        draft_count:
+          type: integer
+          title: Draft Count
+        canary_percent:
+          type: integer
+          title: Canary Percent
+      type: object
+      required:
+      - code
+      - name
+      - stage
+      - description
+      - published_version
+      - draft_count
+      - canary_percent
+      title: PromptTemplateOut
+    PromptVersionCreate:
+      properties:
+        content:
+          type: string
+          maxLength: 20000
+          minLength: 10
+          title: Content
+      type: object
+      required:
+      - content
+      title: PromptVersionCreate
+    PromptVersionOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        code:
+          type: string
+          title: Code
+        version:
+          type: integer
+          title: Version
+        content:
+          type: string
+          title: Content
+        variables:
+          items:
+            type: string
+          type: array
+          title: Variables
+        status:
+          type: string
+          title: Status
+        canary_percent:
+          type: integer
+          title: Canary Percent
+        gate_result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Gate Result
+        created_by:
+          type: string
+          title: Created By
+        created_at:
+          type: string
+          title: Created At
+        published_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published At
+      type: object
+      required:
+      - id
+      - code
+      - version
+      - content
+      - variables
+      - status
+      - canary_percent
+      - gate_result
+      - created_by
+      - created_at
+      - published_at
+      title: PromptVersionOut
+    PublishRequest:
+      properties:
+        changelog:
+          type: string
+          maxLength: 1000
+          minLength: 4
+          title: Changelog
+        expected_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Expected Version
+      type: object
+      required:
+      - changelog
+      title: PublishRequest
+      description: 发布：changelog 必填；`expected_version` 防止基于旧版本发布（409）。
+    PublishResult:
+      properties:
+        version:
+          $ref: '#/components/schemas/ModelVersionOut'
+        diff:
+          $ref: '#/components/schemas/MdlDiff'
+        changed_metrics:
+          items:
+            type: string
+          type: array
+          title: Changed Metrics
+        rolled_back:
+          type: boolean
+          title: Rolled Back
+          default: false
+      type: object
+      required:
+      - version
+      - diff
+      title: PublishResult
+      description: 发布/回滚结果：新版本 + diff + 受影响指标，供前端回显与审计对账。
+    QueryLogDetailOut:
+      properties:
+        query_id:
+          type: string
+          title: Query Id
+        status:
+          type: string
+          title: Status
+        columns:
+          items:
+            type: string
+          type: array
+          title: Columns
+        rows:
+          items:
+            items: {}
+            type: array
+          type: array
+          title: Rows
+        row_count:
+          type: integer
+          title: Row Count
+          default: 0
+        elapsed_ms:
+          type: integer
+          title: Elapsed Ms
+          default: 0
+        sql_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Text
+        error:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Error
+        question:
+          type: string
+          title: Question
+          default: ''
+        sql_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Fingerprint
+        policy_hash:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Hash
+        tokens_in:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Tokens In
+        tokens_out:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Tokens Out
+        cost:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Cost
+        model_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Code
+        step_ms:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Step Ms
+      type: object
+      required:
+      - query_id
+      - status
+      title: QueryLogDetailOut
+      description: 历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。
+    QueryLogItem:
+      properties:
+        query_id:
+          type: integer
+          title: Query Id
+        question:
+          type: string
+          title: Question
+        status:
+          type: string
+          title: Status
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        row_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Row Count
+        elapsed_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Elapsed Ms
+        sql_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Fingerprint
+        policy_hash:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Hash
+        model_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Code
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - query_id
+      - question
+      - status
+      - created_at
+      title: QueryLogItem
+      description: 历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。
+    QueryLogListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/QueryLogItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: QueryLogListOut
+    RecallIndexOut:
+      properties:
+        datasource_code:
+          type: string
+          title: Datasource Code
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        tables:
+          type: integer
+          title: Tables
+        columns:
+          type: integer
+          title: Columns
+        examples:
+          type: integer
+          title: Examples
+        values:
+          type: integer
+          title: Values
+        embedder:
+          type: string
+          title: Embedder
+        vector_store:
+          type: string
+          title: Vector Store
+        mdl_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mdl Version
+        built_at:
+          type: string
+          title: Built At
+        duration_ms:
+          type: integer
+          title: Duration Ms
+      type: object
+      required:
+      - datasource_code
+      - datasource_id
+      - tables
+      - columns
+      - examples
+      - values
+      - embedder
+      - vector_store
+      - mdl_version
+      - built_at
+      - duration_ms
+      title: RecallIndexOut
+    RecallRebuildIn:
+      properties:
+        datasource:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Datasource
+          default: live_dw
+      type: object
+      title: RecallRebuildIn
+    RollbackRequest:
+      properties:
+        changelog:
+          type: string
+          maxLength: 1000
+          minLength: 4
+          title: Changelog
+      type: object
+      required:
+      - changelog
+      title: RollbackRequest
+      description: 回滚 = 旧版本 re-publish；changelog 同样必填。
+    SampleQaCreate:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        question:
+          type: string
+          maxLength: 500
+          minLength: 2
+          title: Question
+        sql_text:
+          type: string
+          maxLength: 4000
+          minLength: 6
+          title: Sql Text
+        tables:
+          items:
+            type: string
+          type: array
+          title: Tables
+        difficulty:
+          type: integer
+          maximum: 3.0
+          minimum: 1.0
+          title: Difficulty
+          default: 1
+        source:
+          type: string
+          enum:
+          - manual
+          - feedback
+          title: Source
+          default: manual
+      type: object
+      required:
+      - datasource_id
+      - question
+      - sql_text
+      title: SampleQaCreate
+      description: 样例：导入前必须过 SQL 校验（单语句 SELECT、只引用已声明表）。
+    SampleQaOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        question:
+          type: string
+          title: Question
+        sql_text:
+          type: string
+          title: Sql Text
+        tables:
+          items:
+            type: string
+          type: array
+          title: Tables
+        difficulty:
+          type: integer
+          title: Difficulty
+        source:
+          type: string
+          title: Source
+        enabled:
+          type: boolean
+          title: Enabled
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - datasource_id
+      - question
+      - sql_text
+      - tables
+      - difficulty
+      - source
+      - enabled
+      - created_by
+      - created_at
+      title: SampleQaOut
+    SampleValidation:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        errors:
+          items:
+            type: string
+          type: array
+          title: Errors
+        tables:
+          items:
+            type: string
+          type: array
+          title: Tables
+      type: object
+      required:
+      - ok
+      title: SampleValidation
+      description: 导入校验结果：`ok=false` 时 `errors` 至少一条，前端逐条展示。
+    SemanticDatasourceOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - id
+      - code
+      - name
+      title: SemanticDatasourceOut
+      description: 语义页的数据源下拉项：只暴露 id / code / name，不带连接信息。
+    StatsOverviewOut:
+      properties:
+        window:
+          type: string
+          title: Window
+        total_queries:
+          type: integer
+          title: Total Queries
+        succeeded:
+          type: integer
+          title: Succeeded
+        failed:
+          type: integer
+          title: Failed
+        denied:
+          type: integer
+          title: Denied
+        success_rate:
+          type: number
+          title: Success Rate
+        avg_duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Avg Duration Ms
+        p95_duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Duration Ms
+        datasource_count:
+          type: integer
+          title: Datasource Count
+        table_count:
+          type: integer
+          title: Table Count
+        recent_failures:
+          items:
+            $ref: '#/components/schemas/FailedQueryOut'
+          type: array
+          title: Recent Failures
+        datasources:
+          items:
+            $ref: '#/components/schemas/DatasourceHealthOut'
+          type: array
+          title: Datasources
+      type: object
+      required:
+      - window
+      - total_queries
+      - succeeded
+      - failed
+      - denied
+      - success_rate
+      - avg_duration_ms
+      - p95_duration_ms
+      - datasource_count
+      - table_count
+      title: StatsOverviewOut
+      description: 工作台真实计数：全部按「当前登录人」统计，避免跨用户泄露提问内容。
+    SyncDiff:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        datasource_code:
+          type: string
+          title: Datasource Code
+        synced_at:
+          type: string
+          format: date-time
+          title: Synced At
+        total_tables:
+          type: integer
+          title: Total Tables
+        total_columns:
+          type: integer
+          title: Total Columns
+        added_tables:
+          items:
+            type: string
+          type: array
+          title: Added Tables
+        removed_tables:
+          items:
+            type: string
+          type: array
+          title: Removed Tables
+        changed_tables:
+          items:
+            $ref: '#/components/schemas/TableChangeOut'
+          type: array
+          title: Changed Tables
+      type: object
+      required:
+      - datasource_id
+      - datasource_code
+      - synced_at
+      - total_tables
+      - total_columns
+      title: SyncDiff
+      description: 一次同步的结果摘要：新增/下线表 + 表内列变化，空 diff 说明元数据没动。
+    TableChangeOut:
+      properties:
+        table_name:
+          type: string
+          title: Table Name
+        added_columns:
+          items:
+            type: string
+          type: array
+          title: Added Columns
+        removed_columns:
+          items:
+            type: string
+          type: array
+          title: Removed Columns
+        changed_columns:
+          items:
+            type: string
+          type: array
+          title: Changed Columns
+        comment_changed:
+          type: boolean
+          title: Comment Changed
+          default: false
+      type: object
+      required:
+      - table_name
+      title: TableChangeOut
+      description: 单表 diff：列级增删改逐条列出，前端直接渲染。
+    TableMetaOut:
+      properties:
+        table_name:
+          type: string
+          title: Table Name
+        table_comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Table Comment
+        table_type:
+          type: string
+          title: Table Type
+        row_count_est:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Row Count Est
+        sensitive_level:
+          type: integer
+          title: Sensitive Level
+        column_count:
+          type: integer
+          title: Column Count
+        columns:
+          items:
+            $ref: '#/components/schemas/ColumnMetaOut'
+          type: array
+          title: Columns
+      type: object
+      required:
+      - table_name
+      - table_comment
+      - table_type
+      - row_count_est
+      - sensitive_level
+      - column_count
+      title: TableMetaOut
+    TermCreate:
+      properties:
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        word:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Word
+        synonyms:
+          items:
+            type: string
+          type: array
+          title: Synonyms
+        target_type:
+          type: string
+          enum:
+          - metric
+          - column
+          - table
+          title: Target Type
+        target_ref:
+          type: string
+          maxLength: 128
+          minLength: 3
+          title: Target Ref
+        status:
+          type: integer
+          title: Status
+          default: 1
+      type: object
+      required:
+      - datasource_id
+      - word
+      - target_type
+      - target_ref
+      title: TermCreate
+      description: 术语：标准词 + 同义词数组 + 指向；服务层做归一与指向校验。
+    TermOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        word:
+          type: string
+          title: Word
+        synonyms:
+          items:
+            type: string
+          type: array
+          title: Synonyms
+        target_type:
+          type: string
+          enum:
+          - metric
+          - column
+          - table
+          title: Target Type
+        target_ref:
+          type: string
+          title: Target Ref
+        status:
+          type: integer
+          title: Status
+      type: object
+      required:
+      - id
+      - datasource_id
+      - word
+      - synonyms
+      - target_type
+      - target_ref
+      - status
+      title: TermOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    AdminObject:
+      type: object
+      additionalProperties: true
+  tags: []

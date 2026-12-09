@@ -234,7 +234,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Query List */
+        /**
+         * Query List
+         * @description 历史列表：本人记录默认可见；查他人需要 `text2sql:audit:read`。
+         *
+         *     状态用逗号分隔（如 `success,failed`），日期为 `YYYY-MM-DD`，按上海时区切日。
+         */
         get: operations["query_list_api_v1_queries_get"];
         put?: never;
         post?: never;
@@ -695,6 +700,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看某条提问下我的反馈（用于刷新后回显） */
+        get: operations["list_feedback_api_v1_feedback_get"];
+        put?: never;
+        /** 提交反馈：同提问同人只保留一条，改判覆盖 */
+        post: operations["submit_api_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{feedback_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 撤销反馈 */
+        delete: operations["revoke_api_v1_feedback__feedback_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -970,6 +1010,59 @@ export interface components {
             error_code: string | null;
             /** Duration Ms */
             duration_ms: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * FeedbackCreate
+         * @description 一次反馈；`reason_code` 只在点踩/纠错时必填（前端四选一）。
+         */
+        FeedbackCreate: {
+            /** Query Id */
+            query_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "useful" | "useless" | "wrong";
+            /** Reason Code */
+            reason_code?: ("WRONG_METRIC" | "WRONG_TABLE" | "EMPTY" | "NO_PERM") | null;
+            /** Comment */
+            comment?: string | null;
+        };
+        /** FeedbackListOut */
+        FeedbackListOut: {
+            /** Items */
+            items: components["schemas"]["FeedbackOut"][];
+        };
+        /**
+         * FeedbackOut
+         * @description 反馈落库结果；`attributed_to` 由规则版归因给出，可能为空（如权限类）。
+         */
+        FeedbackOut: {
+            /** Id */
+            id: number;
+            /** Query Id */
+            query_id: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "useful" | "useless" | "wrong";
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Comment */
+            comment?: string | null;
+            /** Attributed To */
+            attributed_to?: ("semantic" | "prompt" | "model" | "knowledge") | null;
+            /**
+             * Attribution Rule
+             * @default
+             */
+            attribution_rule: string;
             /**
              * Created At
              * Format: date-time
@@ -2356,6 +2449,10 @@ export interface operations {
             query?: {
                 limit?: number;
                 before_id?: number | null;
+                status?: string | null;
+                subject?: string | null;
+                from_date?: string | null;
+                to_date?: string | null;
             };
             header?: never;
             path?: never;
@@ -3447,6 +3544,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsOverviewOut"];
+                };
+            };
+        };
+    };
+    list_feedback_api_v1_feedback_get: {
+        parameters: {
+            query: {
+                query_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_api_v1_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_v1_feedback__feedback_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
