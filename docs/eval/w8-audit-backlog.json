@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-09T14:05:29+00:00",
+  "seeded": 10000,
+  "seed_seconds": 0.179,
+  "drain_seconds": 5.904,
+  "rounds": 202,
+  "sent": 10050,
+  "sent_probe": 10000,
+  "events_per_second": 1693.9,
+  "remaining_not_sent": 0,
+  "batches": 201,
+  "passed": true
+}

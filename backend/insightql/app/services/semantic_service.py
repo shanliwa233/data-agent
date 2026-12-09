@@ -321,13 +321,13 @@ class SemanticService:
         audit_payload = {
             "event_id": uuid.uuid4().hex,
             "event": "semantic.publish",
-            "subject": operator,
+            "operator": operator,
             "object": f"semantic:{datasource_code}",
-            "version": row.version,
+            "model_version": row.version,
             "previous_version": published.version if published else None,
             "changed_metrics": changed_metric_codes(diff),
             "diff_total": diff.total,
-            "changelog": changelog,
+            "diff_summary": changelog,
             "occurred_at": datetime.now(UTC).isoformat(),
         }
         await self._store.publish(

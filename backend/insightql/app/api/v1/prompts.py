@@ -182,16 +182,13 @@ async def publish_version(
         event_id=f"prompt-{version_id}-{row.version}",
         payload={
             "event": "prompt.publish",
-            "ts": row.published_at or row.created_at,
-            "actor": auth.sub,
+            "occurred_at": row.published_at or row.created_at,
+            "operator": auth.sub,
+            "template": row.code,
+            "version": row.version,
+            "gate_result": gate_result,
+            "canary_percent": payload.canary_percent,
             "trace_id": getattr(request.state, "trace_id", ""),
-            "data": {
-                "operator": auth.sub,
-                "template": row.code,
-                "version": row.version,
-                "gate_result": gate_result,
-                "canary_percent": payload.canary_percent,
-            },
         },
     )
     await session.commit()

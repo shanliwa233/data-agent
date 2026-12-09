@@ -149,25 +149,22 @@ async def update_model(
         event_id=f"model-{uuid.uuid4().hex}",
         payload={
             "event": "model.config.change",
-            "ts": datetime.now(UTC).isoformat(timespec="seconds"),
-            "actor": auth.sub,
-            "trace_id": getattr(request.state, "trace_id", ""),
-            "data": {
-                "operator": auth.sub,
-                "model": code,
-                "before": {
-                    "weight": before.weight,
-                    "status": before.status,
-                    "price_in": before.price_in,
-                    "price_out": before.price_out,
-                },
-                "after": {
-                    "weight": row.weight,
-                    "status": row.status,
-                    "price_in": row.price_in,
-                    "price_out": row.price_out,
-                },
+            "occurred_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "operator": auth.sub,
+            "model": code,
+            "before": {
+                "weight": before.weight,
+                "status": before.status,
+                "price_in": before.price_in,
+                "price_out": before.price_out,
             },
+            "after": {
+                "weight": row.weight,
+                "status": row.status,
+                "price_in": row.price_in,
+                "price_out": row.price_out,
+            },
+            "trace_id": getattr(request.state, "trace_id", ""),
         },
     )
     await session.commit()

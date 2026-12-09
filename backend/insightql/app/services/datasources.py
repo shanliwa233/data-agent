@@ -70,6 +70,7 @@ class DatasourceService:
                     "event": "datasource.create",
                     "operator": created_by,
                     "datasource": row.code,
+                    "host": f"{row.host}:{row.port}",
                     "db_type": row.db_type,
                     "account_mode": row.account_mode,
                     "occurred_at": datetime.now(UTC).isoformat(),
@@ -90,6 +91,7 @@ class DatasourceService:
                     "event": "datasource.delete",
                     "operator": operator,
                     "datasource": row.code,
+                    "host": f"{row.host}:{row.port}",
                     "occurred_at": datetime.now(UTC).isoformat(),
                 },
             )

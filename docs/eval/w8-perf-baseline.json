@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-09T14:14:35+00:00",
+  "window_days": 7,
+  "samples": 12,
+  "p50_ms": 2260,
+  "p95_ms": 4400,
+  "p95_budget_ms": 6000,
+  "budget_met": true,
+  "step_p95_ms": {
+    "decode": 0,
+    "recall": 0,
+    "generate": 0,
+    "guard": 0,
+    "execute": 0
+  },
+  "bottleneck": "decode",
+  "bottleneck_share": 0.0
+}
