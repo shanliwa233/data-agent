@@ -22,8 +22,13 @@ onUnauthorized(() => {
   }
 });
 
-onForbidden(() => {
-  session.error = "当前账号无权限执行该操作（AUTHZ_DENIED）";
+onForbidden((error) => {
+  // 403 的 details 里有 permission / policy_hash：会话记下来，由 App.vue 的抽屉告诉用户缺什么。
+  const permission = error.details["permission"];
+  session.error = error.message;
+  if (typeof permission === "string" && permission) {
+    void session.handleDenied(permission);
+  }
 });
 
 app.mount("#app");

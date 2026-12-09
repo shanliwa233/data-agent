@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
     "build": "vue-tsc --noEmit && vite build",
+    "build:budget": "vue-tsc --noEmit && vite build && node ../../scripts/check-bundle-budget.mjs",
     "typecheck": "vue-tsc --noEmit",
     "preview": "vite preview --port 5173 --strictPort"
   },
@@ -13,6 +14,7 @@
     "@insightql/api": "workspace:*",
     "@insightql/auth": "workspace:*",
     "@insightql/ui": "workspace:*",
+    "element-plus": "^2.14.9",
     "pinia": "^3.0.1",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"

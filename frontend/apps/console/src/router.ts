@@ -1,12 +1,98 @@
 import { createRouter, createWebHistory } from "vue-router";
+import type { RouteRecordRaw } from "vue-router";
 
-import DashboardView from "./views/DashboardView.vue";
-import HomeView from "./views/HomeView.vue";
+import { PERMISSIONS, useSessionStore } from "@insightql/auth";
+
+import ConsoleLayout from "./layout/ConsoleLayout.vue";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    title?: string;
+    /** 页面级权限点；为空表示登录即可访问。 */
+    perm?: string;
+    /** 是否出现在侧栏菜单（菜单由路由表生成，不手写第二份）。 */
+    nav?: boolean;
+  }
+}
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: "/",
+    name: "home",
+    component: () => import("./views/HomeView.vue"),
+    meta: { title: "登录" },
+  },
+  {
+    path: "/",
+    component: ConsoleLayout,
+    children: [
+      {
+        path: "dashboard",
+        name: "dashboard",
+        component: () => import("./views/DashboardView.vue"),
+        meta: { title: "工作台", nav: true },
+      },
+      {
+        path: "datasources",
+        name: "datasources",
+        component: () => import("./views/DatasourcesView.vue"),
+        meta: {
+          title: "数据源",
+          nav: true,
+          perm: PERMISSIONS.datasourceManage,
+        },
+      },
+      {
+        path: "datasources/:id(\\d+)/tables",
+        name: "datasource-tables",
+        component: () => import("./views/DatasourceTablesView.vue"),
+        meta: {
+          title: "表与字段",
+          perm: PERMISSIONS.datasourceManage,
+        },
+      },
+    ],
+  },
+  {
+    path: "/forbidden",
+    name: "forbidden",
+    component: () => import("./views/ForbiddenView.vue"),
+    meta: { title: "无权限" },
+  },
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: () => import("./views/ForbiddenView.vue"),
+    meta: { title: "页面不存在" },
+  },
+];
 
 export const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    { path: "/", name: "home", component: HomeView },
-    { path: "/dashboard", name: "dashboard", component: DashboardView },
-  ],
+  routes,
+  scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0 },
+});
+
+/**
+ * 守卫只做两件事：确保有会话、确保有权限点。
+ * 无权限路由**不渲染**，直接回 403 页并带上缺失的权限码（不是空白页）。
+ */
+router.beforeEach(async (to) => {
+  if (to.name === "home" || to.name === "forbidden" || to.name === "not-found") {
+    return true;
+  }
+
+  const session = useSessionStore();
+  if (!session.isAuthenticated) {
+    const ok = await session.refreshSession();
+    if (!ok) {
+      return { name: "home", query: { login: "required" } };
+    }
+  }
+
+  const perm = to.meta.perm;
+  if (typeof perm === "string" && !session.hasPermission(perm)) {
+    return { name: "forbidden", query: { perm } };
+  }
+  return true;
 });
