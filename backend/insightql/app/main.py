@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
 from app.api.v1 import datasources as datasources_api
+from app.api.v1 import feedback as feedback_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
 from app.api.v1 import models as models_api
@@ -40,6 +41,7 @@ from app.retrieval.vector_store import build_vector_store
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
 from app.services.datasources import DatasourceService
+from app.services.feedback import FeedbackService
 from app.services.mdl_seed import ensure_semantic_seed
 from app.services.model_registry import ModelConfig, ModelRegistry, default_models
 from app.services.semantic_service import SemanticService
@@ -78,6 +80,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         kms = LocalKms()
         app.state.datasource_service = DatasourceService(app.state.sessionmaker, kms)
         app.state.stats_service = StatsService(app.state.sessionmaker)
+        app.state.feedback_service = FeedbackService(app.state.sessionmaker)
         semantic_store = DbSemanticStore(app.state.sessionmaker)
         semantic = SemanticService(semantic_store)
         app.state.semantic_service = semantic
@@ -180,6 +183,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(models_api.router)
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
+    app.include_router(feedback_api.router)
     app.include_router(webhooks.router)
 
     @app.exception_handler(ApiError)
