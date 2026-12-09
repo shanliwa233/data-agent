@@ -177,8 +177,63 @@ public class AdminController {
         return adminService.detectPolicyConflicts(authentication.getName());
     }
 
+    // ------------------------------------------------------------ 会话
+
+    @GetMapping("/sessions")
+    public AdminRepository.SessionPage sessions(@RequestParam(required = false) String keyword,
+                                                @RequestParam(required = false) String state,
+                                                @RequestParam(defaultValue = "1") int page,
+                                                @RequestParam(defaultValue = "20") int size,
+                                                Authentication authentication) {
+        return adminService.listSessions(authentication.getName(), keyword, state, page, size);
+    }
+
+    /** 强制下线：只改 revoked_at，不删令牌；审计记 session.kick。 */
+    @PostMapping("/sessions/{id}/revoke")
+    public RevokeView revokeSession(@PathVariable String id,
+                                    @RequestBody(required = false) RevokeRequest request,
+                                    Authentication authentication) {
+        int changed = adminService.revokeSession(authentication.getName(), id,
+                request == null ? null : request.reason());
+        return new RevokeView(changed);
+    }
+
+    @PostMapping("/sessions/revoke-all")
+    public RevokeView revokeAllSessions(@RequestBody(required = false) RevokeRequest request,
+                                        Authentication authentication) {
+        int changed = adminService.revokeAllSessions(authentication.getName(),
+                request == null ? null : request.reason());
+        return new RevokeView(changed);
+    }
+
+    // ------------------------------------------------------------ 审计
+
+    @GetMapping("/audit")
+    public AdminRepository.AuditPage audit(@RequestParam(required = false) String keyword,
+                                           @RequestParam(required = false) String event,
+                                           @RequestParam(required = false) String result,
+                                           @RequestParam(required = false) String from,
+                                           @RequestParam(required = false) String to,
+                                           @RequestParam(defaultValue = "1") int page,
+                                           @RequestParam(defaultValue = "20") int size,
+                                           Authentication authentication) {
+        return adminService.listAudit(authentication.getName(), keyword, event, result, from, to,
+                page, size);
+    }
+
+    @GetMapping("/audit/stats")
+    public AdminService.AuditStats auditStats(Authentication authentication) {
+        return adminService.auditStats(authentication.getName());
+    }
+
     public record MeView(String sub, String loginName, String displayName, String orgPath,
                          List<String> permissions, boolean admin, String csrfHeaderName) {
+    }
+
+    public record RevokeRequest(String reason) {
+    }
+
+    public record RevokeView(int changed) {
     }
 
     public record UserStatusRequest(Integer status, String reason) {

@@ -427,6 +427,77 @@ public class AdminService {
         return conflicts;
     }
 
+    // ---------------------------------------------------------------- 会话与审计
+
+    /** 在线会话列表；`state` 为空等价 all，页面默认 online。 */
+    public AdminRepository.SessionPage listSessions(String actor, String keyword, String state,
+                                                    int page, int size) {
+        requireAdmin(actor);
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        String safeState = state == null ? "all" : state.trim().toLowerCase();
+        if (!safeState.equals("all") && !safeState.equals("online") && !safeState.equals("revoked")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                    "state 只能是 online / revoked / all");
+        }
+        return repository.searchSessions(keyword, safeState, safePage, safeSize);
+    }
+
+    /** 强制下线单个会话：只改 revoked_at，令牌本身不删，便于取证与回溯。 */
+    @Transactional
+    public int revokeSession(String actor, String sessionId, String reason) {
+        requireAdmin(actor);
+        if (sessionId == null || sessionId.isBlank() || sessionId.length() > 32) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "会话 ID 不合法");
+        }
+        int changed = repository.revokeSession(sessionId.trim());
+        if (changed == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "会话不存在或已下线");
+        }
+        auditWriter.write(actor, APP, "session.kick", "session:" + sessionId.trim(), "success",
+                reason == null || reason.isBlank() ? "管理台强制下线" : truncate(reason, 60), null);
+        return changed;
+    }
+
+    /** 全部下线：一次事务内吊销所有在线会话，并记一条汇总审计。 */
+    @Transactional
+    public int revokeAllSessions(String actor, String reason) {
+        requireAdmin(actor);
+        int changed = repository.revokeAllSessions();
+        auditWriter.write(actor, APP, "session.kick", "session:all", "success",
+                "批量下线 " + changed + " 个会话"
+                        + (reason == null || reason.isBlank() ? "" : "；原因：" + truncate(reason, 60)),
+                null);
+        return changed;
+    }
+
+    public AdminRepository.AuditPage listAudit(String actor, String keyword, String event,
+                                               String result, String from, String to,
+                                               int page, int size) {
+        requireAdmin(actor);
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return repository.searchAudit(keyword, event, result, from, to, safePage, safeSize);
+    }
+
+    /**
+     * 审计页 KPI 与哈希链校验。
+     *
+     * <p>口径：认证侧审计是**同步写入**（与业务同事务），没有 outbox，因此「积压」恒为 0；
+     * 平台侧 `data.query` 的 outbox 积压与每日对账在 InsightQL 侧（`t2sql_audit_outbox_pending`
+     * / `t2sql_audit_reconcile_diff`），管理台不跨库读取，只在这里注明来源。
+     */
+    public AuditStats auditStats(String actor) {
+        requireAdmin(actor);
+        AdminRepository.ChainCheck chain = repository.verifyChain(5000);
+        return new AuditStats(repository.countAuditToday(), repository.countAuditTotal(), chain,
+                "sync", 0);
+    }
+
+    public record AuditStats(long todayCount, long total, AdminRepository.ChainCheck chain,
+                             String writeMode, long pending) {
+    }
+
     private static boolean sameSubject(AdminRepository.PolicyItem left,
                                        AdminRepository.PolicyItem right) {
         if (!left.subjectType().equalsIgnoreCase(right.subjectType())) {

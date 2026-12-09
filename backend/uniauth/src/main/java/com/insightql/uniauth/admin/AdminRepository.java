@@ -1,8 +1,11 @@
 package com.insightql.uniauth.admin;
 
+import com.insightql.uniauth.audit.AuditHasher;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -398,6 +401,203 @@ public class AdminRepository {
         return codes;
     }
 
+    // ---------------------------------------------------------------- 会话
+
+    /** 在线判定统一口径：未吊销且未过期；三处（统计 / 列表 / 批量下线）必须一致。 */
+    private static final String ONLINE_SESSION = " s.revoked_at IS NULL AND s.expires_at > now() ";
+
+    private static final String SESSION_FROM = """
+            FROM uniauth.session s
+            JOIN uniauth."user" u ON u.id = s.user_id
+            JOIN uniauth.app a ON a.id = s.app_id
+            """;
+
+    /** 分页查会话：keyword 命中姓名 / 登录名 / IP，state 取 online / revoked / all。 */
+    public SessionPage searchSessions(String keyword, String state, int page, int size) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            where.append(" AND (u.display_name ILIKE ? OR u.username ILIKE ? OR s.ip::text LIKE ?)");
+            String like = "%" + keyword.trim() + "%";
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        if ("online".equals(state)) {
+            where.append(" AND ").append(ONLINE_SESSION);
+        } else if ("revoked".equals(state)) {
+            where.append(" AND s.revoked_at IS NOT NULL");
+        }
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) " + SESSION_FROM + where, Long.class, args.toArray());
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(size);
+        pageArgs.add((long) (page - 1) * size);
+        List<SessionRow> items = jdbc.query("""
+                        SELECT s.id, u.sub, u.display_name, a.name AS app_name, s.device,
+                               s.ip::text AS ip, s.ua,
+                               to_char(s.issued_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS issued_at,
+                               to_char(s.expires_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS expires_at,
+                               s.revoked_at IS NOT NULL AS revoked,
+                               (s.revoked_at IS NULL AND s.expires_at > now()) AS online
+                        """ + SESSION_FROM + where
+                        + " ORDER BY s.issued_at DESC LIMIT ? OFFSET ?",
+                SESSION_MAPPER, pageArgs.toArray());
+        return new SessionPage(total == null ? 0 : total, items);
+    }
+
+    /** 强制下线：只改 revoked_at，不动令牌、不删行，便于事后取证。 */
+    public int revokeSession(String sessionId) {
+        return jdbc.update(
+                "UPDATE uniauth.session SET revoked_at = now() WHERE id = ? AND revoked_at IS NULL",
+                sessionId);
+    }
+
+    public int revokeAllSessions() {
+        return jdbc.update(
+                "UPDATE uniauth.session SET revoked_at = now() WHERE revoked_at IS NULL"
+                        + " AND expires_at > now()");
+    }
+
+    private static final RowMapper<SessionRow> SESSION_MAPPER = (ResultSet rs, int rowNum) ->
+            new SessionRow(
+                    rs.getString("id"),
+                    rs.getString("sub"),
+                    rs.getString("display_name"),
+                    rs.getString("app_name"),
+                    rs.getString("device"),
+                    rs.getString("ip"),
+                    rs.getString("ua"),
+                    rs.getString("issued_at"),
+                    rs.getString("expires_at"),
+                    rs.getBoolean("revoked"),
+                    rs.getBoolean("online"));
+
+    // ---------------------------------------------------------------- 审计
+
+    /** 审计检索：主体 / 资源 / trace_id 一个输入框，事件与结果用下拉收窄。 */
+    public AuditPage searchAudit(String keyword, String event, String result,
+                                 String from, String to, int page, int size) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            where.append(" AND (subject ILIKE ? OR object ILIKE ? OR trace_id ILIKE ?)");
+            String like = "%" + keyword.trim() + "%";
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        if (event != null && !event.isBlank()) {
+            where.append(" AND event = ?");
+            args.add(event.trim());
+        }
+        if (result != null && !result.isBlank()) {
+            where.append(" AND result = ?");
+            args.add(result.trim());
+        }
+        if (from != null && !from.isBlank()) {
+            where.append(" AND ts >= CAST(? AS timestamptz)");
+            args.add(from.trim());
+        }
+        if (to != null && !to.isBlank()) {
+            where.append(" AND ts < CAST(? AS timestamptz) + interval '1 day'");
+            args.add(to.trim());
+        }
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) FROM uniauth.audit_event" + where, Long.class, args.toArray());
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(size);
+        pageArgs.add((long) (page - 1) * size);
+        List<AuditRow> items = jdbc.query("""
+                        SELECT id,
+                               to_char(ts AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI:SS') AS ts,
+                               subject, app, event, object, result, reason, ip::text AS ip,
+                               trace_id, hash
+                        FROM uniauth.audit_event
+                        """ + where + " ORDER BY id DESC LIMIT ? OFFSET ?",
+                AUDIT_MAPPER, pageArgs.toArray());
+        return new AuditPage(total == null ? 0 : total, items);
+    }
+
+    /** 今日写入量：按上海时区切日，与页面展示一致。 */
+    public long countAuditToday() {
+        Long count = jdbc.queryForObject("""
+                SELECT count(*) FROM uniauth.audit_event
+                WHERE ts >= date_trunc('day', now() AT TIME ZONE 'Asia/Shanghai')
+                            AT TIME ZONE 'Asia/Shanghai'
+                """, Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public long countAuditTotal() {
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM uniauth.audit_event", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 哈希链校验：从最新一条往前逐条重算 hash，并核对 `prev_hash` 等于前一条的 `hash`。
+     * 只读最近 limit 条（默认 5000），全量校验属离线归档任务，不做在线全表扫描。
+     */
+    public ChainCheck verifyChain(int limit) {
+        List<ChainRow> rows = jdbc.query("""
+                        SELECT id, subject, app, event, object, result, reason, policy_hash,
+                               prev_hash, hash
+                        FROM uniauth.audit_event ORDER BY id DESC LIMIT ?
+                        """,
+                (ResultSet rs, int rowNum) -> new ChainRow(
+                        rs.getLong("id"), rs.getString("subject"), rs.getString("app"),
+                        rs.getString("event"), rs.getString("object"), rs.getString("result"),
+                        rs.getString("reason"), rs.getString("policy_hash"),
+                        rs.getString("prev_hash"), rs.getString("hash")),
+                limit);
+        for (int i = 0; i < rows.size(); i++) {
+            ChainRow row = rows.get(i);
+            String recomputed = AuditHasher.hash(row.prevHash(), row.payload());
+            if (!recomputed.equals(row.hash())) {
+                return new ChainCheck(false, rows.size(), row.id(), 0L, "hash 不匹配");
+            }
+            if (i + 1 < rows.size() && !row.prevHash().equals(rows.get(i + 1).hash())) {
+                return new ChainCheck(false, rows.size(), row.id(), 0L, "prev_hash 断裂");
+            }
+        }
+        long newest = rows.isEmpty() ? 0 : rows.get(0).id();
+        long oldest = rows.isEmpty() ? 0 : rows.get(rows.size() - 1).id();
+        return new ChainCheck(true, rows.size(), newest, oldest, null);
+    }
+
+    private record ChainRow(long id, String subject, String app, String event, String object,
+                            String result, String reason, String policyHash, String prevHash,
+                            String hash) {
+
+        /** 与写入时 payload 的键、值完全一致；多一个少一个都会算不出同一个 hash。 */
+        Map<String, Object> payload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("subject", subject);
+            payload.put("app", app);
+            payload.put("event", event);
+            payload.put("object", object);
+            payload.put("result", result);
+            payload.put("reason", reason);
+            payload.put("policy_hash", policyHash);
+            return payload;
+        }
+    }
+
+    private static final RowMapper<AuditRow> AUDIT_MAPPER = (ResultSet rs, int rowNum) ->
+            new AuditRow(
+                    rs.getLong("id"),
+                    rs.getString("ts"),
+                    rs.getString("subject"),
+                    rs.getString("app"),
+                    rs.getString("event"),
+                    rs.getString("object"),
+                    rs.getString("result"),
+                    rs.getString("reason"),
+                    rs.getString("ip"),
+                    rs.getString("trace_id"),
+                    rs.getString("hash"));
+
     // ---------------------------------------------------------------- 行类型
 
     public record UserPage(long total, List<UserRow> items) {
@@ -417,6 +617,27 @@ public class AdminRepository {
     }
 
     public record PermissionRow(String code, String name, String description) {
+    }
+
+    public record SessionPage(long total, List<SessionRow> items) {
+    }
+
+    public record SessionRow(String id, String sub, String displayName, String appName,
+                             String device, String ip, String ua, String issuedAt,
+                             String expiresAt, boolean revoked, boolean online) {
+    }
+
+    public record AuditPage(long total, List<AuditRow> items) {
+    }
+
+    public record AuditRow(long id, String ts, String subject, String app, String event,
+                           String object, String result, String reason, String ip,
+                           String traceId, String hash) {
+    }
+
+    /** 哈希链校验结果：ok=false 时给出断点行号，页面只显示「断点 #id」不显示内容。 */
+    public record ChainCheck(boolean ok, int checked, long newestId, long oldestId,
+                             String reason) {
     }
 
     /** 应用视图：不含 client_secret_hash，页面不需要也不允许读到哈希。 */
