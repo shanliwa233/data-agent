@@ -46,6 +46,8 @@ jobs:
         run: python scripts/check_ddl_comments.py
       - name: permission code self-check
         run: python scripts/check_permission_codes.py
+      - name: P0 contract and eval self-check
+        run: python scripts/check_p0_artifacts.py
 
   migrations:
     name: platform migration (PG 17)

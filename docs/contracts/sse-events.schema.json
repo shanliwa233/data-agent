@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://insightql.local/contracts/sse-events.schema.json",
+  "title": "InsightQL SSE frame",
+  "description": "单帧固定 {event, stage, elapsed_ms, payload}；事件顺序 recall → generate → guard → execute → insight → done，失败以 error 终止；done 之前 payload 不含完整结果集。",
+  "oneOf": [
+    { "$ref": "#/$defs/recallFrame" },
+    { "$ref": "#/$defs/generateFrame" },
+    { "$ref": "#/$defs/guardFrame" },
+    { "$ref": "#/$defs/executeFrame" },
+    { "$ref": "#/$defs/insightFrame" },
+    { "$ref": "#/$defs/doneFrame" },
+    { "$ref": "#/$defs/errorFrame" }
+  ],
+  "$defs": {
+    "elapsedMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "从请求受理到本帧产生的毫秒数"
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["recall", "generate", "guard", "execute", "insight", "done", "error"]
+    },
+    "base": {
+      "type": "object",
+      "required": ["event", "stage", "elapsed_ms", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "event": { "type": "string" },
+        "stage": { "$ref": "#/$defs/stage" },
+        "elapsed_ms": { "$ref": "#/$defs/elapsedMs" },
+        "payload": { "type": "object" }
+      }
+    },
+    "recallFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "recall" },
+            "payload": {
+              "type": "object",
+              "required": ["tables"],
+              "additionalProperties": false,
+              "properties": {
+                "tables": { "type": "array", "items": { "type": "string" } },
+                "terms": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "generateFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "generate" },
+            "payload": {
+              "type": "object",
+              "required": ["model", "sql_fingerprint"],
+              "additionalProperties": false,
+              "properties": {
+                "model": { "type": "string" },
+                "sql_fingerprint": { "type": "string" },
+                "duration_ms": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "guardFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "guard" },
+            "payload": {
+              "type": "object",
+              "required": ["passed"],
+              "additionalProperties": false,
+              "properties": {
+                "passed": { "type": "boolean" },
+                "rule": { "type": "string" },
+                "retry_count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "executeFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "execute" },
+            "payload": {
+              "type": "object",
+              "required": ["row_count"],
+              "additionalProperties": false,
+              "properties": {
+                "row_count": { "type": "integer", "minimum": 0 },
+                "truncated": { "type": "boolean" },
+                "duration_ms": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "insightFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "insight" },
+            "payload": {
+              "type": "object",
+              "required": ["bullets"],
+              "additionalProperties": false,
+              "properties": {
+                "chart_type": { "type": "string" },
+                "bullets": { "type": "array", "items": { "type": "string" } },
+                "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "doneFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "done" },
+            "payload": {
+              "type": "object",
+              "required": ["query_id", "row_count", "columns", "rows"],
+              "additionalProperties": false,
+              "properties": {
+                "query_id": { "type": "string" },
+                "row_count": { "type": "integer", "minimum": 0 },
+                "columns": { "type": "array", "items": { "type": "string" } },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": { "type": ["string", "number", "boolean", "null"] }
+                  }
+                },
+                "truncated": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "errorFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "error" },
+            "payload": {
+              "type": "object",
+              "required": ["code", "message", "trace_id", "details"],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "AUTH_REQUIRED",
+                    "AUTHZ_DENIED",
+                    "SEMANTIC_VERSION_CONFLICT",
+                    "INVALID_ARGUMENT",
+                    "SQL_REJECTED",
+                    "RATE_LIMITED",
+                    "UPSTREAM_UNAVAILABLE"
+                  ]
+                },
+                "message": { "type": "string" },
+                "trace_id": { "type": "string" },
+                "details": { "type": "object" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
