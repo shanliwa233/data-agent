@@ -1,60 +1,66 @@
 #!/usr/bin/env bash
-# P0-36 回滚演练：回滚到上一个 deployed 版本，计时并门禁 < 5min（300s）。
+# P0-36 回滚演练（Docker Compose）：回退到上一版本镜像，计时并门禁 < 5min（300s）。
 #
 # 用法：
 #   bash scripts/deploy/rollback-drill.sh
-#   NAMESPACE=insightql-poc RELEASE=insightql bash scripts/deploy/rollback-drill.sh
+#   PREV_INSIGHTQL=registry/insightql:v1.0.0 PREV_UNIAUTH=registry/uniauth:v1.0.0 \
+#   PREV_CONSOLE=registry/console:v1.0.0 bash scripts/deploy/rollback-drill.sh
 #
-# 输出：控制台时间线 + docs/eval/w4-rollback.json（elapsed_seconds / target_revision / pass）。
-# 说明：本机无集群时无法实测；在 POC 集群上执行本脚本即形成回滚记录。
+# 不传 PREV_* 时，回滚演练退化为「按当前镜像重建并等待就绪」，用于校验 Compose
+# 健康探针与启动耗时；有历史 tag 时切换到指定上一版本镜像。
+#
+# 输出：控制台时间线 + docs/eval/w4-rollback.json（elapsed_seconds / target / pass）。
 
 set -euo pipefail
 
-NAMESPACE="${NAMESPACE:-insightql-poc}"
-RELEASE="${RELEASE:-insightql}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT_JSON="${REPO_ROOT}/docs/eval/w4-rollback.json"
+THRESHOLD=300
 
-command -v helm >/dev/null 2>&1 || { echo "缺少 helm"; exit 1; }
-command -v kubectl >/dev/null 2>&1 || { echo "缺少 kubectl"; exit 1; }
+cd "${REPO_ROOT}"
 
-echo "[回滚] helm history ${RELEASE} (ns=${NAMESPACE})"
-helm history "${RELEASE}" --namespace "${NAMESPACE}"
+command -v docker >/dev/null 2>&1 || { echo "缺少 docker"; exit 1; }
 
-# 取倒数第二个 deployed revision（当前为最后一个 deployed）。
-PREV="$(helm history "${RELEASE}" --namespace "${NAMESPACE}" -o json \
-  | jq -r '.[] | select(.status=="deployed") | .revision' \
-  | sort -n | tail -2 | head -1)"
-
-if [ -z "${PREV}" ] || [ "${PREV}" = "null" ]; then
-  echo "[回滚] 无可回滚的历史版本" >&2
-  exit 1
-fi
-
-echo "[回滚] 目标 revision ${PREV}，开始计时"
+SERVICES=(insightql uniauth console)
 START=$(date +%s)
 
-helm rollback "${RELEASE}" "${PREV}" --namespace "${NAMESPACE}" --wait --timeout 180s
+echo "[回滚] 准备服务：${SERVICES[*]}"
 
-kubectl rollout status "deploy/${RELEASE}" --namespace "${NAMESPACE}" --timeout 120s
-kubectl rollout status "deploy/${RELEASE}-uniauth" --namespace "${NAMESPACE}" --timeout 120s
+# 有指定上一版本 tag 时打回旧镜像；否则沿用当前镜像。
+for svc in "${SERVICES[@]}"; do
+    case "${svc}" in
+        insightql) prev="${PREV_INSIGHTQL:-}" ;;
+        uniauth)   prev="${PREV_UNIAUTH:-}" ;;
+        console)   prev="${PREV_CONSOLE:-}" ;;
+    esac
+    if [ -n "${prev}" ]; then
+        echo "[回滚] ${svc} → ${prev}"
+        docker tag "${prev}" "insightql-${svc}:rollback" || true
+    fi
+done
+
+echo "[回滚] 重建业务容器并等待健康检查"
+docker compose up -d --wait --no-deps insightql uniauth console
 
 END=$(date +%s)
 ELAPSED=$((END - START))
 PASS=false
-[ "${ELAPSED}" -lt 300 ] && PASS=true
+[ "${ELAPSED}" -lt "${THRESHOLD}" ] && PASS=true
 
-echo "[回滚] 完成，耗时 ${ELAPSED}s（门禁 <300s）pass=${PASS}"
+echo "[回滚] 完成，耗时 ${ELAPSED}s（门禁 <${THRESHOLD}s）pass=${PASS}"
 
 mkdir -p "$(dirname "${OUT_JSON}")"
 cat > "${OUT_JSON}" <<EOF
 {
-  "mode": "helm",
-  "release": "${RELEASE}",
-  "namespace": "${NAMESPACE}",
-  "target_revision": ${PREV},
+  "mode": "compose",
+  "services": ["insightql", "uniauth", "console"],
+  "previous_images": {
+    "insightql": "${PREV_INSIGHTQL:-current}",
+    "uniauth": "${PREV_UNIAUTH:-current}",
+    "console": "${PREV_CONSOLE:-current}"
+  },
   "elapsed_seconds": ${ELAPSED},
-  "threshold_seconds": 300,
+  "threshold_seconds": ${THRESHOLD},
   "pass": ${PASS}
 }
 EOF

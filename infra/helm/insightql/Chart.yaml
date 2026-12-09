@@ -1,8 +1,0 @@
-apiVersion: v2
-name: insightql
-description: InsightQL 问数平台 P0 POC 部署 Helm 骨架（平台服务 + 认证中心）
-type: application
-version: 0.1.0
-appVersion: "0.1.0"
-# P0 POC：单副本起步；HPA、多副本、PodDisruptionBudget 属 P1。
-kubeVersion: ">=1.29.0"

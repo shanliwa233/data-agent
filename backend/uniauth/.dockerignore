@@ -1,0 +1,5 @@
+target/
+*.log
+.env
+.env.example
+.mvn/wrapper/maven-wrapper.jar

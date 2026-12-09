@@ -119,6 +119,71 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # 问数服务（FastAPI / Python 3.12）：在线 LLM 走厂商 API，不托管权重
+  insightql:
+    build:
+      context: ./backend/insightql
+      dockerfile: Dockerfile
+    container_name: insightql-app
+    env_file:
+      - ./backend/insightql/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://t2sql_owner:${T2SQL_DB_PASSWORD:-dev_t2sql_pwd}@pg-t2sql:5432/t2sql
+      REDIS_URL: redis://redis-t2sql:6379/0
+      AUTH_ISSUER: http://uniauth:8081
+      AUTHZ_API: http://uniauth:8081/api/v1
+      AUTH_REDIRECT_URI: http://localhost:8080/oauth/callback
+      CONSOLE_URL: http://localhost:5173
+      AUTHZ_CACHE_TTL: "60"
+    ports:
+      - "8080:8080"
+    depends_on:
+      pg-t2sql:
+        condition: service_healthy
+      redis-t2sql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 认证中心（Spring Boot 3.5 / JDK 21）
+  uniauth:
+    build:
+      context: ./backend/uniauth
+      dockerfile: Dockerfile
+    container_name: insightql-uniauth
+    environment:
+      SERVER_PORT: "8081"
+      UNIAUTH_DB_URL: jdbc:postgresql://pg-uniauth:5432/uniauth
+      UNIAUTH_DB_USER: uniauth_app
+      UNIAUTH_DB_PASSWORD: ${UNIAUTH_APP_DB_PASSWORD:-dev_uniauth_app_pwd}
+      UNIAUTH_DB_MIGRATOR_USER: uniauth_owner
+      UNIAUTH_DB_MIGRATOR_PASSWORD: ${UNIAUTH_DB_PASSWORD:-dev_uniauth_pwd}
+      AUTH_ISSUER: http://uniauth:8081
+      PLATFORM_WEBHOOK_URL: http://insightql:8080/webhooks
+      AUTHZ_CACHE_TTL: "60"
+    ports:
+      - "8081:8081"
+    depends_on:
+      pg-uniauth:
+        condition: service_healthy
+      redis-uniauth:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 控制台静态站点（Vue 3.5 + Vite，nginx 托管）
+  console:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: insightql-console
+    ports:
+      - "5173:80"
+    depends_on:
+      insightql:
+        condition: service_healthy
+      uniauth:
+        condition: service_healthy
+    restart: unless-stopped
+
   # 本地只做反代验证：/api → insightql:8080，/oauth → insightql:8080（BFF），/auth → uniauth:8081，/ → 控制台 dev:5173
   nginx:
     image: nginx:1.28-alpine
