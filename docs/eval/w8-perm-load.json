@@ -1,0 +1,20 @@
+{
+  "rounds": 200,
+  "ttl_seconds": 60,
+  "policy_change": {
+    "rounds": 200,
+    "unexpected": 0,
+    "pass_rate": 1.0,
+    "latency_ms": {
+      "p50": 0.1,
+      "p95": 0.17,
+      "max": 0.528
+    },
+    "within_60s": true
+  },
+  "upstream_down": {
+    "cached_served": true,
+    "expired_denied_503": true
+  },
+  "passed": true
+}
