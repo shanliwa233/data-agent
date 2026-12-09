@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -43,3 +44,35 @@ class QueryResultOut(BaseModel):
     elapsed_ms: int = 0
     sql_text: str | None = None
     error: dict[str, Any] | None = None
+
+
+class QueryLogItem(BaseModel):
+    """历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。"""
+
+    query_id: int
+    question: str
+    status: str
+    error_code: str | None = None
+    row_count: int | None = None
+    elapsed_ms: int | None = None
+    sql_fingerprint: str | None = None
+    policy_hash: str | None = None
+    model_code: str | None = None
+    created_at: datetime
+
+
+class QueryLogListOut(BaseModel):
+    items: list[QueryLogItem]
+
+
+class QueryLogDetailOut(QueryResultOut):
+    """历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。"""
+
+    question: str = ""
+    sql_fingerprint: str | None = None
+    policy_hash: str | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost: float | None = None
+    model_code: str | None = None
+    step_ms: dict[str, int] = Field(default_factory=dict)

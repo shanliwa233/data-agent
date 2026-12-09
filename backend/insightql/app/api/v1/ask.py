@@ -15,7 +15,14 @@ from fastapi.responses import StreamingResponse
 
 from app.api.deps import get_ask_service, get_auth
 from app.core.middleware import AuthContext
-from app.schemas.ask import AskAccepted, AskRequest, ClarifyAnswer, QueryResultOut
+from app.schemas.ask import (
+    AskAccepted,
+    AskRequest,
+    ClarifyAnswer,
+    QueryLogDetailOut,
+    QueryLogItem,
+    QueryLogListOut,
+)
 from app.services.ask_service import AskService
 
 router = APIRouter(tags=["问数"])
@@ -106,10 +113,37 @@ async def clarify(
     )
 
 
-@router.get("/api/v1/queries/{query_id}", response_model=QueryResultOut)
+@router.get("/api/v1/queries", response_model=QueryLogListOut)
+async def query_list(
+    auth: _Auth,
+    ask_service: _AskService,
+    limit: int = 20,
+    before_id: int | None = None,
+) -> QueryLogListOut:
+    rows = await ask_service.history_list(auth.sub, limit=limit, before_id=before_id)
+    items = [
+        QueryLogItem(
+            query_id=row["id"],
+            question=row["question"],
+            status=row["status"],
+            error_code=row["error_code"],
+            row_count=row["rows_returned"],
+            elapsed_ms=row["duration_ms"],
+            sql_fingerprint=row["sql_fingerprint"],
+            policy_hash=row["policy_hash"],
+            model_code=row["model_code"],
+            created_at=row["created_at"],
+        )
+        for row in rows
+    ]
+    return QueryLogListOut(items=items)
+
+
+@router.get("/api/v1/queries/{query_id}", response_model=QueryLogDetailOut)
 async def query_result(
     query_id: str,
     auth: _Auth,
     ask_service: _AskService,
-) -> QueryResultOut:
-    return ask_service.query_result(query_id)
+) -> QueryLogDetailOut:
+    detail = await ask_service.history_detail(auth.sub, query_id)
+    return QueryLogDetailOut(**detail)

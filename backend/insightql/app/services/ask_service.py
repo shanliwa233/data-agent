@@ -12,7 +12,7 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -31,7 +31,7 @@ from app.repositories.datasources import DatasourceRow
 from app.schemas.ask import QueryResultOut
 from app.services import intent as intent_service
 from app.services.executor import ExecResult, ReadOnlyExecutor
-from app.services.guard import GuardResult
+from app.services.guard import GuardContext, GuardResult
 from app.services.guard import check as guard_check
 from app.services.insight import summarize as insight_summarize
 from app.services.model_registry import ModelConfig, ModelRegistry
@@ -56,11 +56,22 @@ def _strip_fence(text: str) -> str:
     return cleaned
 
 
+def _estimate_cost(model: ModelConfig, tokens_in: int, tokens_out: int) -> float:
+    """按模型注册价（每千 token）估算成本，元；未配置单价记 0，不臆造价格。"""
+    price_in = float(model.params.get("price_in_per_1k", 0) or 0)
+    price_out = float(model.params.get("price_out_per_1k", 0) or 0)
+    return round(tokens_in / 1000 * price_in + tokens_out / 1000 * price_out, 6)
+
+
 @dataclass
 class ActiveQuery:
     ctx: QueryContext
     orchestrator: Orchestrator
     task: asyncio.Task[QueryContext] | None = None
+
+
+#: 单用户并发问数上限（P0-31）；超出受理即 429，不在队列里堆积。
+MAX_CONCURRENT_PER_SUB: Final = 3
 
 
 # -- 端口适配器 ------------------------------------------------------------
@@ -149,6 +160,9 @@ class _GeneratorAdapter:
             sql=_strip_fence(completion.text),
             model_code=completion.model_code,
             prompt_version=rendered.version,
+            tokens_in=completion.tokens_in,
+            tokens_out=completion.tokens_out,
+            cost=_estimate_cost(model, completion.tokens_in, completion.tokens_out),
         )
 
     async def _complete_with_fallback(
@@ -166,8 +180,8 @@ class _GeneratorAdapter:
 
 
 class _GuardAdapter:
-    def check(self, sql: str) -> GuardResult:
-        return guard_check(sql)
+    def check(self, sql: str, guard_ctx: GuardContext) -> GuardResult:
+        return guard_check(sql, guard_ctx)
 
 
 class _ExecAdapter:
@@ -216,6 +230,9 @@ class _AuditAdapter:
                 prompt_version=ctx.prompt_version,
                 model_code=ctx.model_code,
                 policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+                tokens_in=ctx.tokens_in,
+                tokens_out=ctx.tokens_out,
+                cost=ctx.cost,
             )
             tables = [table.name for table in ctx.recall.tables] if ctx.recall else []
             await query_repo.insert_audit_event(
@@ -285,6 +302,9 @@ class _AuditAdapter:
                 prompt_version=ctx.prompt_version,
                 model_code=ctx.model_code,
                 policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+                tokens_in=ctx.tokens_in,
+                tokens_out=ctx.tokens_out,
+                cost=ctx.cost,
             )
             await query_repo.insert_audit_event(
                 session,
@@ -317,17 +337,23 @@ class AskService:
     ) -> None:
         self._session_factory = session_factory
         self._prompts = PromptService(session_factory)
+        self._executor = ReadOnlyExecutor(kms)
         self._ports = Ports(
             authz=_AuthzAdapter(authz),
             recall=_RecallAdapter(session_factory),
             intent=_IntentAdapter(),
             generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm),
             guard=_GuardAdapter(),
-            executor=_ExecAdapter(session_factory, ReadOnlyExecutor(kms)),
+            executor=_ExecAdapter(session_factory, self._executor),
             insight=_InsightAdapter(),
             audit=_AuditAdapter(session_factory),
         )
         self._active: dict[str, ActiveQuery] = {}
+        self._active_by_sub: dict[str, int] = {}
+
+    async def close(self) -> None:
+        """关闭只读连接池；后台任务不在此强杀，由事件循环收尾。"""
+        await self._executor.dispose_all()
 
     async def resolve_datasource(self, code: str | None) -> DatasourceRow:
         async with self._session_factory() as session:
@@ -345,6 +371,11 @@ class AskService:
     async def ask(
         self, sub: str, token: str, question: str, datasource_code: str | None
     ) -> ActiveQuery:
+        active = self._active_by_sub.get(sub, 0)
+        if active >= MAX_CONCURRENT_PER_SUB:
+            raise ApiError(
+                429, "RATE_LIMITED", "当前并发查询已达上限，请稍后再试"
+            )
         datasource = await self.resolve_datasource(datasource_code)
         query_id = uuid.uuid4().hex
         trace_id = uuid.uuid4().hex
@@ -367,13 +398,22 @@ class AskService:
                 status="received",
                 policy_hash=None,
             )
+            ctx.datasource_max_rows = datasource.max_rows
             await session.commit()
 
         orchestrator = Orchestrator(ctx, self._ports)
         entry = ActiveQuery(ctx=ctx, orchestrator=orchestrator)
         self._active[query_id] = entry
+        self._active_by_sub[sub] = active + 1
         entry.task = asyncio.create_task(orchestrator.run())
+        entry.task.add_done_callback(lambda _task: self._release(sub, query_id))
         return entry
+
+    def _release(self, sub: str, query_id: str) -> None:
+        self._active.pop(query_id, None)
+        count = self._active_by_sub.get(sub, 0)
+        if count > 0:
+            self._active_by_sub[sub] = count - 1
 
     def get(self, query_id: str) -> ActiveQuery:
         entry = self._active.get(query_id)
@@ -431,3 +471,83 @@ class AskService:
             sql_text=ctx.sql_text,
             error=error,
         )
+
+    async def history_list(
+        self, sub: str, limit: int = 20, before_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        """历史列表：只取本人记录，按主键倒序游标分页。"""
+        async with self._session_factory() as session:
+            return await query_repo.list_query_logs(
+                session, subject_id=sub, limit=limit, before_id=before_id
+            )
+
+    async def history_detail(self, sub: str, query_id: str) -> dict[str, Any]:
+        """历史详情回放：优先内存中的在跑/刚结束上下文，否则落库记录。
+
+        旧会话不重跑 SQL；单元格值不在 P0 落库（结果快照持久化属 P1），
+        回放展示 SQL、指纹、policy_hash、耗时与行数。
+        """
+        entry = self._active.get(query_id)
+        if entry is not None:
+            ctx = entry.ctx
+            error: dict[str, Any] | None = None
+            if ctx.error_code:
+                error = {
+                    "code": ctx.error_code,
+                    "message": ctx.error_message or "",
+                    "trace_id": ctx.trace_id,
+                    "details": ctx.error_details,
+                }
+            return {
+                "query_id": query_id,
+                "question": ctx.question,
+                "status": ctx.state.value,
+                "columns": ctx.result.columns if ctx.result else [],
+                "rows": ctx.result.rows if ctx.result else [],
+                "row_count": ctx.result.row_count if ctx.result else 0,
+                "elapsed_ms": ctx.elapsed_ms(),
+                "sql_text": ctx.sql_text,
+                "sql_fingerprint": ctx.sql_fingerprint,
+                "policy_hash": ctx.scope.policy_hash if ctx.scope else None,
+                "tokens_in": ctx.tokens_in,
+                "tokens_out": ctx.tokens_out,
+                "cost": ctx.cost,
+                "model_code": ctx.model_code,
+                "step_ms": ctx.step_ms,
+                "error": error,
+            }
+
+        try:
+            row_id = int(query_id)
+        except ValueError as exc:
+            raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在") from exc
+        async with self._session_factory() as session:
+            row = await query_repo.get_query_log(session, query_id=row_id, subject_id=sub)
+        if row is None:
+            raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在")
+        persisted_error: dict[str, Any] | None = None
+        if row["error_code"]:
+            persisted_error = {
+                "code": row["error_code"],
+                "message": "查询未成功，详见失败原因码",
+                "trace_id": row["trace_id"],
+                "details": None,
+            }
+        return {
+            "query_id": str(row["id"]),
+            "question": row["question"],
+            "status": row["status"],
+            "columns": [],
+            "rows": [],
+            "row_count": row["rows_returned"],
+            "elapsed_ms": row["duration_ms"],
+            "sql_text": row["sql_text"],
+            "sql_fingerprint": row["sql_fingerprint"],
+            "policy_hash": row["policy_hash"],
+            "tokens_in": row["tokens_in"],
+            "tokens_out": row["tokens_out"],
+            "cost": row["cost"],
+            "model_code": row["model_code"],
+            "step_ms": row["step_ms"] or {},
+            "error": persisted_error,
+        }

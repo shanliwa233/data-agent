@@ -99,6 +99,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
             yield
         finally:
             relay_task.cancel()
+            await app.state.ask_service.close()
             await llm.aclose()
             await audit_client.aclose()
             await authz.aclose()
@@ -142,7 +143,21 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
             return error_response(
                 exc.status_code, exc.code, exc.message, trace_id, details=exc.details
             )
-        return error_response(500, "INVALID_ARGUMENT", "服务内部错误", trace_id)
+        return error_response(503, "UPSTREAM_UNAVAILABLE", "服务暂不可用，请稍后重试", trace_id)
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        # 未预期异常收敛为统一 503：不回显堆栈、SQL、内部地址（红线 11 / P0-31）。
+        trace_id = getattr(request.state, "trace_id", "-")
+        logger.error(
+            "unhandled exception",
+            extra={
+                "event": "unhandled.error",
+                "trace_id": trace_id,
+                "error_code": "UPSTREAM_UNAVAILABLE",
+            },
+        )
+        return error_response(503, "UPSTREAM_UNAVAILABLE", "服务暂不可用，请稍后重试", trace_id)
 
     @app.get("/", include_in_schema=False)
     def index() -> RedirectResponse:

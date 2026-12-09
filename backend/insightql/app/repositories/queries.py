@@ -58,6 +58,58 @@ async def insert_query_log(
     return int(result.scalar_one())
 
 
+async def list_query_logs(
+    session: AsyncSession,
+    *,
+    subject_id: str,
+    limit: int = 20,
+    before_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """按主体倒序拉历史记录；`before_id` 用于上一页游标，只取本人记录。"""
+    conditions = ["subject_id = :subject_id"]
+    params: dict[str, Any] = {"subject_id": subject_id, "limit": limit}
+    if before_id is not None:
+        conditions.append("id < :before_id")
+        params["before_id"] = before_id
+    rows = (
+        await session.execute(
+            text(
+                f"""
+                SELECT id, trace_id, question, status, error_code, sql_fingerprint,
+                       rows_returned, duration_ms, policy_hash, model_code, created_at
+                FROM t2sql.query_log
+                WHERE {' AND '.join(conditions)}
+                ORDER BY id DESC
+                LIMIT :limit
+                """
+            ),
+            params,
+        )
+    ).mappings().all()
+    return [dict(row) for row in rows]
+
+
+async def get_query_log(
+    session: AsyncSession, *, query_id: int, subject_id: str
+) -> dict[str, Any] | None:
+    """取单条历史详情；按主体隔离，跨人查不到即返回 None。"""
+    row = (
+        await session.execute(
+            text(
+                """
+                SELECT id, trace_id, question, status, error_code, sql_text, sql_fingerprint,
+                       rows_returned, duration_ms, step_ms, policy_hash, prompt_version,
+                       model_code, tokens_in, tokens_out, cost, created_at
+                FROM t2sql.query_log
+                WHERE id = :query_id AND subject_id = :subject_id
+                """
+            ),
+            {"query_id": query_id, "subject_id": subject_id},
+        )
+    ).mappings().one_or_none()
+    return dict(row) if row else None
+
+
 async def insert_audit_event(
     session: AsyncSession, event_id: str, payload: dict[str, Any]
 ) -> None:
@@ -88,6 +140,9 @@ async def finalize_query_log(
     prompt_version: str | None,
     model_code: str | None,
     policy_hash: str | None,
+    tokens_in: int | None = None,
+    tokens_out: int | None = None,
+    cost: float | None = None,
 ) -> None:
     """终态回填；不覆盖受理行的主体与问题原文。"""
     await session.execute(
@@ -103,7 +158,10 @@ async def finalize_query_log(
                 step_ms = CAST(:step_ms AS jsonb),
                 prompt_version = :prompt_version,
                 model_code = :model_code,
-                policy_hash = :policy_hash
+                policy_hash = :policy_hash,
+                tokens_in = :tokens_in,
+                tokens_out = :tokens_out,
+                cost = :cost
             WHERE id = :query_id
             """
         ),
@@ -119,6 +177,9 @@ async def finalize_query_log(
             "prompt_version": prompt_version,
             "model_code": model_code,
             "policy_hash": policy_hash,
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "cost": cost,
         },
     )
 

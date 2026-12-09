@@ -12,7 +12,7 @@ from typing import Any, Protocol
 from app.clients.authz import DataScope
 from app.pipeline.context import QueryContext
 from app.services.executor import ExecResult
-from app.services.guard import GuardResult
+from app.services.guard import GuardContext, GuardResult
 from app.services.intent import IntentResult
 from app.services.recall import RecallContext
 
@@ -37,11 +37,14 @@ class IntentPort(Protocol):
 
 @dataclass(frozen=True)
 class GeneratedSql:
-    """模型产出：SQL 正文 + 归因用的模型编码与模板版本。"""
+    """模型产出：SQL 正文 + 归因用的模型编码、模板版本与用量成本。"""
 
     sql: str
     model_code: str
     prompt_version: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost: float = 0.0
 
 
 class SqlGenPort(Protocol):
@@ -50,8 +53,8 @@ class SqlGenPort(Protocol):
 
 
 class GuardPort(Protocol):
-    def check(self, sql: str) -> GuardResult:
-        """AST 校验 W3 保底集：单语句、拒绝 DDL/DML。"""
+    def check(self, sql: str, ctx: GuardContext) -> GuardResult:
+        """AST 校验最小集：语句类型、表列白名单、拒绝列、LIMIT 与 row_filter 注入复核。"""
 
 
 class ExecPort(Protocol):

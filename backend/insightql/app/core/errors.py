@@ -10,6 +10,7 @@ ERROR_CODES: Final[frozenset[str]] = frozenset(
         "AUTHZ_DENIED",
         "SEMANTIC_VERSION_CONFLICT",
         "INVALID_ARGUMENT",
+        "QUERY_NOT_FOUND",
         "SQL_REJECTED",
         "RATE_LIMITED",
         "UPSTREAM_UNAVAILABLE",

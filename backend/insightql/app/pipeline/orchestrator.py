@@ -27,6 +27,7 @@ from app.pipeline.ports import (
     SqlGenPort,
 )
 from app.pipeline.states import TERMINAL_STATES, State
+from app.services.guard import GuardContext
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,9 @@ class Orchestrator:
         self._ctx.sql_text = generated.sql
         self._ctx.model_code = generated.model_code
         self._ctx.prompt_version = generated.prompt_version
+        self._ctx.tokens_in = generated.tokens_in
+        self._ctx.tokens_out = generated.tokens_out
+        self._ctx.cost = generated.cost
         from app.core.fingerprint import sql_fingerprint
 
         self._ctx.sql_fingerprint = sql_fingerprint(generated.sql)
@@ -197,7 +201,19 @@ class Orchestrator:
 
     async def _guard(self) -> None:
         started = perf_counter()
-        result = self._ports.guard.check(self._ctx.sql_text or "")
+        recall = self._ctx.recall
+        scope = self._ctx.scope
+        if recall is None or scope is None:
+            await self._fail(State.FAILED, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
+            return
+        guard_ctx = GuardContext(
+            allowed_tables=[table.name for table in recall.tables],
+            allowed_columns=[column.name for table in recall.tables for column in table.columns],
+            deny_columns=list(scope.deny_columns),
+            row_filter=scope.row_filter,
+            max_rows=self._ctx.datasource_max_rows or 5000,
+        )
+        result = self._ports.guard.check(self._ctx.sql_text or "", guard_ctx)
         self._ctx.guard = result
         self._ctx.record_step("guard", int((perf_counter() - started) * 1000))
         self._ctx.events.append(
@@ -221,7 +237,8 @@ class Orchestrator:
         self._transition(State.EXECUTING)
 
     async def _execute(self) -> None:
-        result = await self._ports.executor.execute(self._ctx, self._ctx.sql_text or "")
+        sql = self._ctx.guard.cleaned_sql if self._ctx.guard else (self._ctx.sql_text or "")
+        result = await self._ports.executor.execute(self._ctx, sql)
         self._ctx.result = result
         self._ctx.record_step("execute", result.duration_ms)
         self._ctx.events.append(

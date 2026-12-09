@@ -12,7 +12,7 @@ from app.pipeline.orchestrator import Orchestrator, Ports
 from app.pipeline.ports import GeneratedSql
 from app.pipeline.states import State
 from app.services.executor import ExecResult
-from app.services.guard import GuardResult
+from app.services.guard import GuardContext, GuardResult
 from app.services.intent import IntentResult
 from app.services.recall import RecallContext, RecallTable
 
@@ -95,7 +95,7 @@ class FakeGuard:
     def __init__(self, result: GuardResult) -> None:
         self._result = result
 
-    def check(self, sql: str) -> GuardResult:
+    def check(self, sql: str, guard_ctx: GuardContext) -> GuardResult:
         return self._result
 
 
