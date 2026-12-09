@@ -220,3 +220,91 @@ export function updateRole(
     body: JSON.stringify(payload),
   });
 }
+
+export interface AppItem {
+  id: number;
+  code: string;
+  name: string;
+  clientId: string;
+  redirectUris: string[];
+  scopes: string[];
+  tokenTtl: number;
+  status: number;
+  createdAt: string;
+}
+
+export function listApps(): Promise<AppItem[]> {
+  return request<AppItem[]>("/api/v1/admin/apps");
+}
+
+export function updateApp(
+  id: number,
+  payload: {
+    redirectUris: string[];
+    scopes: string[];
+    tokenTtl: number;
+    status: number;
+    reason: string;
+  },
+): Promise<AppItem> {
+  return request<AppItem>(`/api/v1/admin/apps/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export type PolicyEffect = "allow" | "deny";
+
+export interface PolicyItem {
+  id: number;
+  name: string;
+  subjectType: string;
+  subjectId: string;
+  resource: string;
+  effect: PolicyEffect;
+  condition: string | null;
+  maskColumns: string | null;
+  priority: number;
+  status: number;
+  updatedAt: string;
+}
+
+export interface PolicyConflict {
+  severity: "high" | "medium" | "low";
+  rule: string;
+  leftId: number;
+  rightId: number;
+  message: string;
+}
+
+export interface PolicySimulation {
+  tables: string[];
+  denyTables: string[];
+  rowFilter: string;
+  denyColumns: string[];
+  maskColumns: Record<string, string>;
+  policyHash: string;
+  activePolicies: number;
+}
+
+export function listPolicies(): Promise<PolicyItem[]> {
+  return request<PolicyItem[]>("/api/v1/admin/policies");
+}
+
+export function formatPolicy(condition: string): Promise<{ formatted: string }> {
+  return request<{ formatted: string }>("/api/v1/admin/policies/format", {
+    method: "POST",
+    body: JSON.stringify({ condition }),
+  });
+}
+
+export function simulatePolicy(sub: string, datasource: string): Promise<PolicySimulation> {
+  return request<PolicySimulation>("/api/v1/admin/policies/simulate", {
+    method: "POST",
+    body: JSON.stringify({ sub, datasource }),
+  });
+}
+
+export function listPolicyConflicts(): Promise<PolicyConflict[]> {
+  return request<PolicyConflict[]>("/api/v1/admin/policies/conflicts");
+}

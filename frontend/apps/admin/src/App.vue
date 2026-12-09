@@ -3,16 +3,20 @@ import { BRAND } from "@insightql/ui";
 import { onMounted, ref } from "vue";
 
 import { getMe, type Me } from "./api";
+import AppsView from "./views/AppsView.vue";
 import OrgView from "./views/OrgView.vue";
+import PoliciesView from "./views/PoliciesView.vue";
 import RoleView from "./views/RoleView.vue";
 import UserView from "./views/UserView.vue";
 
-type TabKey = "users" | "orgs" | "roles";
+type TabKey = "users" | "orgs" | "roles" | "apps" | "policies";
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: "users", label: "用户" },
   { key: "orgs", label: "组织" },
   { key: "roles", label: "角色" },
+  { key: "apps", label: "应用接入" },
+  { key: "policies", label: "数据策略" },
 ];
 
 const me = ref<Me | null>(null);
@@ -50,7 +54,7 @@ onMounted(() => {
     <header class="app-header">
       <div class="app-brand">
         <strong>{{ BRAND }} 认证管理台</strong>
-        <span>用户 / 组织 / 角色 · 认证中心唯一身份源</span>
+        <span>用户 / 组织 / 角色 / 应用 / 策略 · 认证中心唯一身份源</span>
       </div>
       <div class="app-user">
         <template v-if="me">
@@ -104,7 +108,9 @@ onMounted(() => {
       <template v-else-if="me">
         <UserView v-if="active === 'users'" />
         <OrgView v-else-if="active === 'orgs'" />
-        <RoleView v-else />
+        <RoleView v-else-if="active === 'roles'" />
+        <AppsView v-else-if="active === 'apps'" />
+        <PoliciesView v-else />
       </template>
 
       <p

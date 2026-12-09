@@ -301,6 +301,80 @@ public class AdminRepository {
                         rs.getString("code"), rs.getString("name"), rs.getString("description")), app);
     }
 
+    // ---------------------------------------------------------------- 应用
+
+    public List<AppItem> listApps() {
+        return jdbc.query("""
+                SELECT id, code, name, client_id, redirect_uris, scopes, token_ttl, status,
+                       to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS created
+                FROM uniauth.app
+                ORDER BY id
+                """, (ResultSet rs, int rowNum) -> new AppItem(
+                        rs.getLong("id"), rs.getString("code"), rs.getString("name"),
+                        rs.getString("client_id"),
+                        (String[]) rs.getArray("redirect_uris").getArray(),
+                        (String[]) rs.getArray("scopes").getArray(),
+                        rs.getInt("token_ttl"), rs.getInt("status"), rs.getString("created")));
+    }
+
+    public AppItem findApp(long id) {
+        List<AppItem> rows = jdbc.query("""
+                SELECT id, code, name, client_id, redirect_uris, scopes, token_ttl, status,
+                       to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS created
+                FROM uniauth.app WHERE id = ?
+                """, (ResultSet rs, int rowNum) -> new AppItem(
+                        rs.getLong("id"), rs.getString("code"), rs.getString("name"),
+                        rs.getString("client_id"),
+                        (String[]) rs.getArray("redirect_uris").getArray(),
+                        (String[]) rs.getArray("scopes").getArray(),
+                        rs.getInt("token_ttl"), rs.getInt("status"), rs.getString("created")), id);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    public int updateApp(long id, String[] redirectUris, String[] scopes, int tokenTtl, int status) {
+        return jdbc.update("""
+                UPDATE uniauth.app
+                SET redirect_uris = CAST(? AS text[]),
+                    scopes = CAST(? AS text[]),
+                    token_ttl = ?,
+                    status = ?
+                WHERE id = ?
+                """, toPgArray(redirectUris), toPgArray(scopes), tokenTtl, status, id);
+    }
+
+    /** 显式转 PG 数组字面量：避免驱动版本差异导致 setArray 类型推断失败。 */
+    static String toPgArray(String[] values) {
+        StringBuilder builder = new StringBuilder("{");
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append('"').append(values[i].replace("\\", "\\\\").replace("\"", "\\\""))
+                    .append('"');
+        }
+        return builder.append('}').toString();
+    }
+
+    // ---------------------------------------------------------------- 策略
+
+    public List<PolicyItem> listPolicies() {
+        return jdbc.query("""
+                SELECT id, name, subject_type, subject_id, resource, effect, condition,
+                       mask_columns::text AS mask_columns, priority, status,
+                       to_char(updated_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS updated
+                FROM uniauth.policy
+                WHERE status = 1
+                ORDER BY priority DESC, id
+                """, POLICY_MAPPER);
+    }
+
+    private static final RowMapper<PolicyItem> POLICY_MAPPER = (ResultSet rs, int rowNum) ->
+            new PolicyItem(
+                    rs.getLong("id"), rs.getString("name"), rs.getString("subject_type"),
+                    rs.getString("subject_id"), rs.getString("resource"), rs.getString("effect"),
+                    rs.getString("condition"), rs.getString("mask_columns"),
+                    rs.getInt("priority"), rs.getInt("status"), rs.getString("updated"));
+
     private static final RowMapper<RoleRow> ROLE_MAPPER = (ResultSet rs, int rowNum) -> new RoleRow(
             rs.getLong("id"),
             rs.getString("code"),
@@ -343,5 +417,20 @@ public class AdminRepository {
     }
 
     public record PermissionRow(String code, String name, String description) {
+    }
+
+    /** 应用视图：不含 client_secret_hash，页面不需要也不允许读到哈希。 */
+    public record AppItem(long id, String code, String name, String clientId,
+                          String[] redirectUris, String[] scopes, int tokenTtl, int status,
+                          String createdAt) {
+    }
+
+    public record PolicyItem(long id, String name, String subjectType, String subjectId,
+                             String resource, String effect, String condition, String maskColumns,
+                             int priority, int status, String updatedAt) {
+    }
+
+    public record PolicyConflict(String severity, String rule, long leftId, long rightId,
+                                 String message) {
     }
 }

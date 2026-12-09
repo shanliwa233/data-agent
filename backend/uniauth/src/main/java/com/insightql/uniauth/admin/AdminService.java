@@ -307,6 +307,210 @@ public class AdminService {
         throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "角色继承层级过深");
     }
 
+    // ---------------------------------------------------------------- 应用
+
+    /** 应用接入页：只读列表，client_secret 哈希不出库。 */
+    public List<AdminRepository.AppItem> listApps(String actor) {
+        requireAdmin(actor);
+        return repository.listApps();
+    }
+
+    /**
+     * 修改回调白名单 / scope / TTL / 状态。
+     *
+     * <p>回调必须精确匹配：只接受 http(s) 绝对地址，禁止通配符与片段；
+     * scope 只允许 OIDC 标准四项，避免业务自定义 scope 被平台误信。
+     */
+    @Transactional
+    public AdminRepository.AppItem updateApp(String actor, long id, List<String> redirectUris,
+                                             List<String> scopes, Integer tokenTtl, Integer status,
+                                             String reason) {
+        requireAdmin(actor);
+        AdminRepository.AppItem before = repository.findApp(id);
+        if (before == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "应用不存在");
+        }
+        List<String> safeUris = requireRedirects(redirectUris);
+        List<String> safeScopes = requireScopes(scopes);
+        int ttl = tokenTtl == null ? before.tokenTtl() : tokenTtl;
+        if (ttl < 300 || ttl > 86_400) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                    "token_ttl 必须在 300 ~ 86400 秒之间");
+        }
+        int safeStatus = status == null ? before.status() : status;
+        if (safeStatus != 0 && safeStatus != 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "status 只能是 0 或 1");
+        }
+        repository.updateApp(id, safeUris.toArray(String[]::new), safeScopes.toArray(String[]::new),
+                ttl, safeStatus);
+        AdminRepository.AppItem after = repository.findApp(id);
+        auditWriter.write(actor, APP, "app.scope.change", "app:" + before.code(), "success",
+                "redirect " + before.redirectUris().length + "→" + safeUris.size()
+                        + "；scopes " + String.join(",", before.scopes())
+                        + "→" + String.join(",", safeScopes)
+                        + "；ttl " + before.tokenTtl() + "→" + ttl
+                        + (reason == null || reason.isBlank() ? "" : "；原因：" + truncate(reason, 60)),
+                null);
+        return after;
+    }
+
+    // ---------------------------------------------------------------- 策略
+
+    public List<AdminRepository.PolicyItem> listPolicies(String actor) {
+        requireAdmin(actor);
+        return repository.listPolicies();
+    }
+
+    public String formatPolicy(String actor, String condition) {
+        requireAdmin(actor);
+        if (condition == null || condition.length() > 2000) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                    "条件表达式为空或超过 2000 字符");
+        }
+        return PolicyFormatter.format(condition);
+    }
+
+    /**
+     * 模拟器：按当前生效策略重算某数据源的可见范围（不读缓存、不执行 SQL）。
+     * 输出与 `/api/v1/data-scope` 同构，便于对照线上结果。
+     */
+    public Simulation simulatePolicy(String actor, String sub, String datasource) {
+        requireAdmin(actor);
+        if (sub == null || sub.isBlank() || datasource == null || datasource.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                    "subject 与 datasource 都不能为空");
+        }
+        List<AdminRepository.PolicyItem> items = repository.listPolicies();
+        List<com.insightql.uniauth.policy.PolicyRow> rows = new ArrayList<>();
+        for (AdminRepository.PolicyItem item : items) {
+            rows.add(toPolicyRow(item));
+        }
+        com.insightql.uniauth.policy.DataScopeResult result =
+                com.insightql.uniauth.policy.PolicyEvaluator.evaluate(datasource.trim(), rows);
+        return new Simulation(result.tables(), result.denyTables(), result.rowFilter(),
+                result.denyColumns(), result.maskColumns(), result.policyHash(), items.size());
+    }
+
+    /** 冲突检测：同主体同资源上 allow / deny 并存时给出可解释的告警。 */
+    public List<AdminRepository.PolicyConflict> detectPolicyConflicts(String actor) {
+        requireAdmin(actor);
+        List<AdminRepository.PolicyItem> items = repository.listPolicies();
+        List<AdminRepository.PolicyConflict> conflicts = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            for (int j = i + 1; j < items.size(); j++) {
+                AdminRepository.PolicyItem left = items.get(i);
+                AdminRepository.PolicyItem right = items.get(j);
+                if (!sameSubject(left, right) || !sameResource(left, right)
+                        || left.effect().equalsIgnoreCase(right.effect())) {
+                    continue;
+                }
+                AdminRepository.PolicyItem allow = "deny".equalsIgnoreCase(left.effect()) ? right : left;
+                AdminRepository.PolicyItem deny = allow == left ? right : left;
+                String severity;
+                String rule;
+                if (deny.priority() > allow.priority()) {
+                    severity = "medium";
+                    rule = "deny_overrides_allow";
+                } else if (deny.priority() == allow.priority()) {
+                    severity = "high";
+                    rule = "same_priority_allow_deny";
+                } else {
+                    severity = "low";
+                    rule = "allow_has_higher_priority_but_deny_wins";
+                }
+                conflicts.add(new AdminRepository.PolicyConflict(
+                        severity, rule, allow.id(), deny.id(),
+                        "「" + allow.name() + "」(allow, p" + allow.priority() + ") 与「"
+                                + deny.name() + "」(deny, p" + deny.priority() + ") 作用于同一主体与资源"));
+            }
+        }
+        return conflicts;
+    }
+
+    private static boolean sameSubject(AdminRepository.PolicyItem left,
+                                       AdminRepository.PolicyItem right) {
+        if (!left.subjectType().equalsIgnoreCase(right.subjectType())) {
+            return false;
+        }
+        return left.subjectId().equalsIgnoreCase(right.subjectId())
+                || "*".equals(left.subjectId()) || "*".equals(right.subjectId());
+    }
+
+    private static boolean sameResource(AdminRepository.PolicyItem left,
+                                        AdminRepository.PolicyItem right) {
+        String a = left.resource().toLowerCase();
+        String b = right.resource().toLowerCase();
+        if (a.equals(b)) {
+            return true;
+        }
+        return (a.endsWith(".*") && b.startsWith(a.substring(0, a.length() - 1)))
+                || (b.endsWith(".*") && a.startsWith(b.substring(0, b.length() - 1)));
+    }
+
+    private static com.insightql.uniauth.policy.PolicyRow toPolicyRow(
+            AdminRepository.PolicyItem item) {
+        com.insightql.uniauth.policy.PolicyRow row = new com.insightql.uniauth.policy.PolicyRow();
+        row.setId(item.id());
+        row.setName(item.name());
+        row.setSubjectType(item.subjectType());
+        row.setSubjectId(item.subjectId());
+        row.setResource(item.resource());
+        row.setEffect(item.effect());
+        row.setCondition(item.condition());
+        row.setMaskColumns(item.maskColumns());
+        row.setPriority(item.priority());
+        row.setStatus(item.status());
+        row.setUpdatedAt(item.updatedAt());
+        return row;
+    }
+
+    private static List<String> requireRedirects(List<String> redirectUris) {
+        if (redirectUris == null || redirectUris.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "回调白名单不能为空");
+        }
+        if (redirectUris.size() > 10) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "回调地址最多 10 个");
+        }
+        List<String> safe = new ArrayList<>();
+        for (String raw : redirectUris) {
+            String uri = raw == null ? "" : raw.trim();
+            boolean allowed = uri.startsWith("https://") || uri.startsWith("http://localhost")
+                    || uri.startsWith("http://127.0.0.1");
+            if (!allowed || uri.contains("*") || uri.contains("#")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                        "回调地址必须是 https 或本机 http，且不允许通配符/片段：" + uri);
+            }
+            if (!safe.contains(uri)) {
+                safe.add(uri);
+            }
+        }
+        return safe;
+    }
+
+    private static List<String> requireScopes(List<String> scopes) {
+        List<String> allowed = List.of("openid", "profile", "email", "offline_access");
+        if (scopes == null || scopes.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "scope 不能为空");
+        }
+        List<String> safe = new ArrayList<>();
+        for (String scope : scopes) {
+            String value = scope == null ? "" : scope.trim();
+            if (!allowed.contains(value)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT",
+                        "不支持的 scope：" + value);
+            }
+            if (!safe.contains(value)) {
+                safe.add(value);
+            }
+        }
+        return safe;
+    }
+
+    public record Simulation(List<String> tables, List<String> denyTables, String rowFilter,
+                             List<String> denyColumns, java.util.Map<String, String> maskColumns,
+                             String policyHash, int activePolicies) {
+    }
+
     // ---------------------------------------------------------------- 工具
 
     private static String normalizeScope(String scope) {

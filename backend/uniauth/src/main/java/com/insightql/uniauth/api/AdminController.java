@@ -1,5 +1,6 @@
 package com.insightql.uniauth.api;
 
+import com.insightql.uniauth.admin.AdminRepository;
 import com.insightql.uniauth.admin.AdminRepository.OrgRow;
 import com.insightql.uniauth.admin.AdminRepository.PermissionRow;
 import com.insightql.uniauth.admin.AdminRepository.RoleRow;
@@ -134,6 +135,48 @@ public class AdminController {
                 request.parentId(), request.scope(), request.status(), request.permissions());
     }
 
+    // ------------------------------------------------------------ 应用接入
+
+    @GetMapping("/apps")
+    public List<AdminRepository.AppItem> apps(Authentication authentication) {
+        return adminService.listApps(authentication.getName());
+    }
+
+    @PatchMapping("/apps/{id}")
+    public AdminRepository.AppItem updateApp(@PathVariable long id,
+                                             @RequestBody AppUpdateRequest request,
+                                             Authentication authentication) {
+        return adminService.updateApp(authentication.getName(), id,
+                request.redirectUris(), request.scopes(), request.tokenTtl(), request.status(),
+                request.reason());
+    }
+
+    // ------------------------------------------------------------ 数据策略
+
+    @GetMapping("/policies")
+    public List<AdminRepository.PolicyItem> policies(Authentication authentication) {
+        return adminService.listPolicies(authentication.getName());
+    }
+
+    @PostMapping("/policies/format")
+    public FormatView formatPolicy(@RequestBody FormatRequest request,
+                                   Authentication authentication) {
+        return new FormatView(adminService.formatPolicy(authentication.getName(),
+                request.condition()));
+    }
+
+    @PostMapping("/policies/simulate")
+    public AdminService.Simulation simulatePolicy(@RequestBody SimulateRequest request,
+                                                  Authentication authentication) {
+        return adminService.simulatePolicy(authentication.getName(), request.sub(),
+                request.datasource());
+    }
+
+    @GetMapping("/policies/conflicts")
+    public List<AdminRepository.PolicyConflict> policyConflicts(Authentication authentication) {
+        return adminService.detectPolicyConflicts(authentication.getName());
+    }
+
     public record MeView(String sub, String loginName, String displayName, String orgPath,
                          List<String> permissions, boolean admin, String csrfHeaderName) {
     }
@@ -153,5 +196,18 @@ public class AdminController {
 
     public record RoleUpdateRequest(String name, Long parentId, String scope, Integer status,
                                     List<String> permissions) {
+    }
+
+    public record AppUpdateRequest(List<String> redirectUris, List<String> scopes,
+                                   Integer tokenTtl, Integer status, String reason) {
+    }
+
+    public record FormatRequest(String condition) {
+    }
+
+    public record FormatView(String formatted) {
+    }
+
+    public record SimulateRequest(String sub, String datasource) {
     }
 }
