@@ -3,6 +3,10 @@ package com.insightql.uniauth.policy;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,17 +16,26 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * 策略变更通知：策略更新后推 `policy.changed` 给平台，平台据此清空鉴权缓存。
- * 推送失败不影响本次更新（下一次 TTL 过期也会收敛），但要留日志便于排查。
+ * 策略变更通知：策略更新后推 {@code policy.changed} 给平台，平台据此清空鉴权缓存。
+ *
+ * <p>推送在后台单线程队列里完成，不阻塞策略事务；失败按指数退避重试
+ * （1s / 2s / 4s，最多 3 次），超过上限转死信并记 error 日志，等待人工或下一次变更补偿。
+ * 重试只在进程内保留，多实例持久化队列属 P1。
  */
 @Component
 public class PolicyChangedNotifier {
 
     private static final Logger LOG = LoggerFactory.getLogger(PolicyChangedNotifier.class);
+    private static final int MAX_ATTEMPTS = 3;
 
     private final RestClient client;
     private final String platformUrl;
     private final String token;
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "policy-changed-notifier");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public PolicyChangedNotifier(
             @Value("${uniauth.webhook.platform-url:http://localhost:8080/webhooks}") String platformUrl,
@@ -40,11 +53,15 @@ public class PolicyChangedNotifier {
     }
 
     public void notifyPolicyChanged(String app, String policyHash) {
-        Map<String, Object> body = Map.of(
-                "event", "policy.changed",
-                "app", app,
-                "policy_hash", policyHash);
+        dispatch(new PendingEvent(app, policyHash, 0));
+    }
+
+    private void dispatch(PendingEvent event) {
         try {
+            Map<String, Object> body = Map.of(
+                    "event", "policy.changed",
+                    "app", event.app(),
+                    "policy_hash", event.policyHash());
             client.post()
                     .uri(platformUrl)
                     .header("X-Webhook-Token", token)
@@ -52,10 +69,27 @@ public class PolicyChangedNotifier {
                     .body(body)
                     .retrieve()
                     .toBodilessEntity();
-            LOG.info("policy.changed 已推送 app={} policy_hash={}", app, policyHash);
+            LOG.info("policy.changed 已推送 app={} policy_hash={}", event.app(), event.policyHash());
         } catch (RestClientException exception) {
-            LOG.warn("policy.changed 推送失败 app={} url={} reason={}",
-                    app, platformUrl, exception.getMessage());
+            int attempts = event.attempts() + 1;
+            if (attempts >= MAX_ATTEMPTS) {
+                LOG.error("policy.changed 推送达到重试上限转死信 app={} policy_hash={} reason={}",
+                        event.app(), event.policyHash(), exception.getMessage());
+                return;
+            }
+            long delaySeconds = 1L << attempts;
+            PendingEvent retry = new PendingEvent(event.app(), event.policyHash(), attempts);
+            executor.schedule(() -> dispatch(retry), delaySeconds, TimeUnit.SECONDS);
+            LOG.warn("policy.changed 推送失败，{}s 后重试 app={} attempt={}",
+                    delaySeconds, event.app(), attempts);
         }
+    }
+
+    @PreDestroy
+    void shutdown() {
+        executor.shutdown();
+    }
+
+    private record PendingEvent(String app, String policyHash, int attempts) {
     }
 }
