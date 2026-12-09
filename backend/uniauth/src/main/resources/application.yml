@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8081}
+  error:
+    include-stacktrace: never
+    include-message: never
+    whitelabel:
+      enabled: false
+
+spring:
+  application:
+    name: uniauth
+  datasource:
+    url: ${UNIAUTH_DB_URL:jdbc:postgresql://localhost:5433/uniauth}
+    username: ${UNIAUTH_DB_USER:uniauth_app}
+    password: ${UNIAUTH_DB_PASSWORD:dev_uniauth_app_pwd}
+    hikari:
+      schema: uniauth
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    url: ${UNIAUTH_DB_URL:jdbc:postgresql://localhost:5433/uniauth}
+    user: ${UNIAUTH_DB_MIGRATOR_USER:uniauth_owner}
+    password: ${UNIAUTH_DB_MIGRATOR_PASSWORD:dev_uniauth_pwd}
+    schemas: uniauth
+    default-schema: uniauth
+    create-schemas: true
+    locations: classpath:db/migration
+    placeholder-replacement: false
+  jackson:
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+
+uniauth:
+  issuer: ${AUTH_ISSUER:http://localhost:8081}
+
+logging:
+  config: classpath:logback-spring.xml
+  level:
+    root: INFO

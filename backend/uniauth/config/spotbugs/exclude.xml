@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs 基线：只屏蔽框架/容器注入类误报，不屏蔽空指针、资源泄漏、并发与安全问题。 -->
+<FindBugsFilter>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="~com\.insightql\.uniauth\.(config|auth|audit)\..*"/>
+    </Match>
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+        <Class name="~com\.insightql\.uniauth\..*Config.*"/>
+    </Match>
+</FindBugsFilter>
