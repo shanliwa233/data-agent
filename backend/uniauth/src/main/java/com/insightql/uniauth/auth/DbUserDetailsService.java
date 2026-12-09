@@ -15,9 +15,11 @@ import org.springframework.stereotype.Service;
 public class DbUserDetailsService implements UserDetailsService {
 
     private final IdentityMapper mapper;
+    private final LoginAttemptService attempts;
 
-    public DbUserDetailsService(IdentityMapper mapper) {
+    public DbUserDetailsService(IdentityMapper mapper, LoginAttemptService attempts) {
         this.mapper = mapper;
+        this.attempts = attempts;
     }
 
     @Override
@@ -32,6 +34,6 @@ public class DbUserDetailsService implements UserDetailsService {
         }
         String orgPath = Optional.ofNullable(mapper.findPrimaryOrgPath(user.getId())).orElse("/");
         return new DbUserDetails(user.getSub(), user.getUsername(), passwordHash, user.getDisplayName(),
-                orgPath, mapper.findRoleCodes(user.getId()));
+                orgPath, mapper.findRoleCodes(user.getId()), attempts.isLocked(user.getUsername()));
     }
 }

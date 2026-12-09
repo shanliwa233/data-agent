@@ -19,9 +19,15 @@ public class DbUserDetails implements UserDetails {
     private final String displayName;
     private final String orgPath;
     private final List<GrantedAuthority> authorities;
+    private final boolean locked;
 
     public DbUserDetails(String sub, String loginName, String passwordHash, String displayName,
                          String orgPath, Collection<String> roleCodes) {
+        this(sub, loginName, passwordHash, displayName, orgPath, roleCodes, false);
+    }
+
+    public DbUserDetails(String sub, String loginName, String passwordHash, String displayName,
+                         String orgPath, Collection<String> roleCodes, boolean locked) {
         this.sub = sub;
         this.loginName = loginName;
         this.passwordHash = passwordHash;
@@ -33,6 +39,7 @@ public class DbUserDetails implements UserDetails {
             granted.add(new SimpleGrantedAuthority("ROLE_" + code.toUpperCase(Locale.ROOT)));
         }
         this.authorities = List.copyOf(granted);
+        this.locked = locked;
     }
 
     @Override
@@ -57,7 +64,7 @@ public class DbUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return !locked;
     }
 
     @Override

@@ -18,16 +18,21 @@ import org.springframework.stereotype.Component;
 public class AuditedLoginFailureHandler implements AuthenticationFailureHandler {
 
     private final AuditEventWriter auditWriter;
+    private final LoginAttemptService attempts;
     private final AuthenticationFailureHandler delegate = new SimpleUrlAuthenticationFailureHandler("/login?error");
 
-    public AuditedLoginFailureHandler(AuditEventWriter auditWriter) {
+    public AuditedLoginFailureHandler(AuditEventWriter auditWriter, LoginAttemptService attempts) {
         this.auditWriter = auditWriter;
+        this.attempts = attempts;
     }
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception) throws IOException, ServletException {
         String username = request.getParameter("username");
+        if (username != null && !(exception instanceof LockedException)) {
+            attempts.onFailure(username);
+        }
         String reason = exception instanceof LockedException ? "ACCOUNT_LOCKED" : "BAD_CREDENTIALS";
         String object = username == null ? null : "login:" + username;
         auditWriter.write(null, "uniauth", "login.failed", object, "fail", reason, null);

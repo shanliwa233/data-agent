@@ -20,17 +20,23 @@ public class AuditedLoginSuccessHandler implements AuthenticationSuccessHandler 
 
     private final AuditEventWriter auditWriter;
     private final IdentityMapper identityMapper;
+    private final LoginAttemptService attempts;
     private final AuthenticationSuccessHandler delegate = new SavedRequestAwareAuthenticationSuccessHandler();
 
-    public AuditedLoginSuccessHandler(AuditEventWriter auditWriter, IdentityMapper identityMapper) {
+    public AuditedLoginSuccessHandler(AuditEventWriter auditWriter, IdentityMapper identityMapper,
+                                      LoginAttemptService attempts) {
         this.auditWriter = auditWriter;
         this.identityMapper = identityMapper;
+        this.attempts = attempts;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                        Authentication authentication) throws IOException, ServletException {
         String subject = authentication.getName();
+        if (authentication.getPrincipal() instanceof DbUserDetails details) {
+            attempts.onSuccess(details.getLoginName());
+        }
         auditWriter.write(subject, "uniauth", "login.success", "user:" + subject, "success", null, null);
         identityMapper.touchLastLogin(subject);
         String redirect = request.getParameter("redirect");
