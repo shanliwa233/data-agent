@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     auth_audience: str = "text2sql"
     authz_api: str = "http://localhost:8081/api/v1"
     authz_cache_ttl: int = 60
+    webhook_token: str = "dev-webhook-token"
 
     database_url: str = "postgresql+asyncpg://t2sql_owner:dev_t2sql_pwd@localhost:5432/t2sql"
     redis_url: str = "redis://localhost:6379/0"

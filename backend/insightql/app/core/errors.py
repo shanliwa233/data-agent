@@ -36,7 +36,13 @@ class ApiError(Exception):
         self.details = details or {}
 
 
-def error_response(status_code: int, code: str, message: str, trace_id: str) -> JSONResponse:
+def error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    trace_id: str,
+    details: dict[str, Any] | None = None,
+) -> JSONResponse:
     """构造统一错误响应；message 面向用户，禁止回显堆栈、SQL 与内部地址。"""
     return JSONResponse(
         status_code=status_code,
@@ -44,7 +50,7 @@ def error_response(status_code: int, code: str, message: str, trace_id: str) -> 
             "code": code,
             "message": message,
             "trace_id": trace_id,
-            "details": {},
+            "details": details or {},
         },
         headers={"X-Trace-Id": trace_id},
     )

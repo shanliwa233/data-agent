@@ -26,6 +26,7 @@ class AuthContext:
 
     sub: str
     scopes: tuple[str, ...]
+    token: str = ""
     claims: dict[str, Any] = field(default_factory=dict)
 
 
@@ -71,5 +72,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         raw_scope = claims.get("scope", "")
         scopes = tuple(scope for scope in str(raw_scope).split() if scope)
-        request.state.auth = AuthContext(sub=str(claims["sub"]), scopes=scopes, claims=claims)
+        request.state.auth = AuthContext(
+            sub=str(claims["sub"]), scopes=scopes, token=token, claims=claims
+        )
         return await call_next(request)
