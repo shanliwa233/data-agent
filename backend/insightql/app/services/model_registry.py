@@ -5,8 +5,8 @@
 - 多表 Join 或命中指标 → `v3`（主模型）；
 - 主模型不可用 → 降级 `v3-lite`，结果标注 `degraded=true`。
 
-厂商为 OpenAI 兼容接口（Qwen / DeepSeek / OpenAI / 自建 vLLM 均可），端点、模型名、
-provider 由 `.env` 或 `model_config` 注入；代码不内置任何厂商密钥。
+厂商为在线 LLM API（Qwen / DeepSeek / OpenAI 等，OpenAI 兼容协议），项目不自建推理节点；
+端点、模型名、provider 由 `.env` 或 `model_config` 注入；代码不内置任何厂商密钥。
 """
 
 from __future__ import annotations
@@ -23,11 +23,11 @@ LITE_MODEL: Final = "sql-v3-lite"
 SIMPLE_TABLES: Final = 1
 SIMPLE_COLUMNS: Final = 6
 
-#: 未注入环境变量时的本地兜底值；真实部署以 `model_config` / `.env` 为准。
-_DEFAULT_BASE_URL: Final = "http://localhost:8000/v1"
-_DEFAULT_PROVIDER: Final = "vllm"
-_DEFAULT_PRIMARY: Final = "qwen2.5-coder-32b-instruct"
-_DEFAULT_LITE: Final = "qwen2.5-coder-7b-instruct"
+#: 未注入环境变量时的本地兜底值；真实部署以 `model_config` / `.env` 为准，端点为空时不发起调用。
+_DEFAULT_BASE_URL: Final = ""
+_DEFAULT_PROVIDER: Final = "qwen"
+_DEFAULT_PRIMARY: Final = ""
+_DEFAULT_LITE: Final = ""
 
 
 @dataclass(frozen=True)

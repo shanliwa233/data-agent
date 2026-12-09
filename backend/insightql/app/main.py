@@ -15,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
 from app.api.v1 import datasources as datasources_api
+from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
+from app.api.v1 import semantic as semantic_api
 from app.api.v1 import stats as stats_api
 from app.clients.audit_events import AuditEventsClient
 from app.clients.authz import AuthzClient
@@ -28,10 +30,13 @@ from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
 from app.repositories.models import ensure_model_seed
 from app.repositories.prompts import ensure_prompt_seed
+from app.repositories.semantic import DbSemanticStore
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
 from app.services.datasources import DatasourceService
+from app.services.mdl_seed import ensure_semantic_seed
 from app.services.model_registry import ModelConfig, ModelRegistry, default_models
+from app.services.semantic_service import SemanticService
 from app.services.stats import StatsService
 
 logger = logging.getLogger(__name__)
@@ -42,12 +47,15 @@ _RELAY_INTERVAL_S = 5
 async def _seed_defaults(
     factory: async_sessionmaker[AsyncSession],
     models: list[ModelConfig],
+    semantic: SemanticService,
+    store: DbSemanticStore,
 ) -> None:
-    """幂等灌入 6 个模板 v1 与两条模型注册；已有记录不覆盖。"""
+    """幂等灌入 6 个模板 v1、两条模型注册与 MDL v1；已有记录不覆盖。"""
     async with factory() as session:
         await ensure_prompt_seed(session, created_by="system")
         await ensure_model_seed(session, models)
         await session.commit()
+    await ensure_semantic_seed(factory, semantic, store)
 
 
 def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = None) -> FastAPI:
@@ -64,6 +72,10 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         kms = LocalKms()
         app.state.datasource_service = DatasourceService(app.state.sessionmaker, kms)
         app.state.stats_service = StatsService(app.state.sessionmaker)
+        semantic_store = DbSemanticStore(app.state.sessionmaker)
+        semantic = SemanticService(semantic_store)
+        app.state.semantic_service = semantic
+        app.state.semantic_store = semantic_store
 
         registry_models = default_models(
             base_url=resolved.llm_base_url,
@@ -74,14 +86,16 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         registry = ModelRegistry(registry_models)
         llm = LlmClient(kms=kms, default_base_url=resolved.llm_base_url)
         app.state.ask_service = AskService(
-            app.state.sessionmaker, authz, kms, llm, registry
+            app.state.sessionmaker, authz, kms, llm, registry, semantic
         )
         audit_client = AuditEventsClient(resolved.authz_api)
         relay = AuditRelay(app.state.sessionmaker, audit_client)
         app.state.audit_relay = relay
 
         try:
-            await _seed_defaults(app.state.sessionmaker, registry_models)
+            await _seed_defaults(
+                app.state.sessionmaker, registry_models, semantic, semantic_store
+            )
         except Exception:
             logger.warning("prompt/model seed skipped", extra={"event": "seed.skipped"})
 
@@ -131,6 +145,8 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(oauth.router)
     app.include_router(datasources_api.router)
     app.include_router(ask_api.router)
+    app.include_router(semantic_api.router)
+    app.include_router(knowledge_api.router)
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
     app.include_router(webhooks.router)

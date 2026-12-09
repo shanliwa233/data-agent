@@ -26,7 +26,7 @@ class _FakeTransport(httpx.AsyncBaseTransport):
 def _model(secret_ref: str | None = "kms://llm/sql-v3") -> ModelConfig:
     return ModelConfig(
         code="sql-v3",
-        model_name="qwen2.5-coder-32b-instruct",
+        model_name="primary-online-model",
         capability="sql_generate",
         endpoint="https://example.test/v1",
         secret_ref=secret_ref,

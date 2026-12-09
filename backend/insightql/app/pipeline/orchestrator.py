@@ -194,6 +194,7 @@ class Orchestrator:
             {
                 "model": generated.model_code,
                 "sql_fingerprint": self._ctx.sql_fingerprint,
+                "mdl_version": self._ctx.mdl_version,
                 "duration_ms": self._ctx.step_ms.get("generate", 0),
             },
         )

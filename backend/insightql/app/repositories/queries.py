@@ -76,7 +76,8 @@ async def list_query_logs(
             text(
                 f"""
                 SELECT id, trace_id, question, status, error_code, sql_fingerprint,
-                       rows_returned, duration_ms, policy_hash, model_code, created_at
+                       rows_returned, duration_ms, policy_hash, model_code, mdl_version,
+                       created_at
                 FROM t2sql.query_log
                 WHERE {' AND '.join(conditions)}
                 ORDER BY id DESC
@@ -99,7 +100,7 @@ async def get_query_log(
                 """
                 SELECT id, trace_id, question, status, error_code, sql_text, sql_fingerprint,
                        rows_returned, duration_ms, step_ms, policy_hash, prompt_version,
-                       model_code, tokens_in, tokens_out, cost, created_at
+                       mdl_version, model_code, tokens_in, tokens_out, cost, created_at
                 FROM t2sql.query_log
                 WHERE id = :query_id AND subject_id = :subject_id
                 """
@@ -143,6 +144,7 @@ async def finalize_query_log(
     tokens_in: int | None = None,
     tokens_out: int | None = None,
     cost: float | None = None,
+    mdl_version: str | None = None,
 ) -> None:
     """终态回填；不覆盖受理行的主体与问题原文。"""
     await session.execute(
@@ -157,6 +159,7 @@ async def finalize_query_log(
                 duration_ms = :duration_ms,
                 step_ms = CAST(:step_ms AS jsonb),
                 prompt_version = :prompt_version,
+                mdl_version = :mdl_version,
                 model_code = :model_code,
                 policy_hash = :policy_hash,
                 tokens_in = :tokens_in,
@@ -175,6 +178,7 @@ async def finalize_query_log(
             "duration_ms": duration_ms,
             "step_ms": json.dumps(step_ms, ensure_ascii=False),
             "prompt_version": prompt_version,
+            "mdl_version": mdl_version,
             "model_code": model_code,
             "policy_hash": policy_hash,
             "tokens_in": tokens_in,

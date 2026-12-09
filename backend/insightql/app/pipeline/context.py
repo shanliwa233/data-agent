@@ -42,6 +42,7 @@ class QueryContext:
     sql_fingerprint: str | None = None
     model_code: str | None = None
     prompt_version: str | None = None
+    mdl_version: str | None = None
     datasource_max_rows: int | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None

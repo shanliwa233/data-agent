@@ -49,7 +49,9 @@ def test_settings_override_propagates_to_models() -> None:
     assert primary.secret_ref == "kms://llm/sql-v3"
 
 
-def test_empty_model_name_falls_back_to_builtin() -> None:
+def test_empty_model_name_kept_empty() -> None:
     models = default_models(primary_model="", lite_model="")
-    assert models[0].model_name == "qwen2.5-coder-32b-instruct"
-    assert models[1].model_name == "qwen2.5-coder-7b-instruct"
+    assert models[0].model_name == ""
+    assert models[1].model_name == ""
+    assert models[0].provider == "qwen"
+    assert models[0].endpoint == ""

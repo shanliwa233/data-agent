@@ -11,6 +11,7 @@ from app.core.errors import ApiError
 from app.core.middleware import AuthContext
 from app.services.ask_service import AskService
 from app.services.datasources import DatasourceService
+from app.services.semantic_service import SemanticService
 
 
 def get_auth(request: Request) -> AuthContext:
@@ -38,6 +39,13 @@ def get_ask_service(request: Request) -> AskService:
     service: AskService | None = getattr(request.app.state, "ask_service", None)
     if service is None:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE", "问数服务未初始化")
+    return service
+
+
+def get_semantic_service(request: Request) -> SemanticService:
+    service: SemanticService | None = getattr(request.app.state, "semantic_service", None)
+    if service is None:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE", "语义层服务未初始化")
     return service
 
 

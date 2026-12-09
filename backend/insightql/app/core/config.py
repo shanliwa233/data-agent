@@ -29,10 +29,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://t2sql_owner:dev_t2sql_pwd@localhost:5432/t2sql"
     redis_url: str = "redis://localhost:6379/0"
     milvus_uri: str = "http://localhost:19530"
-    #: LLM 厂商（OpenAI 兼容接口）：qwen / deepseek / openai / vllm；仅作归属与审计标签。
-    llm_provider: str = "vllm"
-    #: OpenAI 兼容端点根地址，末尾不带 /chat/completions。
-    llm_base_url: str = "http://localhost:8000/v1"
+    #: 在线 LLM 厂商（OpenAI 兼容）：qwen / deepseek / openai；仅作归属与审计标签。
+    #: 项目不自建推理节点。
+    llm_provider: str = "qwen"
+    #: 在线厂商 OpenAI 兼容端点根地址，末尾不带 /chat/completions；由 `.env` 注入。
+    llm_base_url: str = ""
     #: 主/轻量模型名；留空时用注册表内置兜底名。真实值可被 DB `model_config` 覆盖。
     llm_primary_model: str = ""
     llm_lite_model: str = ""

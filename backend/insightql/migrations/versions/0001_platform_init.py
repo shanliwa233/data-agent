@@ -161,12 +161,12 @@ CREATE UNIQUE INDEX ux_model_config ON t2sql.model_config (code);
 
 COMMENT ON TABLE  t2sql.model_config IS '模型注册表：推理端点、参数、价格与灰度权重';
 COMMENT ON COLUMN t2sql.model_config.code IS '模型编码，如 insight-sql-v3、bge-m3';
-COMMENT ON COLUMN t2sql.model_config.provider IS '供应商：vllm 自建 / openai 兼容 / 其他';
-COMMENT ON COLUMN t2sql.model_config.endpoint IS '推理服务地址，内网域名';
-COMMENT ON COLUMN t2sql.model_config.model_name IS '模型名，如 qwen2.5-coder-32b-instruct';
+COMMENT ON COLUMN t2sql.model_config.provider IS '供应商：在线厂商 qwen / deepseek / openai 兼容等；不自建推理';
+COMMENT ON COLUMN t2sql.model_config.endpoint IS '厂商 API 地址（OpenAI 兼容）';
+COMMENT ON COLUMN t2sql.model_config.model_name IS '模型名，由厂商与配置注入';
 COMMENT ON COLUMN t2sql.model_config.capability IS '能力：sql_generate / embedding / rerank';
 COMMENT ON COLUMN t2sql.model_config.params IS '推理参数（temperature、top_p、max_tokens）';
-COMMENT ON COLUMN t2sql.model_config.concurrency IS '客户端并发上限，与推理服务队列深度匹配';
+COMMENT ON COLUMN t2sql.model_config.concurrency IS '客户端并发上限，与厂商配额/速率匹配';
 COMMENT ON COLUMN t2sql.model_config.timeout_ms IS '单次调用超时毫秒，超时触发降级链路';
 COMMENT ON COLUMN t2sql.model_config.price_in IS '输入单价，元 / 千 token，用于成本核算';
 COMMENT ON COLUMN t2sql.model_config.price_out IS '输出单价，元 / 千 token';

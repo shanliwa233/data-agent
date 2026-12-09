@@ -1,6 +1,7 @@
 """LLM 调用客户端：OpenAI 兼容接口，超时与降级由模型注册表控制。
 
-支持自建 vLLM 与云厂商（Qwen DashScope / DeepSeek / OpenAI 等，均走 `/chat/completions`）：
+对接在线厂商 LLM（Qwen DashScope / DeepSeek / OpenAI 等，OpenAI 兼容协议，
+均走 `/chat/completions`），项目不自建推理节点：
 - 端点取 `model.endpoint`，缺省回退到 Settings 的 `llm_base_url`；
 - API Key 只从 KMS 引用解析（`kms://llm/...` → 环境变量），作为 Bearer 头；
   无 `secret_ref` 视为内网无鉴权，不凭空造密钥；

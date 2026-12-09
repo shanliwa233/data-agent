@@ -28,7 +28,9 @@ from app.pipeline.ports import GeneratedSql
 from app.repositories import datasources as ds_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
+from app.repositories.semantic import TermRow
 from app.schemas.ask import QueryResultOut
+from app.schemas.semantic import MdlDocument
 from app.services import intent as intent_service
 from app.services.executor import ExecResult, ReadOnlyExecutor
 from app.services.guard import GuardContext, GuardResult
@@ -44,6 +46,7 @@ from app.services.recall import (
 from app.services.recall import (
     recall as recall_run,
 )
+from app.services.semantic_service import SemanticService
 
 _FENCE_REPLACEMENT = str.maketrans({"`": ""})
 
@@ -61,6 +64,33 @@ def _estimate_cost(model: ModelConfig, tokens_in: int, tokens_out: int) -> float
     price_in = float(model.params.get("price_in_per_1k", 0) or 0)
     price_out = float(model.params.get("price_out_per_1k", 0) or 0)
     return round(tokens_in / 1000 * price_in + tokens_out / 1000 * price_out, 6)
+
+
+def _metrics_brief(document: MdlDocument | None) -> str:
+    """把已发布 MDL 的指标口径拼成 Prompt 片段；模型只能引用，不能自造聚合。"""
+    if document is None or not document.metrics:
+        return "（未配置指标口径）"
+    return "\n".join(
+        f"- {metric.code}（{metric.name}）: {metric.expr}；口径：{metric.definition}"
+        for metric in document.metrics
+    )
+
+
+def _term_hints(question: str, terms: list[TermRow]) -> tuple[list[str], bool]:
+    """术语归一：命中标准词或同义词就给出指向，命中指标则影响模型路由（走主模型）。"""
+    lowered = question.lower()
+    hints: list[str] = []
+    hit_metric = False
+    for term in terms:
+        if term.status != 1:
+            continue
+        words = [term.word, *term.synonyms]
+        if not any(word and word.lower() in lowered for word in words):
+            continue
+        hints.append(f"{term.word} → {term.target_ref}")
+        if term.target_type == "metric":
+            hit_metric = True
+    return hints, hit_metric
 
 
 @dataclass
@@ -132,23 +162,34 @@ class _GeneratorAdapter:
         registry: ModelRegistry,
         prompts: PromptService,
         llm: LlmClient,
+        semantic: SemanticService,
     ) -> None:
         self._session_factory = session_factory
         self._registry = registry
         self._prompts = prompts
         self._llm = llm
+        self._semantic = semantic
 
     async def generate(self, ctx: QueryContext) -> GeneratedSql:
         if ctx.recall is None or ctx.scope is None:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
+        datasource_code = ctx.datasource_code or ""
+        mdl = await self._semantic.published_mdl(datasource_code)
+        terms = await self._semantic.terms_for_code(datasource_code)
+        hints, hit_metric = _term_hints(ctx.question, terms)
+        ctx.mdl_version = mdl.version if mdl else None
+
         model = self._registry.route(
-            ctx.recall.table_count, ctx.recall.column_count, hit_metric=False
+            ctx.recall.table_count, ctx.recall.column_count, hit_metric=hit_metric
         )
+        metrics_text = _metrics_brief(mdl.document if mdl else None)
+        if hints:
+            metrics_text = f"{metrics_text}\n术语归一：{'；'.join(hints)}"
         variables = {
             "question": ctx.question,
             "dialect": "mysql",
             "schema": ctx.recall.schema_brief(),
-            "metrics": "（未配置指标口径）",
+            "metrics": metrics_text,
             "row_filter": ctx.scope.row_filter or "无额外行级条件",
             "deny_columns": ", ".join(ctx.scope.deny_columns) or "无",
             "examples": "（暂无所例）",
@@ -233,6 +274,7 @@ class _AuditAdapter:
                 tokens_in=ctx.tokens_in,
                 tokens_out=ctx.tokens_out,
                 cost=ctx.cost,
+                mdl_version=ctx.mdl_version,
             )
             tables = [table.name for table in ctx.recall.tables] if ctx.recall else []
             await query_repo.insert_audit_event(
@@ -246,6 +288,7 @@ class _AuditAdapter:
                     "sql_fingerprint": ctx.sql_fingerprint,
                     "rows_returned": ctx.result.row_count if ctx.result else 0,
                     "policy_hash": ctx.scope.policy_hash if ctx.scope else None,
+                    "mdl_version": ctx.mdl_version,
                     "trace_id": ctx.trace_id,
                     "status": status,
                     "occurred_at": datetime.now(UTC).isoformat(),
@@ -269,6 +312,7 @@ class _AuditAdapter:
                     prompt_version=None,
                     model_code=None,
                     policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+                    mdl_version=ctx.mdl_version,
                 )
                 await query_repo.insert_audit_event(
                     session,
@@ -305,6 +349,7 @@ class _AuditAdapter:
                 tokens_in=ctx.tokens_in,
                 tokens_out=ctx.tokens_out,
                 cost=ctx.cost,
+                mdl_version=ctx.mdl_version,
             )
             await query_repo.insert_audit_event(
                 session,
@@ -334,6 +379,7 @@ class AskService:
         kms: LocalKms,
         llm: LlmClient,
         registry: ModelRegistry,
+        semantic: SemanticService,
     ) -> None:
         self._session_factory = session_factory
         self._prompts = PromptService(session_factory)
@@ -342,7 +388,7 @@ class AskService:
             authz=_AuthzAdapter(authz),
             recall=_RecallAdapter(session_factory),
             intent=_IntentAdapter(),
-            generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm),
+            generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm, semantic),
             guard=_GuardAdapter(),
             executor=_ExecAdapter(session_factory, self._executor),
             insight=_InsightAdapter(),
@@ -513,6 +559,7 @@ class AskService:
                 "tokens_out": ctx.tokens_out,
                 "cost": ctx.cost,
                 "model_code": ctx.model_code,
+                "mdl_version": ctx.mdl_version,
                 "step_ms": ctx.step_ms,
                 "error": error,
             }
@@ -548,6 +595,7 @@ class AskService:
             "tokens_out": row["tokens_out"],
             "cost": row["cost"],
             "model_code": row["model_code"],
+            "mdl_version": row["mdl_version"],
             "step_ms": row["step_ms"] or {},
             "error": persisted_error,
         }
