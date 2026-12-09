@@ -13,6 +13,7 @@
   "dependencies": {
     "@insightql/api": "workspace:*",
     "@insightql/auth": "workspace:*",
+    "@insightql/charts": "workspace:*",
     "@insightql/ui": "workspace:*",
     "element-plus": "^2.14.9",
     "pinia": "^3.0.1",
@@ -25,3 +26,4 @@
     "vue-tsc": "^2.2.0"
   }
 }
+

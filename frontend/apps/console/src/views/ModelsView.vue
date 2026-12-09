@@ -107,30 +107,65 @@ onMounted(load);
       </div>
       <div class="chain">
         <span class="muted">降级链</span>
-        <template v-for="(code, index) in chain" :key="code">
-          <span v-if="index" class="arrow">→</span>
+        <template
+          v-for="(code, index) in chain"
+          :key="code"
+        >
+          <span
+            v-if="index"
+            class="arrow"
+          >→</span>
           <code>{{ code }}</code>
         </template>
       </div>
     </header>
 
-    <p v-if="failure" class="alert" role="alert">{{ failure }}</p>
-    <p v-if="notice" class="notice">{{ notice }}</p>
+    <p
+      v-if="failure"
+      class="alert"
+      role="alert"
+    >
+      {{ failure }}
+    </p>
+    <p
+      v-if="notice"
+      class="notice"
+    >
+      {{ notice }}
+    </p>
 
-    <QErrorState v-if="failure && !items.length" :message="failure" />
-    <QEmptyState v-else-if="!items.length && !loading" title="尚未注册模型" />
+    <QErrorState
+      v-if="failure && !items.length"
+      :message="failure"
+    />
+    <QEmptyState
+      v-else-if="!items.length && !loading"
+      title="尚未注册模型"
+    />
 
     <div class="grid">
-      <article v-for="model in items" :key="model.code" class="card">
+      <article
+        v-for="model in items"
+        :key="model.code"
+        class="card"
+      >
         <header class="card-head">
           <div>
             <div class="title-row">
               <h2>{{ model.code }}</h2>
-              <QStatusTag :tone="statusTone(model.status)">{{ model.status }}</QStatusTag>
+              <QStatusTag :tone="statusTone(model.status)">
+                {{ model.status }}
+              </QStatusTag>
             </div>
-            <p class="muted">{{ model.provider }} · {{ model.model_name || "未配置模型名" }}</p>
+            <p class="muted">
+              {{ model.provider }} · {{ model.model_name || "未配置模型名" }}
+            </p>
           </div>
-          <button type="button" :disabled="busyCode === model.code" @click="check(model)">
+          <button
+            type="button"
+            :disabled="busyCode === model.code"
+            @click="check(model)"
+          >
             自检
           </button>
         </header>
@@ -150,15 +185,26 @@ onMounted(load);
               >
                 {{ healthOf(model.code)?.status }}
               </QStatusTag>
-              <span v-else class="muted">未检查</span>
+              <span
+                v-else
+                class="muted"
+              >未检查</span>
             </dd>
           </div>
         </dl>
 
-        <div v-if="form(model.code)" class="form-grid">
+        <div
+          v-if="form(model.code)"
+          class="form-grid"
+        >
           <label>
             <span>权重 %</span>
-            <input v-model.number="form(model.code).weight" type="number" min="0" max="100" />
+            <input
+              v-model.number="form(model.code).weight"
+              type="number"
+              min="0"
+              max="100"
+            >
           </label>
           <label>
             <span>状态</span>
@@ -170,24 +216,48 @@ onMounted(load);
           </label>
           <label>
             <span>输入价 / 千 token</span>
-            <input v-model.number="form(model.code).price_in" type="number" min="0" step="0.0001" />
+            <input
+              v-model.number="form(model.code).price_in"
+              type="number"
+              min="0"
+              step="0.0001"
+            >
           </label>
           <label>
             <span>输出价 / 千 token</span>
-            <input v-model.number="form(model.code).price_out" type="number" min="0" step="0.0001" />
+            <input
+              v-model.number="form(model.code).price_out"
+              type="number"
+              min="0"
+              step="0.0001"
+            >
           </label>
           <label>
             <span>并发</span>
-            <input v-model.number="form(model.code).concurrency" type="number" min="1" max="64" />
+            <input
+              v-model.number="form(model.code).concurrency"
+              type="number"
+              min="1"
+              max="64"
+            >
           </label>
           <label>
             <span>超时 ms</span>
-            <input v-model.number="form(model.code).timeout_ms" type="number" min="1000" max="120000" step="1000" />
+            <input
+              v-model.number="form(model.code).timeout_ms"
+              type="number"
+              min="1000"
+              max="120000"
+              step="1000"
+            >
           </label>
         </div>
 
         <footer class="card-actions">
-          <span v-if="model.fallback_code" class="muted">降级到 {{ model.fallback_code }}</span>
+          <span
+            v-if="model.fallback_code"
+            class="muted"
+          >降级到 {{ model.fallback_code }}</span>
           <button
             type="button"
             class="primary"

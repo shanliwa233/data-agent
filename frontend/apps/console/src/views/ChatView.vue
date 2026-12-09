@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from "vue";
+import { computed, nextTick, onUnmounted, ref } from "vue";
 
 import { askQuestion, getQuery, streamAsk, submitClarify } from "@insightql/api";
 import type { QueryCell, SseFrame } from "@insightql/api";
 import { PERMISSIONS, useSessionStore } from "@insightql/auth";
+import { buildChart, QChart } from "@insightql/charts";
+import type { ChartData, ChartSpec } from "@insightql/charts";
 import { QErrorState, QTable } from "@insightql/ui";
 import type { TableColumn } from "@insightql/ui";
 
@@ -29,17 +31,30 @@ interface ResultState {
   truncated: boolean;
   sqlText: string | null;
   bullets: string[];
+  chart: ChartSpec | null;
+  chartData: ChartData | null;
+  chartReason: string;
 }
 
 const session = useSessionStore();
 
 const question = ref("");
+const questionInput = ref<HTMLTextAreaElement | null>(null);
 const busy = ref(false);
 const queryId = ref<string | null>(null);
 const lastSeq = ref(0);
 const clarifyText = ref("");
 const page = ref(1);
+const view = ref<"chart" | "table">("table");
+const lowConfidence = ref(false);
+const confidence = ref<number | null>(null);
+const applyOpen = ref(false);
+const applyReason = ref("");
+const applySubmitted = ref(false);
+const applyPolicyHash = ref<string | null>(null);
 let abortController: AbortController | null = null;
+let pendingBullets: string[] = [];
+let pendingChart: ChartSpec | null = null;
 
 const steps = ref<Step[]>([
   { key: "intent", label: "意图识别", status: "pending" },
@@ -106,6 +121,9 @@ function handleFrame(frame: SseFrame): void {
     case "recall":
       setStep("intent", "done");
       setStep("recall", "done");
+      lowConfidence.value = payload["low_confidence"] === true;
+      confidence.value =
+        typeof payload["confidence"] === "number" ? payload["confidence"] : null;
       break;
     case "generate":
       setStep("generate", "done");
@@ -118,9 +136,9 @@ function handleFrame(frame: SseFrame): void {
       break;
     case "insight":
       setStep("insight", "done");
-      if (result.value) {
-        result.value.bullets = (payload["bullets"] as string[]) ?? [];
-      }
+      // insight 帧先于 done 到达，结果对象还没建；先暂存，done 时一次装配。
+      pendingBullets = (payload["bullets"] as string[]) ?? [];
+      pendingChart = (payload["chart"] as ChartSpec | null) ?? null;
       break;
     case "clarify":
       clarify.value = {
@@ -130,26 +148,42 @@ function handleFrame(frame: SseFrame): void {
         round: Number(payload["round"] ?? 1),
       };
       break;
-    case "done":
+    case "done": {
+      const columns = (payload["columns"] as string[]) ?? [];
+      const rows = (payload["rows"] as QueryCell[][]) ?? [];
+      const chart = (payload["chart"] as ChartSpec | null) ?? pendingChart;
+      const built = buildChart(columns, rows, chart);
       result.value = {
-        columns: (payload["columns"] as string[]) ?? [],
-        rows: (payload["rows"] as QueryCell[][]) ?? [],
+        columns,
+        rows,
         rowCount: Number(payload["row_count"] ?? 0),
         truncated: Boolean(payload["truncated"]),
         sqlText: null,
-        bullets: result.value?.bullets ?? [],
+        bullets: pendingBullets,
+        chart,
+        chartData: built.ok ? built.data : null,
+        chartReason: built.ok ? "" : built.reason,
       };
+      view.value = built.ok ? "chart" : "table";
       steps.value.forEach((step) => {
         step.status = "done";
       });
       void loadResult();
       break;
-    case "error":
+    }
+    case "error": {
+      const details = (payload["details"] as Record<string, unknown>) ?? {};
       error.value = {
         code: String(payload["code"] ?? "UPSTREAM_UNAVAILABLE"),
         message: String(payload["message"] ?? "处理失败"),
       };
+      applyPolicyHash.value =
+        typeof details["policy_hash"] === "string" ? details["policy_hash"] : null;
+      applyOpen.value = false;
+      applySubmitted.value = false;
+      applyReason.value = "";
       break;
+    }
     default:
       break;
   }
@@ -182,6 +216,14 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
   result.value = null;
   clarifyText.value = "";
   page.value = 1;
+  lowConfidence.value = false;
+  confidence.value = null;
+  applyOpen.value = false;
+  applySubmitted.value = false;
+  applyReason.value = "";
+  applyPolicyHash.value = null;
+  pendingBullets = [];
+  pendingChart = null;
   resetSteps();
 
   try {
@@ -213,6 +255,33 @@ function pickOption(option: string): void {
   void submit(option, null);
 }
 
+/** 低置信度时的「换个问法」：清空本次结果、保留原问题，光标回到输入框。 */
+async function askAgain(): Promise<void> {
+  queryId.value = null;
+  lastSeq.value = 0;
+  result.value = null;
+  error.value = null;
+  clarify.value = null;
+  lowConfidence.value = false;
+  confidence.value = null;
+  applyOpen.value = false;
+  pendingBullets = [];
+  pendingChart = null;
+  resetSteps();
+  await nextTick();
+  questionInput.value?.focus();
+}
+
+function submitApply(): void {
+  // P0 只落信息收集：审批流与授权回写由认证中心承担，这里不伪造审批结果。
+  applySubmitted.value = true;
+}
+
+const denied = computed(() => error.value?.code === "AUTHZ_DENIED");
+const confidencePercent = computed(() =>
+  confidence.value === null ? null : Math.round(confidence.value * 100),
+);
+
 function prevPage(): void {
   page.value = Math.max(1, page.value - 1);
 }
@@ -239,6 +308,7 @@ function nextPage(): void {
       @submit.prevent="submit()"
     >
       <textarea
+        ref="questionInput"
         v-model="question"
         class="ask-box__input"
         rows="3"
@@ -274,8 +344,70 @@ function nextPage(): void {
       v-if="error"
       :title="error.code"
       :message="error.message"
+      :retryable="!denied"
       @retry="submit()"
     />
+
+    <div
+      v-if="denied && !applyOpen"
+      class="apply-entry"
+    >
+      <button
+        type="button"
+        class="btn btn--ghost"
+        @click="applyOpen = true"
+      >
+        申请权限
+      </button>
+      <span class="apply-entry__hint">审批由认证中心管理员处理，通过后重新提问即可生效。</span>
+    </div>
+
+    <section
+      v-if="denied && applyOpen"
+      class="card apply"
+      aria-label="申请权限"
+    >
+      <h2 class="card__title">
+        申请访问权限
+      </h2>
+      <p class="hint">
+        当前策略<template v-if="applyPolicyHash">
+          （{{ applyPolicyHash }}）
+        </template>拒绝了本次查询。
+        提交后由管理员在认证中心审批并下发数据范围，重新提问即可生效。
+      </p>
+      <template v-if="!applySubmitted">
+        <textarea
+          v-model="applyReason"
+          class="apply__input"
+          rows="3"
+          placeholder="说明业务用途与所需数据范围"
+        />
+        <div class="apply__actions">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            @click="applyOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn"
+            :disabled="!applyReason.trim()"
+            @click="submitApply"
+          >
+            提交申请
+          </button>
+        </div>
+      </template>
+      <p
+        v-else
+        class="apply__done"
+      >
+        申请已记录，待管理员审批；审批期间可用更窄的维度重试。
+      </p>
+    </section>
 
     <section
       v-if="clarify"
@@ -321,6 +453,27 @@ function nextPage(): void {
     </section>
 
     <section
+      v-if="lowConfidence"
+      class="notice"
+      role="status"
+    >
+      <span class="notice__dot" />
+      <p class="notice__text">
+        召回置信度偏低<template v-if="confidencePercent !== null">
+          （{{ confidencePercent }}%）
+        </template>，
+        结果可能与你的口径有偏差：补上时间范围、指标名或维度能让检索更准。
+      </p>
+      <button
+        type="button"
+        class="link-btn"
+        @click="askAgain"
+      >
+        换个问法
+      </button>
+    </section>
+
+    <section
       v-if="result"
       class="card"
     >
@@ -336,13 +489,14 @@ function nextPage(): void {
 
       <ul
         v-if="result.bullets.length"
-        class="bullets"
+        class="insight"
       >
         <li
-          v-for="bullet in result.bullets"
+          v-for="(bullet, index) in result.bullets"
           :key="bullet"
         >
-          {{ bullet }}
+          <span class="insight__index">结论 {{ index + 1 }}</span>
+          <span>{{ bullet }}</span>
         </li>
       </ul>
 
@@ -354,7 +508,49 @@ function nextPage(): void {
         <pre class="sql__code">{{ result.sqlText }}</pre>
       </details>
 
+      <div
+        v-if="result.chartData"
+        class="view-toggle"
+        role="tablist"
+        aria-label="结果视图"
+      >
+        <button
+          type="button"
+          role="tab"
+          class="view-toggle__btn"
+          :class="{ 'view-toggle__btn--on': view === 'chart' }"
+          :aria-selected="view === 'chart'"
+          @click="view = 'chart'"
+        >
+          图表
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="view-toggle__btn"
+          :class="{ 'view-toggle__btn--on': view === 'table' }"
+          :aria-selected="view === 'table'"
+          @click="view = 'table'"
+        >
+          表格
+        </button>
+        <span class="view-toggle__hint">切换视图不重跑查询</span>
+      </div>
+
+      <p
+        v-else
+        class="chart-fallback"
+      >
+        图表已降级为表格：{{ result.chartReason || "结果形状不适合绘图" }}
+      </p>
+
+      <QChart
+        v-if="result.chartData && view === 'chart'"
+        :data="result.chartData"
+      />
+
       <QTable
+        v-else
         :columns="columns"
         :rows="pageRows"
         empty-text="结果集为空"
@@ -548,12 +744,131 @@ function nextPage(): void {
   font-size: var(--iq-font-size-sm);
 }
 
-.bullets {
+.insight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-2);
   margin: var(--iq-space-3) 0;
-  padding-left: var(--iq-space-4);
+  padding: var(--iq-space-3);
+  list-style: none;
+  border-left: 3px solid var(--iq-color-primary);
+  border-radius: var(--iq-radius-sm);
+  background: var(--iq-color-surface);
   color: var(--iq-color-text);
   font-size: var(--iq-font-size-sm);
-  line-height: 1.8;
+  line-height: 1.7;
+}
+
+.insight li {
+  display: flex;
+  gap: var(--iq-space-2);
+  align-items: baseline;
+}
+
+.insight__index {
+  flex: none;
+  color: var(--iq-color-primary);
+  font-size: var(--iq-font-size-xs);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--iq-space-3);
+  padding: var(--iq-space-3) var(--iq-space-4);
+  border: 1px solid var(--iq-color-warning, #f59e0b);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-warning-soft, #fffbeb);
+}
+
+.notice__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--iq-color-warning, #f59e0b);
+}
+
+.notice__text {
+  flex: 1;
+  margin: 0;
+  color: var(--iq-color-text);
+  font-size: var(--iq-font-size-sm);
+  line-height: 1.6;
+}
+
+.view-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--iq-space-2);
+  margin: var(--iq-space-3) 0;
+}
+
+.view-toggle__btn {
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: var(--iq-color-surface);
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+  cursor: pointer;
+}
+
+.view-toggle__btn--on {
+  border-color: var(--iq-color-primary);
+  background: var(--iq-color-primary);
+  color: #fff;
+}
+
+.view-toggle__hint {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.chart-fallback {
+  margin: var(--iq-space-3) 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.apply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-3);
+}
+
+.apply-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iq-space-3);
+}
+
+.apply-entry__hint {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.apply__input {
+  resize: vertical;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  padding: var(--iq-space-3);
+  background: var(--iq-color-bg);
+  color: var(--iq-color-text);
+  font-size: var(--iq-font-size-sm);
+}
+
+.apply__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--iq-space-2);
+}
+
+.apply__done {
+  margin: 0;
+  color: var(--iq-color-success);
+  font-size: var(--iq-font-size-sm);
 }
 
 .sql {

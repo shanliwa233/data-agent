@@ -203,12 +203,26 @@ onMounted(loadTemplates);
       </div>
       <div class="var-hint">
         <span class="muted">可用变量</span>
-        <code v-for="name in templateVariables" :key="name">{{ name }}</code>
+        <code
+          v-for="name in templateVariables"
+          :key="name"
+        >{{ name }}</code>
       </div>
     </header>
 
-    <p v-if="failure" class="alert" role="alert">{{ failure }}</p>
-    <p v-if="notice" class="notice">{{ notice }}</p>
+    <p
+      v-if="failure"
+      class="alert"
+      role="alert"
+    >
+      {{ failure }}
+    </p>
+    <p
+      v-if="notice"
+      class="notice"
+    >
+      {{ notice }}
+    </p>
 
     <div class="layout">
       <aside class="panel list">
@@ -216,8 +230,14 @@ onMounted(loadTemplates);
           <h2>模板</h2>
           <span class="muted">{{ templates.length }} 个</span>
         </div>
-        <QErrorState v-if="failure && !templates.length" :message="failure" />
-        <QEmptyState v-else-if="!templates.length && !loading" title="暂无模板" />
+        <QErrorState
+          v-if="failure && !templates.length"
+          :message="failure"
+        />
+        <QEmptyState
+          v-else-if="!templates.length && !loading"
+          title="暂无模板"
+        />
         <button
           v-for="item in templates"
           :key="item.code"
@@ -229,11 +249,20 @@ onMounted(loadTemplates);
           <span class="template-name">{{ item.name }}</span>
           <code>{{ item.code }}</code>
           <span class="template-meta">
-            <QStatusTag v-if="item.published_version" tone="success">
+            <QStatusTag
+              v-if="item.published_version"
+              tone="success"
+            >
               v{{ item.published_version }} 生效
             </QStatusTag>
-            <QStatusTag v-else tone="warning">未发布</QStatusTag>
-            <span v-if="item.draft_count" class="muted">{{ item.draft_count }} 草稿</span>
+            <QStatusTag
+              v-else
+              tone="warning"
+            >未发布</QStatusTag>
+            <span
+              v-if="item.draft_count"
+              class="muted"
+            >{{ item.draft_count }} 草稿</span>
           </span>
         </button>
       </aside>
@@ -242,48 +271,95 @@ onMounted(loadTemplates);
         <div class="panel-head">
           <div>
             <h2>{{ selectedTemplate?.name ?? "选择模板" }}</h2>
-            <p class="muted">{{ selectedTemplate?.description }}</p>
+            <p class="muted">
+              {{ selectedTemplate?.description }}
+            </p>
           </div>
-          <QStatusTag v-if="selectedTemplate?.canary_percent" tone="warning">
+          <QStatusTag
+            v-if="selectedTemplate?.canary_percent"
+            tone="warning"
+          >
             灰度 {{ selectedTemplate.canary_percent }}%
           </QStatusTag>
         </div>
 
         <label class="field">
           <span>模板正文（Jinja2，StrictUndefined）</span>
-          <textarea v-model="draft" rows="12" spellcheck="false" />
+          <textarea
+            v-model="draft"
+            rows="12"
+            spellcheck="false"
+          />
         </label>
 
         <div class="actions">
-          <button type="button" class="primary" :disabled="busy || !draft" @click="saveDraft">
+          <button
+            type="button"
+            class="primary"
+            :disabled="busy || !draft"
+            @click="saveDraft"
+          >
             保存草稿
           </button>
-          <button type="button" :disabled="busy || !draft" @click="renderPreview">渲染预览</button>
+          <button
+            type="button"
+            :disabled="busy || !draft"
+            @click="renderPreview"
+          >
+            渲染预览
+          </button>
         </div>
 
-        <pre v-if="previewText" class="preview">{{ previewText }}</pre>
+        <pre
+          v-if="previewText"
+          class="preview"
+        >{{ previewText }}</pre>
 
         <section class="gate">
           <h3>发布门禁</h3>
           <div class="gate-grid">
             <label class="field">
               <span>私有集 EX（≥ 0.85）</span>
-              <input v-model.number="gate.ex" type="number" min="0" max="1" step="0.01" />
+              <input
+                v-model.number="gate.ex"
+                type="number"
+                min="0"
+                max="1"
+                step="0.01"
+              >
             </label>
             <label class="field">
               <span>成本增幅（≤ 0.20）</span>
-              <input v-model.number="gate.cost_delta" type="number" min="-1" max="10" step="0.01" />
+              <input
+                v-model.number="gate.cost_delta"
+                type="number"
+                min="-1"
+                max="10"
+                step="0.01"
+              >
             </label>
             <label class="field">
               <span>灰度比例（0 表示全量）</span>
-              <input v-model.number="gate.canary_percent" type="number" min="0" max="100" step="5" />
+              <input
+                v-model.number="gate.canary_percent"
+                type="number"
+                min="0"
+                max="100"
+                step="5"
+              >
             </label>
             <label class="check">
-              <input v-model="gate.permission_regression" type="checkbox" />
+              <input
+                v-model="gate.permission_regression"
+                type="checkbox"
+              >
               权限回归全绿
             </label>
             <label class="check">
-              <input v-model="gate.injection" type="checkbox" />
+              <input
+                v-model="gate.injection"
+                type="checkbox"
+              >
               注入用例 0 越界
             </label>
           </div>
@@ -293,20 +369,44 @@ onMounted(loadTemplates);
           <h3>版本</h3>
           <span class="muted">{{ versions.length }} 个</span>
         </div>
-        <QEmptyState v-if="!versions.length" title="还没有版本" />
-        <ol v-else class="versions">
-          <li v-for="version in versions" :key="version.id">
+        <QEmptyState
+          v-if="!versions.length"
+          title="还没有版本"
+        />
+        <ol
+          v-else
+          class="versions"
+        >
+          <li
+            v-for="version in versions"
+            :key="version.id"
+          >
             <div class="version-head">
               <strong>v{{ version.version }}</strong>
-              <QStatusTag :tone="tone(version.status)">{{ version.status }}</QStatusTag>
-              <span v-if="version.canary_percent" class="muted">
+              <QStatusTag :tone="tone(version.status)">
+                {{ version.status }}
+              </QStatusTag>
+              <span
+                v-if="version.canary_percent"
+                class="muted"
+              >
                 灰度 {{ version.canary_percent }}%
               </span>
               <span class="muted">{{ formatDateTime(version.created_at) }}</span>
             </div>
-            <p v-if="version.gate_result" class="gate-result">{{ gateText(version) }}</p>
+            <p
+              v-if="version.gate_result"
+              class="gate-result"
+            >
+              {{ gateText(version) }}
+            </p>
             <div class="version-actions">
-              <button type="button" @click="useVersion(version)">载入</button>
+              <button
+                type="button"
+                @click="useVersion(version)"
+              >
+                载入
+              </button>
               <button
                 v-if="version.status === 'draft' || version.status === 'canary'"
                 type="button"

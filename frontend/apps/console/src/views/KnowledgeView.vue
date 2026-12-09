@@ -356,23 +356,44 @@ onMounted(async () => {
     <section class="recall-bar">
       <div>
         <strong>召回索引</strong>
-        <span v-if="recall" class="recall-meta">
+        <span
+          v-if="recall"
+          class="recall-meta"
+        >
           {{ recall.tables }} 表 / {{ recall.columns }} 列 / {{ recall.examples }} 样例 /
           {{ recall.values }} 值 · {{ recall.embedder }} · {{ recall.vector_store }} ·
           {{ formatDateTime(recall.built_at) }} · {{ recall.duration_ms }}ms
         </span>
-        <span v-else class="recall-meta">尚未建库，首次提问会按需构建</span>
+        <span
+          v-else
+          class="recall-meta"
+        >尚未建库，首次提问会按需构建</span>
       </div>
       <div class="recall-actions">
-        <button type="button" class="btn btn--ghost" :disabled="recallBusy" @click="loadRecall">
+        <button
+          type="button"
+          class="btn btn--ghost"
+          :disabled="recallBusy"
+          @click="loadRecall"
+        >
           刷新状态
         </button>
-        <button type="button" class="btn" :disabled="recallBusy" @click="rebuildRecall">
+        <button
+          type="button"
+          class="btn"
+          :disabled="recallBusy"
+          @click="rebuildRecall"
+        >
           {{ recallBusy ? "重建中…" : "全量重建" }}
         </button>
       </div>
     </section>
-    <p v-if="recallNotice" class="recall-notice">{{ recallNotice }}</p>
+    <p
+      v-if="recallNotice"
+      class="recall-notice"
+    >
+      {{ recallNotice }}
+    </p>
 
     <p
       v-if="notice"

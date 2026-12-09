@@ -133,13 +133,37 @@ export interface QueryLogDetail extends QueryResultOut {
   step_ms: Record<string, number>;
 }
 
+export interface QueryListFilter {
+  /** 状态多选，后端按命中任一即返回 */
+  statuses?: string[];
+  /** 起始日（含），YYYY-MM-DD，按上海时区切日 */
+  fromDate?: string;
+  /** 结束日（含），YYYY-MM-DD */
+  toDate?: string;
+  /** 提问人 sub；非本人需要 text2sql:audit:read */
+  subject?: string;
+}
+
 export function listQueries(
   limit = 20,
   beforeId?: number,
+  filter: QueryListFilter = {},
 ): Promise<{ items: QueryLogItem[] }> {
   const query = new URLSearchParams({ limit: String(limit) });
   if (beforeId !== undefined) {
     query.set("before_id", String(beforeId));
+  }
+  if (filter.statuses && filter.statuses.length > 0) {
+    query.set("status", filter.statuses.join(","));
+  }
+  if (filter.fromDate) {
+    query.set("from_date", filter.fromDate);
+  }
+  if (filter.toDate) {
+    query.set("to_date", filter.toDate);
+  }
+  if (filter.subject) {
+    query.set("subject", filter.subject);
   }
   return apiFetch<{ items: QueryLogItem[] }>(`/api/v1/queries?${query.toString()}`);
 }

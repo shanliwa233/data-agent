@@ -4,12 +4,14 @@ import { onMounted, ref } from "vue";
 
 import { getMe, type Me } from "./api";
 import AppsView from "./views/AppsView.vue";
+import AuditView from "./views/AuditView.vue";
 import OrgView from "./views/OrgView.vue";
 import PoliciesView from "./views/PoliciesView.vue";
 import RoleView from "./views/RoleView.vue";
+import SessionsView from "./views/SessionsView.vue";
 import UserView from "./views/UserView.vue";
 
-type TabKey = "users" | "orgs" | "roles" | "apps" | "policies";
+type TabKey = "users" | "orgs" | "roles" | "apps" | "policies" | "sessions" | "audit";
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: "users", label: "用户" },
@@ -17,6 +19,8 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: "roles", label: "角色" },
   { key: "apps", label: "应用接入" },
   { key: "policies", label: "数据策略" },
+  { key: "sessions", label: "会话" },
+  { key: "audit", label: "审计" },
 ];
 
 const me = ref<Me | null>(null);
@@ -54,7 +58,7 @@ onMounted(() => {
     <header class="app-header">
       <div class="app-brand">
         <strong>{{ BRAND }} 认证管理台</strong>
-        <span>用户 / 组织 / 角色 / 应用 / 策略 · 认证中心唯一身份源</span>
+        <span>用户 / 组织 / 角色 / 应用 / 策略 / 会话 / 审计 · 认证中心唯一身份源</span>
       </div>
       <div class="app-user">
         <template v-if="me">
@@ -110,6 +114,8 @@ onMounted(() => {
         <OrgView v-else-if="active === 'orgs'" />
         <RoleView v-else-if="active === 'roles'" />
         <AppsView v-else-if="active === 'apps'" />
+        <SessionsView v-else-if="active === 'sessions'" />
+        <AuditView v-else-if="active === 'audit'" />
         <PoliciesView v-else />
       </template>
 

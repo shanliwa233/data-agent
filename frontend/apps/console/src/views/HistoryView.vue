@@ -1,14 +1,79 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 
 import { getQueryDetail, listQueries } from "@insightql/api";
-import type { QueryLogDetail, QueryLogItem } from "@insightql/api";
+import type { QueryListFilter, QueryLogDetail, QueryLogItem } from "@insightql/api";
+import { PERMISSIONS, useSessionStore } from "@insightql/auth";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
 import type { StatusTone } from "@insightql/ui";
 
+const session = useSessionStore();
 const items = ref<QueryLogItem[]>([]);
 const loading = ref(false);
+const loadingMore = ref(false);
 const error = ref<{ code: string; message: string } | null>(null);
+const hasMore = ref(false);
+
+/** 状态多选：与后端 `status` 逗号参数一一对应；空数组即"全部状态"。 */
+const STATUS_OPTIONS = [
+  { value: "success", label: "已执行" },
+  { value: "denied", label: "权限不足" },
+  { value: "failed", label: "执行失败" },
+  { value: "timeout", label: "超时" },
+] as const;
+
+const filters = reactive({
+  statuses: [] as string[],
+  fromDate: "",
+  toDate: "",
+  subject: "",
+});
+
+/** 跨人查询需要审计读权限；没有该权限点时不展示"提问人"输入框。 */
+const canAuditRead = computed(() => session.hasPermission(PERMISSIONS.auditRead));
+const activeFilterCount = computed(
+  () =>
+    filters.statuses.length +
+    (filters.fromDate ? 1 : 0) +
+    (filters.toDate ? 1 : 0) +
+    (canAuditRead.value && filters.subject.trim() ? 1 : 0),
+);
+
+function buildFilter(): QueryListFilter {
+  const filter: QueryListFilter = {};
+  if (filters.statuses.length > 0) {
+    filter.statuses = [...filters.statuses];
+  }
+  if (filters.fromDate) {
+    filter.fromDate = filters.fromDate;
+  }
+  if (filters.toDate) {
+    filter.toDate = filters.toDate;
+  }
+  const subject = canAuditRead.value ? filters.subject.trim() : "";
+  if (subject) {
+    filter.subject = subject;
+  }
+  return filter;
+}
+
+function toggleStatus(value: string): void {
+  const index = filters.statuses.indexOf(value);
+  if (index >= 0) {
+    filters.statuses.splice(index, 1);
+  } else {
+    filters.statuses.push(value);
+  }
+  void loadList();
+}
+
+function resetFilters(): void {
+  filters.statuses = [];
+  filters.fromDate = "";
+  filters.toDate = "";
+  filters.subject = "";
+  void loadList();
+}
 
 const detail = ref<QueryLogDetail | null>(null);
 const detailLoading = ref(false);
@@ -43,8 +108,9 @@ async function loadList(): Promise<void> {
   loading.value = true;
   error.value = null;
   try {
-    const result = await listQueries(PAGE_SIZE);
+    const result = await listQueries(PAGE_SIZE, undefined, buildFilter());
     items.value = result.items;
+    hasMore.value = result.items.length === PAGE_SIZE;
   } catch (cause) {
     error.value = {
       code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
@@ -52,6 +118,26 @@ async function loadList(): Promise<void> {
     };
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadMore(): Promise<void> {
+  const last = items.value[items.value.length - 1];
+  if (!last) {
+    return;
+  }
+  loadingMore.value = true;
+  try {
+    const result = await listQueries(PAGE_SIZE, last.query_id, buildFilter());
+    items.value = [...items.value, ...result.items];
+    hasMore.value = result.items.length === PAGE_SIZE;
+  } catch (cause) {
+    error.value = {
+      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
+      message: cause instanceof Error ? cause.message : "加载更多失败，请稍后重试",
+    };
+  } finally {
+    loadingMore.value = false;
   }
 }
 
@@ -127,10 +213,76 @@ onUnmounted(() => {
       <div>
         <h1>历史记录</h1>
         <p class="page-head__hint">
-          回看本人发起过的问数：SQL 指纹、策略指纹、耗时与返回行数；旧会话不重跑 SQL。
+          回看问数轨迹：SQL 指纹、策略指纹、耗时与返回行数；支持按状态、时间与提问人筛选，旧会话不重跑 SQL。
         </p>
       </div>
     </header>
+
+    <div class="filters">
+      <div class="filters__row">
+        <span class="filters__label">状态</span>
+        <button
+          v-for="option in STATUS_OPTIONS"
+          :key="option.value"
+          type="button"
+          class="chip"
+          :class="{ 'chip--on': filters.statuses.includes(option.value) }"
+          :aria-pressed="filters.statuses.includes(option.value)"
+          @click="toggleStatus(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <div class="filters__row">
+        <span class="filters__label">时间</span>
+        <input
+          v-model="filters.fromDate"
+          class="field"
+          type="date"
+          aria-label="起始日期"
+          @change="loadList"
+        >
+        <span class="filters__sep">至</span>
+        <input
+          v-model="filters.toDate"
+          class="field"
+          type="date"
+          aria-label="结束日期"
+          @change="loadList"
+        >
+        <template v-if="canAuditRead">
+          <span class="filters__label">提问人</span>
+          <input
+            v-model="filters.subject"
+            class="field field--wide"
+            type="text"
+            placeholder="sub_10231，留空即本人"
+            aria-label="提问人标识"
+            @keydown.enter="loadList"
+          >
+          <button
+            type="button"
+            class="btn btn--ghost"
+            @click="loadList"
+          >
+            查询
+          </button>
+        </template>
+        <div class="filters__spacer" />
+        <span
+          v-if="activeFilterCount > 0"
+          class="filters__count"
+        >已选 {{ activeFilterCount }} 项</span>
+        <button
+          type="button"
+          class="link-btn"
+          :disabled="activeFilterCount === 0"
+          @click="resetFilters"
+        >
+          清除筛选
+        </button>
+      </div>
+    </div>
 
     <QErrorState
       v-if="error"
@@ -149,49 +301,63 @@ onUnmounted(() => {
 
     <QEmptyState
       v-else-if="items.length === 0"
-      title="暂无问数记录"
-      description="发起一次提问后，记录会出现在这里。"
+      :title="activeFilterCount > 0 ? '没有符合条件的记录' : '暂无问数记录'"
+      :description="activeFilterCount > 0 ? '试试放宽状态或时间范围。' : '发起一次提问后，记录会出现在这里。'"
     />
 
-    <ul
-      v-else
-      class="history-list"
-    >
-      <li
-        v-for="item in items"
-        :key="item.query_id"
-        class="history-item"
-        role="button"
-        tabindex="0"
-        @click="openDetail(item)"
-        @keydown.enter="openDetail(item)"
+    <template v-else>
+      <ul class="history-list">
+        <li
+          v-for="item in items"
+          :key="item.query_id"
+          class="history-item"
+          role="button"
+          tabindex="0"
+          @click="openDetail(item)"
+          @keydown.enter="openDetail(item)"
+        >
+          <div class="history-item__main">
+            <p class="history-item__question">
+              {{ item.question }}
+            </p>
+            <p class="history-item__meta">
+              <QStatusTag
+                :tone="statusTone(item.status)"
+                :label="item.status"
+              />
+              <span v-if="item.elapsed_ms !== null">耗时 {{ item.elapsed_ms }} ms</span>
+              <span v-if="item.row_count !== null">{{ item.row_count }} 行</span>
+              <span>{{ formatTime(item.created_at) }}</span>
+            </p>
+          </div>
+          <div class="history-item__aside">
+            <code
+              v-if="item.sql_fingerprint"
+              class="mono"
+              :title="item.sql_fingerprint"
+            >{{ item.sql_fingerprint.slice(0, 8) }}</code>
+            <code
+              v-if="item.policy_hash"
+              class="mono mono--hash"
+              :title="item.policy_hash"
+            >{{ item.policy_hash }}</code>
+          </div>
+        </li>
+      </ul>
+      <div
+        v-if="hasMore"
+        class="more"
       >
-        <div class="history-item__main">
-          <p class="history-item__question">{{ item.question }}</p>
-          <p class="history-item__meta">
-            <QStatusTag
-              :tone="statusTone(item.status)"
-              :label="item.status"
-            />
-            <span v-if="item.elapsed_ms !== null">耗时 {{ item.elapsed_ms }} ms</span>
-            <span v-if="item.row_count !== null">{{ item.row_count }} 行</span>
-            <span>{{ formatTime(item.created_at) }}</span>
-          </p>
-        </div>
-        <div class="history-item__aside">
-          <code
-            v-if="item.sql_fingerprint"
-            class="mono"
-            :title="item.sql_fingerprint"
-          >{{ item.sql_fingerprint.slice(0, 8) }}</code>
-          <code
-            v-if="item.policy_hash"
-            class="mono mono--hash"
-            :title="item.policy_hash"
-          >{{ item.policy_hash }}</code>
-        </div>
-      </li>
-    </ul>
+        <button
+          type="button"
+          class="btn btn--ghost"
+          :disabled="loadingMore"
+          @click="loadMore"
+        >
+          {{ loadingMore ? "正在加载…" : "加载更多" }}
+        </button>
+      </div>
+    </template>
 
     <Teleport to="body">
       <div
@@ -210,13 +376,17 @@ onUnmounted(() => {
               type="button"
               class="link-btn"
               @click="closeDetail"
-            >关闭</button>
+            >
+              关闭
+            </button>
           </header>
 
           <div
             v-if="detailLoading"
             class="state-note"
-          >正在加载详情…</div>
+          >
+            正在加载详情…
+          </div>
 
           <QErrorState
             v-else-if="detailError"
@@ -230,7 +400,9 @@ onUnmounted(() => {
             v-else-if="detail"
             class="drawer__body"
           >
-            <p class="detail-question">{{ detail.question }}</p>
+            <p class="detail-question">
+              {{ detail.question }}
+            </p>
 
             <div class="detail-grid">
               <span>状态</span>
@@ -266,12 +438,16 @@ onUnmounted(() => {
               v-if="Object.keys(detail.step_ms).length"
               class="steps"
             >
-              <h3 class="steps__title">阶段耗时</h3>
+              <h3 class="steps__title">
+                阶段耗时
+              </h3>
               <ul>
                 <li
                   v-for="(ms, key) in detail.step_ms"
                   :key="key"
-                >{{ key }}：{{ ms }} ms</li>
+                >
+                  {{ key }}：{{ ms }} ms
+                </li>
               </ul>
             </div>
 
@@ -287,14 +463,18 @@ onUnmounted(() => {
               type="button"
               class="btn"
               @click="applyOpen = true"
-            >申请权限</button>
+            >
+              申请权限
+            </button>
 
             <section
               v-if="applyOpen"
               class="apply"
               aria-label="申请权限"
             >
-              <h3 class="apply__title">申请访问权限</h3>
+              <h3 class="apply__title">
+                申请访问权限
+              </h3>
               <p class="hint">
                 当前策略（{{ detail.policy_hash ?? "—" }}）拒绝了本次查询。提交后由管理员在认证中心审批，P0 不在线审批。
               </p>
@@ -310,19 +490,25 @@ onUnmounted(() => {
                     type="button"
                     class="btn btn--ghost"
                     @click="applyOpen = false"
-                  >取消</button>
+                  >
+                    取消
+                  </button>
                   <button
                     type="button"
                     class="btn"
                     :disabled="!applyReason.trim()"
                     @click="submitApply"
-                  >提交申请</button>
+                  >
+                    提交申请
+                  </button>
                 </div>
               </template>
               <p
                 v-else
                 class="apply__done"
-              >申请已记录，待管理员审批。</p>
+              >
+                申请已记录，待管理员审批。
+              </p>
             </section>
           </div>
         </aside>
@@ -356,6 +542,76 @@ onUnmounted(() => {
   text-align: center;
   color: var(--iq-color-text-muted);
   font-size: var(--iq-font-size-sm);
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-3);
+  padding: var(--iq-space-4);
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+}
+
+.filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iq-space-2);
+}
+
+.filters__label {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.filters__sep {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.filters__spacer {
+  flex: 1;
+}
+
+.filters__count {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.field {
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  padding: 6px 10px;
+  background: var(--iq-color-bg);
+  color: var(--iq-color-text);
+  font-size: var(--iq-font-size-sm);
+}
+
+.field--wide {
+  min-width: 200px;
+}
+
+.chip {
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: var(--iq-color-bg);
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+  cursor: pointer;
+}
+
+.chip--on {
+  border-color: var(--iq-color-primary);
+  background: var(--iq-color-primary);
+  color: #fff;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
 }
 
 .history-list {

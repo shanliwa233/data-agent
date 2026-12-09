@@ -308,3 +308,132 @@ export function simulatePolicy(sub: string, datasource: string): Promise<PolicyS
 export function listPolicyConflicts(): Promise<PolicyConflict[]> {
   return request<PolicyConflict[]>("/api/v1/admin/policies/conflicts");
 }
+
+// ---------------------------------------------------------------- 会话
+
+export interface SessionRow {
+  id: string;
+  sub: string;
+  display_name: string;
+  app_name: string;
+  device?: string;
+  ip?: string;
+  ua?: string;
+  issued_at: string;
+  expires_at: string;
+  revoked: boolean;
+  online: boolean;
+}
+
+export interface SessionPage {
+  total: number;
+  items: SessionRow[];
+}
+
+export interface SessionQuery {
+  keyword: string;
+  state: "online" | "revoked" | "all";
+  page: number;
+  size: number;
+}
+
+export function listSessions(query: SessionQuery): Promise<SessionPage> {
+  const params = new URLSearchParams({
+    state: query.state,
+    page: String(query.page),
+    size: String(query.size),
+  });
+  if (query.keyword.trim()) {
+    params.set("keyword", query.keyword.trim());
+  }
+  return request<SessionPage>(`/api/v1/admin/sessions?${params.toString()}`);
+}
+
+/** 强制下线：服务端只把 revoked_at 置为当前时间，令牌行保留供取证。 */
+export function revokeSession(id: string, reason: string): Promise<{ changed: number }> {
+  return request<{ changed: number }>(`/api/v1/admin/sessions/${encodeURIComponent(id)}/revoke`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function revokeAllSessions(reason: string): Promise<{ changed: number }> {
+  return request<{ changed: number }>("/api/v1/admin/sessions/revoke-all", {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+// ---------------------------------------------------------------- 审计
+
+export interface AuditRow {
+  id: number;
+  ts: string;
+  subject?: string;
+  app?: string;
+  event: string;
+  object?: string;
+  result: string;
+  reason?: string;
+  ip?: string;
+  trace_id?: string;
+  hash: string;
+}
+
+export interface AuditPage {
+  total: number;
+  items: AuditRow[];
+}
+
+export interface AuditChain {
+  ok: boolean;
+  checked: number;
+  newest_id: number;
+  oldest_id: number;
+  reason?: string;
+}
+
+export interface AuditStats {
+  today_count: number;
+  total: number;
+  chain: AuditChain;
+  write_mode: string;
+  pending: number;
+}
+
+export interface AuditQuery {
+  keyword: string;
+  event: string;
+  result: string;
+  from: string;
+  to: string;
+  page: number;
+  size: number;
+}
+
+export function listAudit(query: AuditQuery): Promise<AuditPage> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    size: String(query.size),
+  });
+  if (query.keyword.trim()) {
+    params.set("keyword", query.keyword.trim());
+  }
+  if (query.event) {
+    params.set("event", query.event);
+  }
+  if (query.result) {
+    params.set("result", query.result);
+  }
+  if (query.from) {
+    params.set("from", query.from);
+  }
+  if (query.to) {
+    params.set("to", query.to);
+  }
+  return request<AuditPage>(`/api/v1/admin/audit?${params.toString()}`);
+}
+
+export function getAuditStats(): Promise<AuditStats> {
+  return request<AuditStats>("/api/v1/admin/audit/stats");
+}
