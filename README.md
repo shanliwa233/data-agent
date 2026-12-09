@@ -28,7 +28,34 @@ text2sql/
 └─ frontend/                    # Vue 3.5 + TypeScript 5.7（Web 控制台 + 小程序）
 ```
 
-## 快速开始
+## 本地起全栈（30 分钟）
+
+前置：Docker Desktop、JDK 21（`JAVA_HOME` 指向 21）、Python 3.12 + uv、Node 22 + pnpm 10。
+
+```bash
+cp .env.example .env                       # 本地默认口令，勿用于生产
+docker compose up -d --wait                # PG 17 ×2、Redis 7.4 ×2、MinIO、Nginx
+
+# 1) 认证库：Flyway 建 13 张表，再灌种子（1 超管 / 2 角色 / 1 应用 / 11 权限点）
+cd backend/uniauth && ./mvnw -q flyway:migrate && cd ../..
+docker compose exec -T pg-uniauth psql -U uniauth_owner -d uniauth -f - < infra/db/uniauth/seed.sql
+
+# 2) 平台库：Alembic 建 P0 九张表
+cd backend/insightql && uv sync --extra dev && uv run alembic upgrade head && cd ../..
+
+# 3) 认证中心 8081 + 问数服务 8080 + 控制台 5173
+cd backend/uniauth && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+cd backend/insightql && uv run uvicorn app.main:app --port 8080
+cd frontend && pnpm install && pnpm dev:console
+
+# 4) 验收：302 → 登录 → 回调换 token → 11 个权限点
+bash scripts/dev/verify.sh
+bash scripts/dev/oidc-token.sh --rotation-check
+```
+
+`make up / make migrate / make seed / make token / make verify` 与上面等价（Windows 无 make 时直接执行命令）。
+
+## 快速开始（只看原型）
 
 直接用浏览器打开 `prototype/text2sql-prototype.html`，顶部深色条可切换三套环境：
 
@@ -50,7 +77,7 @@ text2sql/
 ## 说明
 
 - 原型中的所有数据为演示数据，交互以页面跳转与状态展示为主，未接后端。
-- 认证中心接口为契约设计（见 `docs/03-系统架构设计.md` 第 4 节），未包含可运行的服务端实现。
+- 认证中心已落地 P0 骨架（`backend/uniauth`）：OIDC + PKCE S256、refresh 轮换、JWKS、种子数据与审计哈希链；完整管理台与数据范围求值排 P1/W2。
 - 可观测与审计方案见 `docs/03-系统架构设计.md` 第 8 节：OTel Collector 四路导出、Prometheus 指标与告警、Loki 日志、审计 outbox + 哈希链。
 - 表结构见 `docs/02-功能详细设计.md` 第 12 章：平台库 20 张、认证库 13 张、数仓 21 张，每张表与每个字段都有数据库级注释。
 - 工程规则与红线见 `AGENTS.md`，各子目录的实现约束见对应目录下的 `AGENTS.md`。

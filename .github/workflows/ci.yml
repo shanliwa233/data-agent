@@ -1,0 +1,111 @@
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  uniauth:
+    name: uniauth (JDK 21 · Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: verify (checkstyle + spotbugs + test)
+        working-directory: backend/uniauth
+        run: ./mvnw -B verify
+
+  insightql:
+    name: insightql (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install uv
+        run: pipx install uv
+      - name: sync
+        working-directory: backend/insightql
+        run: uv sync --extra dev
+      - name: ruff
+        working-directory: backend/insightql
+        run: uv run ruff check .
+      - name: mypy
+        working-directory: backend/insightql
+        run: uv run mypy app
+      - name: pytest
+        working-directory: backend/insightql
+        run: uv run pytest
+      - name: DDL comment self-check
+        run: python scripts/check_ddl_comments.py
+      - name: permission code self-check
+        run: python scripts/check_permission_codes.py
+
+  migrations:
+    name: platform migration (PG 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: t2sql
+          POSTGRES_USER: t2sql_owner
+          POSTGRES_PASSWORD: dev_t2sql_pwd
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U t2sql_owner -d t2sql"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install uv
+        run: pipx install uv
+      - name: upgrade from empty database
+        working-directory: backend/insightql
+        env:
+          DATABASE_URL: postgresql+psycopg://t2sql_owner:dev_t2sql_pwd@localhost:5432/t2sql
+        run: |
+          uv sync
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: verify tables and comments
+        env:
+          PGPASSWORD: dev_t2sql_pwd
+        run: |
+          psql -h localhost -U t2sql_owner -d t2sql -c "select count(*) from information_schema.tables where table_schema='t2sql'"
+          python scripts/check_ddl_comments.py
+
+  frontend:
+    name: frontend (pnpm · Vue 3.5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: install
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: lint
+        working-directory: frontend
+        run: pnpm lint
+      - name: typecheck
+        working-directory: frontend
+        run: pnpm typecheck
+      - name: test
+        working-directory: frontend
+        run: pnpm test
