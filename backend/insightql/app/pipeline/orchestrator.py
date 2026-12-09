@@ -15,6 +15,7 @@ from time import perf_counter
 from typing import Any
 
 from app.core.errors import ApiError
+from app.core.telemetry import traced
 from app.pipeline.context import QueryContext
 from app.pipeline.ports import (
     AuditPort,
@@ -28,7 +29,16 @@ from app.pipeline.ports import (
     RepairRequest,
     SqlGenPort,
 )
-from app.pipeline.states import TERMINAL_STATES, State
+from app.pipeline.states import (
+    SPAN_AUTHZ,
+    SPAN_EXEC,
+    SPAN_GENERATE,
+    SPAN_GUARD,
+    SPAN_INSIGHT,
+    SPAN_SCHEMA_LINK,
+    TERMINAL_STATES,
+    State,
+)
 from app.services.guard import GuardContext
 
 logger = logging.getLogger(__name__)
@@ -138,6 +148,7 @@ class Orchestrator:
 
     # -- 节点 -------------------------------------------------------------
 
+    @traced(SPAN_AUTHZ)
     async def _authz(self) -> None:
         self._transition(State.AUTHZ)
         allowed, policy_hash = await self._ports.authz.check_ask(
@@ -155,6 +166,7 @@ class Orchestrator:
         self._ctx.scope = scope
         self._transition(State.LINKING)
 
+    @traced(SPAN_SCHEMA_LINK)
     async def _intent_and_recall(self) -> None:
         started = perf_counter()
         scope = self._ctx.scope
@@ -227,6 +239,7 @@ class Orchestrator:
             return self._ctx.question
         return f"{self._ctx.question}（补充：{self._ctx.clarify_answer}）"
 
+    @traced(SPAN_GENERATE)
     async def _generate(self) -> None:
         self._transition(State.GENERATING)
         started = perf_counter()
@@ -256,6 +269,7 @@ class Orchestrator:
         self._ctx.cost = generated.cost
         self._ctx.sql_fingerprint = sql_fingerprint(generated.sql)
 
+    @traced(SPAN_GUARD)
     async def _guard_once(self) -> bool:
         """跑一次 Guard 并把结果落到上下文；通过时推进到 `executing`。"""
         started = perf_counter()
@@ -321,6 +335,7 @@ class Orchestrator:
         )
         return False
 
+    @traced(SPAN_EXEC)
     async def _execute(self) -> None:
         sql = self._ctx.guard.cleaned_sql if self._ctx.guard else (self._ctx.sql_text or "")
         result = await self._ports.executor.execute(self._ctx, sql)
@@ -435,6 +450,7 @@ class Orchestrator:
         self._transition(State.GUARDING)
         return True
 
+    @traced(SPAN_INSIGHT)
     async def _answer(self) -> None:
         result = self._ctx.result
         if result is None:

@@ -21,10 +21,12 @@ from app.clients.llm import LlmClient
 from app.core.errors import ApiError
 from app.core.kms import LocalKms
 from app.core.permissions import PERMISSION_CHAT_ASK
+from app.core.telemetry import span
 from app.pipeline.context import QueryContext
 from app.pipeline.events import EventFrame, EventLog
 from app.pipeline.orchestrator import Orchestrator, Ports
 from app.pipeline.ports import GeneratedSql, RepairRequest
+from app.pipeline.states import SPAN_PROMPT_RENDER
 from app.repositories import datasources as ds_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
@@ -189,7 +191,8 @@ class _GeneratorAdapter:
                 term_hints=hints,
                 history=history,
             )
-        rendered = await self._prompts.render(code, variables)
+        with span(SPAN_PROMPT_RENDER, **{"t2sql.prompt_code": code}):
+            rendered = await self._prompts.render(code, variables)
         completion = await self._complete_with_fallback(model, rendered.text, ctx)
         return GeneratedSql(
             sql=_strip_fence(completion.text),

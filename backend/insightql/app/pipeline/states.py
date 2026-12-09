@@ -10,10 +10,10 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class State(str, Enum):
+class State(StrEnum):
     """流水线状态；对外枚举值与 OpenAPI `QueryResult.status` 一致。"""
 
     RECEIVED = "received"
@@ -74,7 +74,7 @@ def allowed_targets(source: State) -> frozenset[State]:
     return _TRANSITIONS.get(source, frozenset())
 
 
-class Stage(str, Enum):
+class Stage(StrEnum):
     """SSE 事件阶段（C-07）：6 个正序事件 + `error`。"""
 
     RECALL = "recall"

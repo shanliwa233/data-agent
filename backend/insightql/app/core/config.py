@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     #: 主/轻量模型名；留空时用注册表内置兜底名。真实值可被 DB `model_config` 覆盖。
     llm_primary_model: str = ""
     llm_lite_model: str = ""
-    otel_exporter_otlp_endpoint: str = "http://localhost:4318"
+    #: 为空只在本进程采集 span；配置后按 OTLP/HTTP 批量导出（docs/03 §8.3）
+    otel_exporter_otlp_endpoint: str = ""
 
     console_url: str = "http://localhost:5173"
     oauth_scope: str = "openid profile text2sql.read"

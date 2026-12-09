@@ -289,3 +289,31 @@ def test_clarify_stops_then_resumes_to_done() -> None:
     ctx = asyncio.run(orchestrator.resume("近 7 天", None))
     assert ctx.state is State.DONE
     assert ctx.clarify_round == 1
+
+
+def test_pipeline_emits_fixed_spans() -> None:
+    """7 个固定 span 中的编排段必须真实上报，名字不随表名或用户变化。"""
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from app.core.telemetry import setup_telemetry
+
+    setup_telemetry("")
+    provider = trace.get_tracer_provider()
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))  # type: ignore[attr-defined]
+
+    audit = FakeAudit()
+    ctx = asyncio.run(Orchestrator(_ctx(), _ports(audit)).run())
+
+    assert ctx.state is State.DONE
+    names = {span.name for span in exporter.get_finished_spans()}
+    assert {
+        "t2sql.authz",
+        "t2sql.schema_link",
+        "t2sql.generate",
+        "t2sql.guard",
+        "t2sql.exec",
+        "t2sql.insight",
+    } <= names

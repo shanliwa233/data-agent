@@ -32,6 +32,7 @@ from app.core.errors import ApiError, error_response
 from app.core.kms import LocalKms
 from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
+from app.core.telemetry import setup_telemetry
 from app.repositories.models import ensure_model_seed
 from app.repositories.prompts import ensure_prompt_seed
 from app.repositories.semantic import DbSemanticStore
@@ -72,6 +73,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """启动装配连接池、鉴权客户端与问数服务；关闭时按序释放，避免连接泄漏。"""
+        setup_telemetry(resolved.otel_exporter_otlp_endpoint)
         engine = build_engine(resolved)
         app.state.engine = engine
         app.state.sessionmaker = build_sessionmaker(engine)
