@@ -176,6 +176,491 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_v1_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/{query_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream */
+        get: operations["stream_api_v1_ask__query_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clarify/{query_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clarify */
+        post: operations["clarify_api_v1_clarify__query_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query List */
+        get: operations["query_list_api_v1_queries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queries/{query_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query Result */
+        get: operations["query_result_api_v1_queries__query_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/datasources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 语义页数据源下拉 */
+        get: operations["list_datasources_api_v1_semantic_datasources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 语义模型版本列表 */
+        get: operations["list_models_api_v1_semantic_models_get"];
+        put?: never;
+        /** 新建草稿（省略 mdl 时复制生效版本） */
+        post: operations["create_model_api_v1_semantic_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 版本详情与 diff */
+        get: operations["get_model_api_v1_semantic_models__model_id__get"];
+        /** 替换草稿 MDL */
+        put: operations["update_model_api_v1_semantic_models__model_id__put"];
+        post?: never;
+        /** 删除草稿 */
+        delete: operations["delete_model_api_v1_semantic_models__model_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/models/{model_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发布语义模型版本 */
+        post: operations["publish_model_api_v1_semantic_models__model_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/models/{model_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 回滚到指定版本（旧版本 re-publish） */
+        post: operations["rollback_model_api_v1_semantic_models__model_id__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 指标列表 */
+        get: operations["list_metrics_api_v1_semantic_metrics_get"];
+        put?: never;
+        /** 新增指标（写入草稿，发布后生效） */
+        post: operations["create_metric_api_v1_semantic_metrics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/metrics/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 修改指标（仅草稿） */
+        put: operations["update_metric_api_v1_semantic_metrics__code__put"];
+        post?: never;
+        /** 删除指标（仅草稿） */
+        delete: operations["delete_metric_api_v1_semantic_metrics__code__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/join-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Join 路径列表 */
+        get: operations["list_join_paths_api_v1_semantic_join_paths_get"];
+        put?: never;
+        /** 新增 Join 路径（两端必须是已声明实体表） */
+        post: operations["create_join_path_api_v1_semantic_join_paths_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semantic/join-paths/{path_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除 Join 路径（仅草稿） */
+        delete: operations["delete_join_path_api_v1_semantic_join_paths__path_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/datasources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 知识页数据源下拉 */
+        get: operations["list_datasources_api_v1_knowledge_datasources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 术语与同义词列表 */
+        get: operations["list_terms_api_v1_knowledge_terms_get"];
+        /** 新增或更新术语（同义词归一） */
+        put: operations["upsert_term_api_v1_knowledge_terms_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/terms/{word}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除术语 */
+        delete: operations["delete_term_api_v1_knowledge_terms__word__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 样例列表（可按表过滤） */
+        get: operations["list_samples_api_v1_knowledge_samples_get"];
+        put?: never;
+        /** 导入样例（先校验，失败不入库） */
+        post: operations["create_sample_api_v1_knowledge_samples_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/samples/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 导入前校验样例 SQL */
+        post: operations["validate_sample_api_v1_knowledge_samples_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recall/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 召回索引状态 */
+        get: operations["recall_status_api_v1_recall_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recall/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 全量重建召回索引 */
+        post: operations["recall_rebuild_api_v1_recall_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prompts/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 模板清单 */
+        get: operations["list_templates_api_v1_prompts_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prompts/templates/{code}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 模板版本列表 */
+        get: operations["list_versions_api_v1_prompts_templates__code__versions_get"];
+        put?: never;
+        /** 新建草稿版本 */
+        post: operations["create_version_api_v1_prompts_templates__code__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prompts/versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发布版本（带门禁） */
+        post: operations["publish_version_api_v1_prompts_versions__version_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prompts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按 8 变量渲染预览 */
+        post: operations["preview_api_v1_prompts_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 模型清单与近 7 天成本 */
+        get: operations["list_models_api_v1_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 更新权重/状态/单价 */
+        patch: operations["update_model_api_v1_models__code__patch"];
+        trace?: never;
+    };
+    "/api/v1/models/{code}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 配置自检 */
+        get: operations["model_health_api_v1_models__code__health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/permissions": {
         parameters: {
             query?: never;
@@ -248,6 +733,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AskAccepted
+         * @description 已受理：只返回 `query_id` 与流式地址，结果走 SSE 推送。
+         */
+        AskAccepted: {
+            /** Query Id */
+            query_id: string;
+            /** Stream Url */
+            stream_url: string;
+        };
+        /**
+         * AskRequest
+         * @description 发起一次问数。`datasource_id` 可空：P0 默认取当前用户唯一只读数据源。
+         */
+        AskRequest: {
+            /**
+             * Question
+             * @description 用户原始问题
+             */
+            question: string;
+            /**
+             * Conversation Id
+             * @description P1 多轮上下文，P0 可空
+             */
+            conversation_id?: string | null;
+            /**
+             * Datasource Id
+             * @description 数据源编码，可空
+             */
+            datasource_id?: string | null;
+        };
+        /**
+         * ClarifyAnswer
+         * @description 澄清答案续跑同一轮：自由文本 `answer` 或点选 `option_id`。
+         */
+        ClarifyAnswer: {
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+            /** Option Id */
+            option_id?: string | null;
+        };
         /** ColumnMetaOut */
         ColumnMetaOut: {
             /** Column Name */
@@ -453,6 +982,420 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * JoinPathCreate
+         * @description Join 路径：两端必须是 MDL 已声明的实体表，未声明即拒绝。
+         */
+        JoinPathCreate: {
+            /** Datasource Id */
+            datasource_id: number;
+            /** Left Table */
+            left_table: string;
+            /** Left Column */
+            left_column: string;
+            /** Right Table */
+            right_table: string;
+            /** Right Column */
+            right_column: string;
+            /**
+             * Join Type
+             * @default left
+             * @enum {string}
+             */
+            join_type: "left" | "inner";
+            /**
+             * Priority
+             * @default 100
+             */
+            priority: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** JoinPathOut */
+        JoinPathOut: {
+            /** Id */
+            id: number;
+            /** Semantic Model Id */
+            semantic_model_id: number;
+            /** Left Table */
+            left_table: string;
+            /** Left Column */
+            left_column: string;
+            /** Right Table */
+            right_table: string;
+            /** Right Column */
+            right_column: string;
+            /**
+             * Join Type
+             * @enum {string}
+             */
+            join_type: "left" | "inner";
+            /** Priority */
+            priority: number;
+            /** Note */
+            note: string | null;
+        };
+        /**
+         * MdlDiff
+         * @description 版本 diff 摘要：按 5 个集合分组，前端据此渲染「新增/删除/改动」。
+         */
+        MdlDiff: {
+            /** Entities */
+            entities?: components["schemas"]["MdlDiffEntry"][];
+            /** Dimensions */
+            dimensions?: components["schemas"]["MdlDiffEntry"][];
+            /** Metrics */
+            metrics?: components["schemas"]["MdlDiffEntry"][];
+            /** Hierarchies */
+            hierarchies?: components["schemas"]["MdlDiffEntry"][];
+            /** Synonyms */
+            synonyms?: components["schemas"]["MdlDiffEntry"][];
+        };
+        /**
+         * MdlDiffEntry
+         * @description 一个变更对象：`kind` 固定 added / removed / changed。
+         */
+        MdlDiffEntry: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed";
+            /** Key */
+            key: string;
+            /** Before */
+            before?: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after?: {
+                [key: string]: unknown;
+            } | null;
+            /** Fields */
+            fields?: string[];
+        };
+        /**
+         * MdlDimension
+         * @description MDL 维度：可分组字段，`column` 用 `表.列` 形式，便于校验归属。
+         */
+        MdlDimension: {
+            /** Name */
+            name: string;
+            /** Column */
+            column: string;
+            /**
+             * Type
+             * @default categorical
+             * @enum {string}
+             */
+            type: "categorical" | "time" | "number";
+        };
+        /**
+         * MdlDocument
+         * @description 整份 MDL：5 个集合缺一不可，空集合也要显式给 `[]`。
+         */
+        MdlDocument: {
+            /** Entities */
+            entities: components["schemas"]["MdlEntity"][];
+            /** Dimensions */
+            dimensions: components["schemas"]["MdlDimension"][];
+            /** Metrics */
+            metrics: components["schemas"]["MdlMetric"][];
+            /** Hierarchies */
+            hierarchies: components["schemas"]["MdlHierarchy"][];
+            /** Synonyms */
+            synonyms: components["schemas"]["MdlSynonym"][];
+        };
+        /**
+         * MdlEntity
+         * @description MDL 实体：一张可被问数的表与它的主键。
+         */
+        MdlEntity: {
+            /** Name */
+            name: string;
+            /** Table */
+            table: string;
+            /** Primary Key */
+            primary_key: string;
+        };
+        /**
+         * MdlHierarchy
+         * @description MDL 层级：同一分析路径上的维度顺序，如 类目 L1 → L2 → L3。
+         */
+        MdlHierarchy: {
+            /** Name */
+            name: string;
+            /** Levels */
+            levels: string[];
+        };
+        /**
+         * MdlMetric
+         * @description MDL 指标：口径 + 聚合片段；`expr` 只能是聚合表达式，不能含子查询。
+         */
+        MdlMetric: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Definition */
+            definition: string;
+            /** Expr */
+            expr: string;
+            /** Depends Tables */
+            depends_tables?: string[];
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * MdlSynonym
+         * @description MDL 同义词：口语词到指标/字段/表的指向。
+         */
+        MdlSynonym: {
+            /** Word */
+            word: string;
+            /** Target */
+            target: string;
+        };
+        /**
+         * MetricCreate
+         * @description 指标新增/更新：`expr` 在服务层按 AST 校验为聚合片段。
+         */
+        MetricCreate: {
+            /** Datasource Id */
+            datasource_id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Definition */
+            definition: string;
+            /** Expr */
+            expr: string;
+            /** Depends Tables */
+            depends_tables?: string[];
+            /** Unit */
+            unit?: string | null;
+        };
+        /** MetricOut */
+        MetricOut: {
+            /** Id */
+            id: number;
+            /** Semantic Model Id */
+            semantic_model_id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Definition */
+            definition: string;
+            /** Expr */
+            expr: string;
+            /** Depends Tables */
+            depends_tables: string[];
+            /** Unit */
+            unit: string | null;
+            /** Status */
+            status: number;
+        };
+        /**
+         * ModelCreate
+         * @description 新建草稿：`mdl` 省略时复制当前生效版本，便于「改一个指标」的最小操作。
+         */
+        ModelCreate: {
+            /** Datasource Id */
+            datasource_id: number;
+            mdl?: components["schemas"]["MdlDocument"] | null;
+            /** Changelog */
+            changelog?: string | null;
+        };
+        /** ModelHealthOut */
+        ModelHealthOut: {
+            /** Code */
+            code: string;
+            /** Status */
+            status: string;
+            /** Configured */
+            configured: boolean;
+            /** Provider */
+            provider: string;
+            /** Model Name */
+            model_name: string;
+        };
+        /** ModelListOut */
+        ModelListOut: {
+            /** Items */
+            items: components["schemas"]["ModelOut"][];
+            /** Fallback Chain */
+            fallback_chain: string[];
+        };
+        /** ModelOut */
+        ModelOut: {
+            /** Code */
+            code: string;
+            /** Provider */
+            provider: string;
+            /** Model Name */
+            model_name: string;
+            /** Capability */
+            capability: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Secret Ref */
+            secret_ref: string | null;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Weight */
+            weight: number;
+            /** Concurrency */
+            concurrency: number;
+            /** Timeout Ms */
+            timeout_ms: number;
+            /** Status */
+            status: string;
+            /** Price In */
+            price_in: number;
+            /** Price Out */
+            price_out: number;
+            /** Fallback Code */
+            fallback_code: string | null;
+            usage: components["schemas"]["ModelUsageOut"];
+        };
+        /**
+         * ModelUpdate
+         * @description 整份替换草稿 MDL；`expected_version` 用于乐观并发，不匹配返回 409。
+         */
+        ModelUpdate: {
+            mdl: components["schemas"]["MdlDocument"];
+            /** Expected Version */
+            expected_version?: number | null;
+        };
+        /** ModelUpdateIn */
+        ModelUpdateIn: {
+            /** Weight */
+            weight: number;
+            /** Status */
+            status: string;
+            /** Price In */
+            price_in: number;
+            /** Price Out */
+            price_out: number;
+            /** Concurrency */
+            concurrency: number;
+            /** Timeout Ms */
+            timeout_ms: number;
+        };
+        /** ModelUsageOut */
+        ModelUsageOut: {
+            /**
+             * Calls 7D
+             * @default 0
+             */
+            calls_7d: number;
+            /**
+             * Tokens In 7D
+             * @default 0
+             */
+            tokens_in_7d: number;
+            /**
+             * Tokens Out 7D
+             * @default 0
+             */
+            tokens_out_7d: number;
+            /**
+             * Cost 7D
+             * @default 0
+             */
+            cost_7d: number;
+            /**
+             * Cost Per Call
+             * @default 0
+             */
+            cost_per_call: number;
+        };
+        /**
+         * ModelVersionDetail
+         * @description 版本详情：MDL 正文 + 相对当前生效版本的 diff。
+         */
+        ModelVersionDetail: {
+            /** Id */
+            id: number;
+            /** Datasource Id */
+            datasource_id: number;
+            /** Datasource Code */
+            datasource_code?: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "archived";
+            /** Changelog */
+            changelog: string | null;
+            /** Published By */
+            published_by: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Metric Count
+             * @default 0
+             */
+            metric_count: number;
+            /**
+             * Join Path Count
+             * @default 0
+             */
+            join_path_count: number;
+            mdl: components["schemas"]["MdlDocument"];
+            diff?: components["schemas"]["MdlDiff"] | null;
+        };
+        /**
+         * ModelVersionOut
+         * @description 版本列表项：不带 MDL 正文，列表接口不背大对象。
+         */
+        ModelVersionOut: {
+            /** Id */
+            id: number;
+            /** Datasource Id */
+            datasource_id: number;
+            /** Datasource Code */
+            datasource_code?: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "archived";
+            /** Changelog */
+            changelog: string | null;
+            /** Published By */
+            published_by: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Metric Count
+             * @default 0
+             */
+            metric_count: number;
+            /**
+             * Join Path Count
+             * @default 0
+             */
+            join_path_count: number;
+        };
+        /**
          * MyPermissionsOut
          * @description BFF 代取的权限点快照：前端只消费结果，不自己算角色。
          */
@@ -477,6 +1420,327 @@ export interface components {
             code: string;
             /** Allowed */
             allowed: boolean;
+        };
+        /** PromptPreviewIn */
+        PromptPreviewIn: {
+            /** Code */
+            code: string;
+            /** Content */
+            content: string;
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+        };
+        /** PromptPreviewOut */
+        PromptPreviewOut: {
+            /** Text */
+            text: string;
+            /** Unknown Variables */
+            unknown_variables: string[];
+        };
+        /** PromptPublishIn */
+        PromptPublishIn: {
+            /**
+             * Ex
+             * @description 私有评测集执行准确率
+             */
+            ex: number;
+            /**
+             * Permission Regression
+             * @description 权限回归是否全绿
+             */
+            permission_regression: boolean;
+            /**
+             * Injection
+             * @description 注入用例是否 0 越界
+             */
+            injection: boolean;
+            /**
+             * Cost Delta
+             * @description 成本相比线上的增幅
+             */
+            cost_delta: number;
+            /**
+             * Canary Percent
+             * @default 0
+             */
+            canary_percent: number;
+        };
+        /** PromptTemplateOut */
+        PromptTemplateOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Stage */
+            stage: string;
+            /** Description */
+            description: string;
+            /** Published Version */
+            published_version: number | null;
+            /** Draft Count */
+            draft_count: number;
+            /** Canary Percent */
+            canary_percent: number;
+        };
+        /** PromptVersionCreate */
+        PromptVersionCreate: {
+            /** Content */
+            content: string;
+        };
+        /** PromptVersionOut */
+        PromptVersionOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Version */
+            version: number;
+            /** Content */
+            content: string;
+            /** Variables */
+            variables: string[];
+            /** Status */
+            status: string;
+            /** Canary Percent */
+            canary_percent: number;
+            /** Gate Result */
+            gate_result: {
+                [key: string]: unknown;
+            } | null;
+            /** Created By */
+            created_by: string;
+            /** Created At */
+            created_at: string;
+            /** Published At */
+            published_at: string | null;
+        };
+        /**
+         * PublishRequest
+         * @description 发布：changelog 必填；`expected_version` 防止基于旧版本发布（409）。
+         */
+        PublishRequest: {
+            /** Changelog */
+            changelog: string;
+            /** Expected Version */
+            expected_version?: number | null;
+        };
+        /**
+         * PublishResult
+         * @description 发布/回滚结果：新版本 + diff + 受影响指标，供前端回显与审计对账。
+         */
+        PublishResult: {
+            version: components["schemas"]["ModelVersionOut"];
+            diff: components["schemas"]["MdlDiff"];
+            /** Changed Metrics */
+            changed_metrics?: string[];
+            /**
+             * Rolled Back
+             * @default false
+             */
+            rolled_back: boolean;
+        };
+        /**
+         * QueryLogDetailOut
+         * @description 历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。
+         */
+        QueryLogDetailOut: {
+            /** Query Id */
+            query_id: string;
+            /** Status */
+            status: string;
+            /** Columns */
+            columns?: string[];
+            /** Rows */
+            rows?: unknown[][];
+            /**
+             * Row Count
+             * @default 0
+             */
+            row_count: number;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /** Sql Text */
+            sql_text?: string | null;
+            /** Error */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Sql Fingerprint */
+            sql_fingerprint?: string | null;
+            /** Policy Hash */
+            policy_hash?: string | null;
+            /** Tokens In */
+            tokens_in?: number | null;
+            /** Tokens Out */
+            tokens_out?: number | null;
+            /** Cost */
+            cost?: number | null;
+            /** Model Code */
+            model_code?: string | null;
+            /** Step Ms */
+            step_ms?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * QueryLogItem
+         * @description 历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。
+         */
+        QueryLogItem: {
+            /** Query Id */
+            query_id: number;
+            /** Question */
+            question: string;
+            /** Status */
+            status: string;
+            /** Error Code */
+            error_code?: string | null;
+            /** Row Count */
+            row_count?: number | null;
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Sql Fingerprint */
+            sql_fingerprint?: string | null;
+            /** Policy Hash */
+            policy_hash?: string | null;
+            /** Model Code */
+            model_code?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** QueryLogListOut */
+        QueryLogListOut: {
+            /** Items */
+            items: components["schemas"]["QueryLogItem"][];
+        };
+        /** RecallIndexOut */
+        RecallIndexOut: {
+            /** Datasource Code */
+            datasource_code: string;
+            /** Datasource Id */
+            datasource_id: number;
+            /** Tables */
+            tables: number;
+            /** Columns */
+            columns: number;
+            /** Examples */
+            examples: number;
+            /** Values */
+            values: number;
+            /** Embedder */
+            embedder: string;
+            /** Vector Store */
+            vector_store: string;
+            /** Mdl Version */
+            mdl_version: number | null;
+            /** Built At */
+            built_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+        };
+        /** RecallRebuildIn */
+        RecallRebuildIn: {
+            /**
+             * Datasource
+             * @default live_dw
+             */
+            datasource: string;
+        };
+        /**
+         * RollbackRequest
+         * @description 回滚 = 旧版本 re-publish；changelog 同样必填。
+         */
+        RollbackRequest: {
+            /** Changelog */
+            changelog: string;
+        };
+        /**
+         * SampleQaCreate
+         * @description 样例：导入前必须过 SQL 校验（单语句 SELECT、只引用已声明表）。
+         */
+        SampleQaCreate: {
+            /** Datasource Id */
+            datasource_id: number;
+            /** Question */
+            question: string;
+            /** Sql Text */
+            sql_text: string;
+            /** Tables */
+            tables?: string[];
+            /**
+             * Difficulty
+             * @default 1
+             */
+            difficulty: number;
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "feedback";
+        };
+        /** SampleQaOut */
+        SampleQaOut: {
+            /** Id */
+            id: number;
+            /** Datasource Id */
+            datasource_id: number;
+            /** Question */
+            question: string;
+            /** Sql Text */
+            sql_text: string;
+            /** Tables */
+            tables: string[];
+            /** Difficulty */
+            difficulty: number;
+            /** Source */
+            source: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * SampleValidation
+         * @description 导入校验结果：`ok=false` 时 `errors` 至少一条，前端逐条展示。
+         */
+        SampleValidation: {
+            /** Ok */
+            ok: boolean;
+            /** Errors */
+            errors?: string[];
+            /** Tables */
+            tables?: string[];
+        };
+        /**
+         * SemanticDatasourceOut
+         * @description 语义页的数据源下拉项：只暴露 id / code / name，不带连接信息。
+         */
+        SemanticDatasourceOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
         };
         /**
          * StatsOverviewOut
@@ -568,6 +1832,50 @@ export interface components {
             column_count: number;
             /** Columns */
             columns?: components["schemas"]["ColumnMetaOut"][];
+        };
+        /**
+         * TermCreate
+         * @description 术语：标准词 + 同义词数组 + 指向；服务层做归一与指向校验。
+         */
+        TermCreate: {
+            /** Datasource Id */
+            datasource_id: number;
+            /** Word */
+            word: string;
+            /** Synonyms */
+            synonyms?: string[];
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "metric" | "column" | "table";
+            /** Target Ref */
+            target_ref: string;
+            /**
+             * Status
+             * @default 1
+             */
+            status: number;
+        };
+        /** TermOut */
+        TermOut: {
+            /** Id */
+            id: number;
+            /** Datasource Id */
+            datasource_id: number;
+            /** Word */
+            word: string;
+            /** Synonyms */
+            synonyms: string[];
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "metric" | "column" | "table";
+            /** Target Ref */
+            target_ref: string;
+            /** Status */
+            status: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -931,6 +2239,1165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataScopeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_v1_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_api_v1_ask__query_id__stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clarify_api_v1_clarify__query_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClarifyAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_list_api_v1_queries_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryLogListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_result_api_v1_queries__query_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryLogDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_datasources_api_v1_semantic_datasources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticDatasourceOut"][];
+                };
+            };
+        };
+    };
+    list_models_api_v1_semantic_models_get: {
+        parameters: {
+            query: {
+                datasource_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_model_api_v1_semantic_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelVersionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_api_v1_semantic_models__model_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelVersionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_model_api_v1_semantic_models__model_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelVersionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_model_api_v1_semantic_models__model_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_model_api_v1_semantic_models__model_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollback_model_api_v1_semantic_models__model_id__rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_metrics_api_v1_semantic_metrics_get: {
+        parameters: {
+            query: {
+                datasource_id: number;
+                model_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_metric_api_v1_semantic_metrics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_metric_api_v1_semantic_metrics__code__put: {
+        parameters: {
+            query: {
+                datasource_id: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_metric_api_v1_semantic_metrics__code__delete: {
+        parameters: {
+            query: {
+                datasource_id: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_join_paths_api_v1_semantic_join_paths_get: {
+        parameters: {
+            query: {
+                datasource_id: number;
+                model_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinPathOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_join_path_api_v1_semantic_join_paths_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinPathCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinPathOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_join_path_api_v1_semantic_join_paths__path_id__delete: {
+        parameters: {
+            query: {
+                datasource_id: number;
+            };
+            header?: never;
+            path: {
+                path_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_datasources_api_v1_knowledge_datasources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticDatasourceOut"][];
+                };
+            };
+        };
+    };
+    list_terms_api_v1_knowledge_terms_get: {
+        parameters: {
+            query: {
+                datasource_id: number;
+                keyword?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_term_api_v1_knowledge_terms_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_term_api_v1_knowledge_terms__word__delete: {
+        parameters: {
+            query: {
+                datasource_id: number;
+            };
+            header?: never;
+            path: {
+                word: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_samples_api_v1_knowledge_samples_get: {
+        parameters: {
+            query: {
+                datasource_id: number;
+                table?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleQaOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_sample_api_v1_knowledge_samples_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleQaCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleQaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_sample_api_v1_knowledge_samples_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleQaCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleValidation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recall_status_api_v1_recall_status_get: {
+        parameters: {
+            query?: {
+                datasource?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallIndexOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recall_rebuild_api_v1_recall_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallRebuildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallIndexOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_prompts_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptTemplateOut"][];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_prompts_templates__code__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_version_api_v1_prompts_templates__code__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_version_api_v1_prompts_versions__version_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptPublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_prompts_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models_api_v1_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelListOut"];
+                };
+            };
+        };
+    };
+    update_model_api_v1_models__code__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_health_api_v1_models__code__health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelHealthOut"];
                 };
             };
             /** @description Validation Error */

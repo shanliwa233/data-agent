@@ -496,3 +496,86 @@ export function createSample(payload: SampleQaCreate): Promise<SampleQa> {
     body: JSON.stringify(payload),
   });
 }
+/* ---- 提示词与模型配置（P1 W6） ---- */
+
+export type PromptTemplate = components["schemas"]["PromptTemplateOut"];
+export type PromptVersion = components["schemas"]["PromptVersionOut"];
+export type PromptVersionCreate = { content: string };
+export type PromptPublishIn = components["schemas"]["PromptPublishIn"];
+export type PromptPreviewIn = {
+  code: string;
+  content: string;
+  variables?: Record<string, string>;
+};
+export type PromptPreviewOut = components["schemas"]["PromptPreviewOut"];
+
+export type ModelConfigItem = components["schemas"]["ModelOut"];
+export type ModelList = components["schemas"]["ModelListOut"];
+export type ModelUpdateIn = components["schemas"]["ModelUpdateIn"];
+export type ModelHealth = components["schemas"]["ModelHealthOut"];
+export type RecallIndex = components["schemas"]["RecallIndexOut"];
+
+export function listPromptTemplates(): Promise<PromptTemplate[]> {
+  return apiFetch<PromptTemplate[]>("/api/v1/prompts/templates");
+}
+
+export function listPromptVersions(code: string): Promise<PromptVersion[]> {
+  return apiFetch<PromptVersion[]>(
+    `/api/v1/prompts/templates/${encodeURIComponent(code)}/versions`,
+  );
+}
+
+export function createPromptVersion(
+  code: string,
+  payload: PromptVersionCreate,
+): Promise<PromptVersion> {
+  return apiFetch<PromptVersion>(
+    `/api/v1/prompts/templates/${encodeURIComponent(code)}/versions`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function publishPromptVersion(
+  versionId: number,
+  payload: PromptPublishIn,
+): Promise<PromptVersion> {
+  return apiFetch<PromptVersion>(`/api/v1/prompts/versions/${versionId}/publish`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function previewPrompt(payload: PromptPreviewIn): Promise<PromptPreviewOut> {
+  return apiFetch<PromptPreviewOut>("/api/v1/prompts/preview", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listModels(): Promise<ModelList> {
+  return apiFetch<ModelList>("/api/v1/models");
+}
+
+export function updateModel(code: string, payload: ModelUpdateIn): Promise<ModelConfigItem> {
+  return apiFetch<ModelConfigItem>(`/api/v1/models/${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function modelHealth(code: string): Promise<ModelHealth> {
+  return apiFetch<ModelHealth>(`/api/v1/models/${encodeURIComponent(code)}/health`);
+}
+
+export function recallStatus(datasource = "live_dw"): Promise<RecallIndex | null> {
+  return apiFetch<RecallIndex | null>(
+    `/api/v1/recall/status?datasource=${encodeURIComponent(datasource)}`,
+  );
+}
+
+export function rebuildRecallIndex(datasource = "live_dw"): Promise<RecallIndex> {
+  return apiFetch<RecallIndex>("/api/v1/recall/rebuild", {
+    method: "POST",
+    body: JSON.stringify({ datasource }),
+  });
+}

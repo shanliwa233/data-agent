@@ -144,6 +144,9 @@ class Orchestrator:
 
     async def _intent_and_recall(self) -> None:
         started = perf_counter()
+        scope = self._ctx.scope
+        if scope is None:
+            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据范围缺失")
         intent = self._ports.intent.analyze(self._ctx.question, self._ctx.clarify_round)
         self._ctx.intent = intent
         if intent.needs_clarify:
@@ -159,7 +162,9 @@ class Orchestrator:
             )
             return
 
-        recall = await self._ports.recall.recall(self._ctx.question, self._ctx.scope)  # type: ignore[arg-type]
+        recall = await self._ports.recall.recall(
+            self._effective_question(), scope, self._ctx.clarify_round
+        )
         self._ctx.recall = recall
         step_ms = int((perf_counter() - started) * 1000)
         self._ctx.record_step("recall", step_ms)
@@ -172,8 +177,35 @@ class Orchestrator:
                     for table in recall.tables
                     for column in table.columns
                 ],
+                "metrics": [metric.code for metric in recall.metrics],
+                "examples": len(recall.examples),
+                "values": len(recall.values),
+                "confidence": recall.confidence,
+                "low_confidence": recall.low_confidence,
+                "second_recall": recall.second_recall,
+                "modes": recall.modes,
+                "duration_ms": step_ms,
             },
         )
+        if recall.need_clarify:
+            # 置信度 < 0.5：先反问，不带着猜测去生成（docs/02 §5.4）。
+            self._transition(State.CLARIFY)
+            self._ctx.events.append(
+                "clarify",
+                {
+                    "question": "你更想看哪张表的数据？",
+                    "options": recall.candidates,
+                    "missing": ["table"],
+                    "confidence": recall.confidence,
+                    "round": self._ctx.clarify_round + 1,
+                },
+            )
+
+    def _effective_question(self) -> str:
+        """澄清续跑时把用户补充拼进检索文本；原问题仍按首次原文落库。"""
+        if not self._ctx.clarify_answer:
+            return self._ctx.question
+        return f"{self._ctx.question}（补充：{self._ctx.clarify_answer}）"
 
     async def _generate(self) -> None:
         self._transition(State.GENERATING)

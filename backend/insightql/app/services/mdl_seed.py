@@ -165,7 +165,7 @@ MDL_V1: Final = MdlDocument(
     synonyms=list(_SYNONYMS),
 )
 
-#: 20 条术语：标准词 + 口语同义词，发布 MDL 后写入 term 表。
+#: 60 条术语：标准词 + 口语/黑话同义词，发布 MDL 后写入 term 表。
 TERMS: Final[tuple[tuple[str, tuple[str, ...], str], ...]] = (
     ("支付GMV", ("成交额", "带货额", "GMV", "销售额"), "metric:gmv_paid"),
     ("观看人数", ("UV", "在线人数", "观看UV", "看播人数"), "metric:uv_enter"),
@@ -181,12 +181,53 @@ TERMS: Final[tuple[tuple[str, tuple[str, ...], str], ...]] = (
     ("主播等级", ("达人等级", "主播层级"), "column:dim_anchor.anchor_level"),
     ("直播间", ("房间", "room"), "table:dim_room"),
     ("场次", ("直播场次", "场", "场次明细"), "table:dws_live_session_stat"),
-    ("类目", ("品类", "商品类目", "一级类目"), "column:dim_product.category_l1"),
+    ("类目", ("品类", "商品类目", "类目名称"), "column:dim_product.category_l1"),
     ("品牌", ("品牌名", "brand"), "column:dim_product.brand_name"),
-    ("商品", ("宝贝", "SKU", "单品"), "column:dim_product.product_id"),
+    ("商品", ("宝贝", "单品"), "column:dim_product.product_id"),
     ("峰值在线", ("最高在线", "同时在线峰值"), "column:dws_live_session_stat.peak_online"),
     ("加购", ("加购件数", "加购物车"), "column:dws_live_session_stat.add_cart_cnt"),
     ("停留时长", ("人均停留", "平均停留秒数"), "column:dws_live_session_stat.avg_stay_sec"),
+    ("曝光人数", ("曝光UV", "曝光量"), "column:dws_funnel_day.exposure_uv"),
+    ("进入人数", ("进房人数", "进入UV"), "column:dws_funnel_day.enter_uv"),
+    ("互动人数", ("互动UV", "参与互动人数"), "column:dws_funnel_day.interact_uv"),
+    ("支付人数", ("成交人数", "付款人数"), "column:ads_gmv_overview_day.pay_user_cnt"),
+    ("支付订单数", ("成交订单数", "付款订单数", "订单量"),
+     "column:ads_gmv_overview_day.pay_order_cnt"),
+    ("日活", ("DAU", "活跃用户数"), "column:ads_gmv_overview_day.dau"),
+    ("退款金额", ("退货金额", "退款额"), "column:ads_gmv_overview_day.refund_amount"),
+    ("直播GMV", ("直播成交额", "直播销售额"), "column:ads_gmv_overview_day.live_gmv"),
+    ("货架GMV", ("非直播GMV", "商城GMV"), "column:ads_gmv_overview_day.shelf_gmv"),
+    ("场次UV", ("单场观看人数", "场观"), "column:dws_live_session_stat.uv"),
+    ("进入次数", ("进房次数", "进场次数"), "column:dws_live_session_stat.enter_cnt"),
+    ("评论数", ("评论条数", "弹幕数"), "column:dws_live_session_stat.comment_cnt"),
+    ("点赞数", ("点赞次数", "小心心"), "column:dws_live_session_stat.like_cnt"),
+    ("新增关注", ("涨粉数", "新增粉丝"), "column:dws_live_session_stat.follow_cnt"),
+    ("下单数", ("下单件数", "订单数"), "column:dws_live_session_stat.order_cnt"),
+    ("商品日", ("商品成交", "商品日汇总", "商品销售"), "table:dws_product_day"),
+    ("开播分钟", ("直播分钟数", "开播时长分钟"), "column:dws_anchor_day.live_minutes"),
+    ("主播日UV", ("主播观看人数", "主播日观看"), "column:dws_anchor_day.uv"),
+    ("商品曝光", ("曝光次数", "讲解曝光"), "column:dws_product_day.exposure_cnt"),
+    ("商品点击", ("点击次数", "点击数"), "column:dws_product_day.click_cnt"),
+    ("支付件数", ("成交件数", "卖出件数"), "column:dws_product_day.pay_item_cnt"),
+    ("小时UV", ("每小时观看人数", "分时UV"), "column:dws_room_hour.uv"),
+    ("小时GMV", ("分时GMV", "每小时成交额"), "column:dws_room_hour.gmv"),
+    ("进入率", ("进房率", "曝光进入率"), "column:dws_funnel_day.enter_rate"),
+    ("进房支付率", ("支付率", "进房转化率"), "column:dws_funnel_day.pay_rate"),
+    ("排名", ("榜单名次", "rank"), "column:ads_anchor_rank_day.rank_no"),
+    ("主播榜", ("达人榜", "带货榜"), "table:ads_anchor_rank_day"),
+    ("类目榜", ("品类榜", "类目排名"), "table:ads_category_rank_day"),
+    ("小时段", ("分时", "小时级", "每小时"), "table:dws_room_hour"),
+    ("二级类目", ("二级品类", "L2类目"), "column:dim_product.category_l2"),
+    ("性别", ("男女", "gender"), "column:dim_user.gender"),
+    ("年龄段", ("年龄区间", "年纪"), "column:dim_user.age_range"),
+    ("新客", ("新用户", "拉新用户"), "column:dim_user.is_new_user"),
+    ("加购人数", ("加购UV",), "column:dws_funnel_day.add_cart_uv"),
+    ("粉丝数", ("粉丝量", "关注人数"), "column:dim_anchor.follow_cnt"),
+    ("机构", ("MCN", "公会"), "column:dim_anchor.agency_name"),
+    ("直播间类型", ("自播还是达人", "room_type"), "column:dim_room.room_type"),
+    ("SKU", ("规格", "单品规格"), "column:dim_sku.sku_id"),
+    ("库存", ("可售库存", "stock"), "column:dim_sku.stock"),
+    ("商品名称", ("货品名", "商品名"), "column:dim_product.product_name"),
 )
 
 #: 12 条 Join 路径：双向边，priority 小者优先；两端都必须是已声明实体表。
@@ -249,7 +290,7 @@ async def ensure_semantic_seed(
     service: SemanticService,
     store: DbSemanticStore,
 ) -> bool:
-    """幂等灌入 MDL v1：已有版本则跳过；返回是否真的写入了。"""
+    """幂等灌入 MDL v1；已有版本不重建，但术语按 TERMS 全量对齐（W6 扩到 60 条）。"""
     async with factory() as session:
         result = await session.execute(
             text("SELECT id FROM t2sql.datasource WHERE code = 'live_dw'")
@@ -258,18 +299,19 @@ async def ensure_semantic_seed(
     if datasource_id is None:
         return False
     datasource_id = int(datasource_id)
-    if await store.list_versions(datasource_id):
-        return False
-
-    mdl = MDL_V1.model_dump(mode="json")
-    model_id = await store.create_draft(datasource_id, mdl)
-    await store.save_draft(model_id, mdl, MDL_V1.metrics, "MDL v1 初始口径")
-    await store.save_join_paths(model_id, join_paths(datasource_id))
-    await service.publish(
-        model_id,
-        changelog="MDL v1：8 个指标 / 20 条术语 / 12 条 Join 路径，口径按 dw-dataset §6",
-        operator="system",
-    )
+    created = False
+    if not await store.list_versions(datasource_id):
+        mdl = MDL_V1.model_dump(mode="json")
+        model_id = await store.create_draft(datasource_id, mdl)
+        await store.save_draft(model_id, mdl, MDL_V1.metrics, "MDL v1 初始口径")
+        await store.save_join_paths(model_id, join_paths(datasource_id))
+        await service.publish(
+            model_id,
+            changelog="MDL v1：8 个指标 / 60 条术语 / 12 条 Join 路径，口径按 dw-dataset §6",
+            operator="system",
+        )
+        created = True
+    # 术语用 upsert 对齐：新增术语在旧库上也会生效，不必重建 MDL 版本。
     for term in terms(datasource_id):
         await service.save_term(term)
-    return True
+    return created

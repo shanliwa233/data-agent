@@ -8,10 +8,13 @@ import {
   listKnowledgeDatasources,
   listSamples,
   listTerms,
+  rebuildRecallIndex,
+  recallStatus,
   saveTerm,
   validateSample,
 } from "@insightql/api";
 import type {
+  RecallIndex,
   SampleQa,
   SampleQaCreate,
   SampleValidation,
@@ -38,6 +41,14 @@ const loading = ref(false);
 const busy = ref(false);
 const failure = ref("");
 const notice = ref("");
+
+const recall = ref<RecallIndex | null>(null);
+const recallBusy = ref(false);
+const recallNotice = ref("");
+
+const selectedDatasource = computed(
+  () => datasources.value.find((item) => item.id === datasourceId.value) ?? null,
+);
 
 const termForm = ref<{
   word: string;
@@ -79,8 +90,38 @@ async function loadDatasources(): Promise<void> {
   try {
     datasources.value = await listKnowledgeDatasources();
     datasourceId.value = datasources.value[0]?.id ?? null;
+    await loadRecall();
   } catch (cause) {
     failure.value = `数据源加载失败：${describeError(cause)}`;
+  }
+}
+
+async function loadRecall(): Promise<void> {
+  const code = selectedDatasource.value?.code;
+  if (!code) {
+    return;
+  }
+  try {
+    recall.value = await recallStatus(code);
+  } catch (cause) {
+    recallNotice.value = `召回索引状态读取失败：${describeError(cause)}`;
+  }
+}
+
+async function rebuildRecall(): Promise<void> {
+  const code = selectedDatasource.value?.code;
+  if (!code) {
+    return;
+  }
+  recallBusy.value = true;
+  recallNotice.value = "";
+  try {
+    recall.value = await rebuildRecallIndex(code);
+    recallNotice.value = `索引已重建：${recall.value.tables} 表 / ${recall.value.columns} 列 / ${recall.value.examples} 样例，耗时 ${recall.value.duration_ms}ms`;
+  } catch (cause) {
+    recallNotice.value = `重建失败：${describeError(cause)}`;
+  } finally {
+    recallBusy.value = false;
   }
 }
 
@@ -311,6 +352,27 @@ onMounted(async () => {
         Few-shot 样例
       </button>
     </div>
+
+    <section class="recall-bar">
+      <div>
+        <strong>召回索引</strong>
+        <span v-if="recall" class="recall-meta">
+          {{ recall.tables }} 表 / {{ recall.columns }} 列 / {{ recall.examples }} 样例 /
+          {{ recall.values }} 值 · {{ recall.embedder }} · {{ recall.vector_store }} ·
+          {{ formatDateTime(recall.built_at) }} · {{ recall.duration_ms }}ms
+        </span>
+        <span v-else class="recall-meta">尚未建库，首次提问会按需构建</span>
+      </div>
+      <div class="recall-actions">
+        <button type="button" class="btn btn--ghost" :disabled="recallBusy" @click="loadRecall">
+          刷新状态
+        </button>
+        <button type="button" class="btn" :disabled="recallBusy" @click="rebuildRecall">
+          {{ recallBusy ? "重建中…" : "全量重建" }}
+        </button>
+      </div>
+    </section>
+    <p v-if="recallNotice" class="recall-notice">{{ recallNotice }}</p>
 
     <p
       v-if="notice"
@@ -690,6 +752,35 @@ onMounted(async () => {
   border-radius: var(--iq-radius-sm);
   background: var(--iq-color-surface);
   width: fit-content;
+}
+
+.recall-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--iq-space-3);
+  padding: 10px 14px;
+  border: 1px dashed var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: var(--iq-color-surface);
+  font-size: var(--iq-font-size-sm);
+}
+
+.recall-meta {
+  margin-left: 10px;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.recall-actions {
+  display: flex;
+  gap: var(--iq-space-2);
+}
+
+.recall-notice {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
 }
 
 .tab {

@@ -26,8 +26,10 @@ class AuthzPort(Protocol):
 
 
 class RecallPort(Protocol):
-    async def recall(self, question: str, scope: DataScope) -> RecallContext:
-        """关键词 + 注释打分召回，输出已按权限裁剪的上下文包。"""
+    async def recall(
+        self, question: str, scope: DataScope, clarify_round: int = 0
+    ) -> RecallContext:
+        """两阶段召回（向量 + 关键词 + 术语归一），输出已按权限裁剪的上下文包。"""
 
 
 class IntentPort(Protocol):

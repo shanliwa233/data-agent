@@ -389,6 +389,33 @@ async def delete_join_path(session: AsyncSession, model_id: int, path_id: int) -
     )
 
 
+async def list_effective_join_paths(
+    session: AsyncSession, datasource_id: int
+) -> list[JoinPathRow]:
+    """取最近一版有 Join 路径的模型：发布链路上历史版本可能未带路径。"""
+    result = await session.execute(
+        text(
+            """
+            SELECT jp.id, jp.semantic_model_id, jp.left_table, jp.left_column,
+                   jp.right_table, jp.right_column, jp.join_type, jp.priority, jp.note
+            FROM t2sql.join_path jp
+            JOIN t2sql.semantic_model m ON m.id = jp.semantic_model_id
+            WHERE jp.semantic_model_id = (
+                SELECT jp2.semantic_model_id
+                FROM t2sql.join_path jp2
+                JOIN t2sql.semantic_model m2 ON m2.id = jp2.semantic_model_id
+                WHERE m2.datasource_id = :datasource_id
+                ORDER BY m2.version DESC
+                LIMIT 1
+            )
+            ORDER BY jp.priority, jp.left_table, jp.right_table
+            """
+        ),
+        {"datasource_id": datasource_id},
+    )
+    return [JoinPathRow(**cast(dict[str, Any], dict(row._mapping))) for row in result.fetchall()]
+
+
 async def list_terms(
     session: AsyncSession, datasource_id: int, keyword: str | None = None
 ) -> list[TermRow]:
@@ -500,7 +527,8 @@ async def list_samples(
                        enabled, created_by, created_at
                 FROM t2sql.sample_qa
                 WHERE datasource_id = :datasource_id
-                  AND (:table_name IS NULL OR :table_name = ANY(tables))
+                  AND (CAST(:table_name AS text) IS NULL
+                       OR CAST(:table_name AS text) = ANY(tables))
                 ORDER BY id DESC
                 LIMIT :limit
                 """

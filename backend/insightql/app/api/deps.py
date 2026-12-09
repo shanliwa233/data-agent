@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.authz import AuthzClient
 from app.core.errors import ApiError
 from app.core.middleware import AuthContext
+from app.retrieval.service import RecallEngine
 from app.services.ask_service import AskService
 from app.services.datasources import DatasourceService
 from app.services.semantic_service import SemanticService
@@ -47,6 +49,22 @@ def get_semantic_service(request: Request) -> SemanticService:
     if service is None:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE", "语义层服务未初始化")
     return service
+
+
+def get_recall_engine(request: Request) -> RecallEngine:
+    engine: RecallEngine | None = getattr(request.app.state, "recall_engine", None)
+    if engine is None:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE", "召回引擎未初始化")
+    return engine
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """请求级会话：只给轻量管理接口用，复杂流程仍走服务层自持会话。"""
+    factory = getattr(request.app.state, "sessionmaker", None)
+    if factory is None:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据库会话未初始化")
+    async with factory() as session:
+        yield session
 
 
 def require_permission(code: str) -> Callable[[Request], Awaitable[AuthContext]]:

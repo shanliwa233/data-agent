@@ -51,14 +51,49 @@ class RecallTable:
 
 
 @dataclass(frozen=True)
+class RecallMetric:
+    """召回到的指标口径；模型只能引用，不能自造聚合（docs/02 §5.3）。"""
+
+    code: str
+    name: str
+    expr: str
+    definition: str
+
+
+@dataclass(frozen=True)
+class RecallExample:
+    """Few-shot 样例：问句与标准 SQL 成对，按涉及表过滤。"""
+
+    question: str
+    sql: str
+    tables: list[str]
+    difficulty: int
+
+
+@dataclass(frozen=True)
 class RecallContext:
-    """进入 Prompt 的召回上下文包；不含单元格值。"""
+    """进入 Prompt 的召回上下文包；不含结果集单元格值。
+
+    除表列外还带指标、样例、枚举值与置信度：
+    `confidence >= 0.75` 直接生成，`0.5 ~ 0.75` 生成并标注，`< 0.5` 反问澄清。
+    值提示来自低基数列的真实去重值，不是结果集。
+    """
 
     tables: list[RecallTable]
     row_filter: str | None
     deny_columns: list[str]
     mask_columns: dict[str, str]
     policy_hash: str
+    metrics: list[RecallMetric] = field(default_factory=list)
+    examples: list[RecallExample] = field(default_factory=list)
+    values: dict[str, list[str]] = field(default_factory=dict)
+    confidence: float = 1.0
+    low_confidence: bool = False
+    need_clarify: bool = False
+    second_recall: bool = False
+    modes: dict[str, str] = field(default_factory=dict)
+    #: 低置信时给用户的候选理解：[{"id": 表名, "label": 表注释}]，最多 3 个。
+    candidates: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def table_count(self) -> int:
@@ -69,13 +104,36 @@ class RecallContext:
         return sum(len(table.columns) for table in self.tables)
 
     def schema_brief(self) -> str:
-        """拼成给模型的 Schema 文本；列已按权限裁剪。"""
+        """拼成给模型的 Schema 文本；列已按权限裁剪，值提示只含候选枚举。"""
         lines: list[str] = []
         for table in self.tables:
             comment = f"（{table.comment}）" if table.comment else ""
             column_names = ", ".join(column.name for column in table.columns)
             lines.append(f"{table.name}{comment}: {column_names}")
+        if self.values:
+            hints = "；".join(
+                f"{column} ∈ {{{', '.join(values)}}}"
+                for column, values in self.values.items()
+            )
+            lines.append(f"候选值（用于过滤，不要臆造）：{hints}")
         return "\n".join(lines)
+
+    def examples_brief(self, limit: int = 5) -> str:
+        """Few-shot 文本：只给问句与 SQL，不给执行结果。"""
+        if not self.examples:
+            return "（暂无样例）"
+        return "\n".join(
+            f"问：{example.question}\nSQL：{example.sql}"
+            for example in self.examples[:limit]
+        )
+
+    def metrics_brief(self) -> str:
+        if not self.metrics:
+            return "（本轮未命中指标，遵循已发布口径）"
+        return "\n".join(
+            f"- {metric.code}（{metric.name}）: {metric.expr}；口径：{metric.definition}"
+            for metric in self.metrics
+        )
 
 
 def _tokens(question: str) -> list[str]:

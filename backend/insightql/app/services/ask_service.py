@@ -29,6 +29,7 @@ from app.repositories import datasources as ds_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
 from app.repositories.semantic import TermRow
+from app.retrieval.service import RecallEngine
 from app.schemas.ask import QueryResultOut
 from app.schemas.semantic import MdlDocument
 from app.services import intent as intent_service
@@ -38,14 +39,7 @@ from app.services.guard import check as guard_check
 from app.services.insight import summarize as insight_summarize
 from app.services.model_registry import ModelConfig, ModelRegistry
 from app.services.prompt_service import PromptService
-from app.services.recall import (
-    RecallContext,
-    SnapshotColumn,
-    SnapshotTable,
-)
-from app.services.recall import (
-    recall as recall_run,
-)
+from app.services.recall import RecallContext
 from app.services.semantic_service import SemanticService
 
 _FENCE_REPLACEMENT = str.maketrans({"`": ""})
@@ -122,32 +116,13 @@ class _AuthzAdapter:
 
 
 class _RecallAdapter:
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
-        self._session_factory = session_factory
+    def __init__(self, engine: RecallEngine) -> None:
+        self._engine = engine
 
-    async def recall(self, question: str, scope: DataScope) -> RecallContext:
-        async with self._session_factory() as session:
-            datasource = await ds_repo.get_by_code(session, scope.datasource)
-            if datasource is None:
-                raise ApiError(404, "INVALID_ARGUMENT", "数据源不存在")
-            snapshot_rows = await ds_repo.load_snapshot(session, datasource.id)
-        snapshot: list[SnapshotTable] = []
-        for table in snapshot_rows.values():
-            snapshot.append(
-                SnapshotTable(
-                    name=table.table_name,
-                    comment=table.table_comment,
-                    columns=[
-                        SnapshotColumn(
-                            name=column.column_name,
-                            comment=column.column_comment,
-                            data_type=column.data_type,
-                        )
-                        for column in table.columns.values()
-                    ],
-                )
-            )
-        return recall_run(question, snapshot, scope)
+    async def recall(
+        self, question: str, scope: DataScope, clarify_round: int = 0
+    ) -> RecallContext:
+        return await self._engine.link(question, scope, clarify_round)
 
 
 class _IntentAdapter:
@@ -182,7 +157,11 @@ class _GeneratorAdapter:
         model = self._registry.route(
             ctx.recall.table_count, ctx.recall.column_count, hit_metric=hit_metric
         )
-        metrics_text = _metrics_brief(mdl.document if mdl else None)
+        metrics_text = (
+            ctx.recall.metrics_brief()
+            if ctx.recall.metrics
+            else _metrics_brief(mdl.document if mdl else None)
+        )
         if hints:
             metrics_text = f"{metrics_text}\n术语归一：{'；'.join(hints)}"
         variables = {
@@ -192,7 +171,7 @@ class _GeneratorAdapter:
             "metrics": metrics_text,
             "row_filter": ctx.scope.row_filter or "无额外行级条件",
             "deny_columns": ", ".join(ctx.scope.deny_columns) or "无",
-            "examples": "（暂无所例）",
+            "examples": ctx.recall.examples_brief(),
             "history": "（首轮，无历史）",
         }
         rendered = await self._prompts.render("sql_generate", variables)
@@ -380,13 +359,14 @@ class AskService:
         llm: LlmClient,
         registry: ModelRegistry,
         semantic: SemanticService,
+        recall_engine: RecallEngine,
     ) -> None:
         self._session_factory = session_factory
         self._prompts = PromptService(session_factory)
         self._executor = ReadOnlyExecutor(kms)
         self._ports = Ports(
             authz=_AuthzAdapter(authz),
-            recall=_RecallAdapter(session_factory),
+            recall=_RecallAdapter(recall_engine),
             intent=_IntentAdapter(),
             generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm, semantic),
             guard=_GuardAdapter(),

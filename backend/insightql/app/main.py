@@ -17,6 +17,9 @@ from app.api.v1 import ask as ask_api
 from app.api.v1 import datasources as datasources_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
+from app.api.v1 import models as models_api
+from app.api.v1 import prompts as prompts_api
+from app.api.v1 import recall as recall_api
 from app.api.v1 import semantic as semantic_api
 from app.api.v1 import stats as stats_api
 from app.clients.audit_events import AuditEventsClient
@@ -31,6 +34,9 @@ from app.core.security import JwtVerifier
 from app.repositories.models import ensure_model_seed
 from app.repositories.prompts import ensure_prompt_seed
 from app.repositories.semantic import DbSemanticStore
+from app.retrieval.embedding import build_embedder
+from app.retrieval.service import RecallEngine
+from app.retrieval.vector_store import build_vector_store
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
 from app.services.datasources import DatasourceService
@@ -85,8 +91,28 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         )
         registry = ModelRegistry(registry_models)
         llm = LlmClient(kms=kms, default_base_url=resolved.llm_base_url)
+        embedder = build_embedder(
+            resolved.embedding_base_url,
+            resolved.embedding_model,
+            resolved.embedding_dim,
+            kms,
+            resolved.embedding_secret_ref,
+        )
+        vector_store = build_vector_store(
+            resolved.vector_store, resolved.milvus_uri, resolved.embedding_dim
+        )
+        recall_engine = RecallEngine(
+            app.state.sessionmaker,
+            embedder,
+            vector_store,
+            kms,
+            index_ttl_seconds=resolved.recall_index_ttl_seconds,
+            direct_threshold=resolved.recall_direct_threshold,
+            clarify_threshold=resolved.recall_clarify_threshold,
+        )
+        app.state.recall_engine = recall_engine
         app.state.ask_service = AskService(
-            app.state.sessionmaker, authz, kms, llm, registry, semantic
+            app.state.sessionmaker, authz, kms, llm, registry, semantic, recall_engine
         )
         audit_client = AuditEventsClient(resolved.authz_api)
         relay = AuditRelay(app.state.sessionmaker, audit_client)
@@ -115,6 +141,8 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
             relay_task.cancel()
             await app.state.ask_service.close()
             await llm.aclose()
+            await embedder.aclose()
+            await vector_store.close()
             await audit_client.aclose()
             await authz.aclose()
             await engine.dispose()
@@ -147,6 +175,9 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(ask_api.router)
     app.include_router(semantic_api.router)
     app.include_router(knowledge_api.router)
+    app.include_router(recall_api.router)
+    app.include_router(prompts_api.router)
+    app.include_router(models_api.router)
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
     app.include_router(webhooks.router)

@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://t2sql_owner:dev_t2sql_pwd@localhost:5432/t2sql"
     redis_url: str = "redis://localhost:6379/0"
     milvus_uri: str = "http://localhost:19530"
+    #: auto：优先 Milvus，连不上退内存；memory：不尝试连接（本地/CI）
+    vector_store: str = "auto"
+    #: Embedding 服务（OpenAI 兼容 /embeddings，bge-m3 等）；为空时用本地哈希兜底
+    embedding_base_url: str = ""
+    embedding_model: str = "bge-m3"
+    embedding_dim: int = 512
+    embedding_secret_ref: str = "kms://embed/bge-m3"
+    #: 召回置信度双阈值：>= direct 直接生成；< clarify 反问澄清
+    recall_direct_threshold: float = 0.75
+    recall_clarify_threshold: float = 0.5
+    recall_index_ttl_seconds: int = 1800
     #: 在线 LLM 厂商（OpenAI 兼容）：qwen / deepseek / openai；仅作归属与审计标签。
     #: 项目不自建推理节点。
     llm_provider: str = "qwen"

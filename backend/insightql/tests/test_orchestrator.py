@@ -70,7 +70,9 @@ class FakeAuthz:
 
 
 class FakeRecall:
-    async def recall(self, question: str, scope: DataScope) -> RecallContext:
+    async def recall(
+        self, question: str, scope: DataScope, clarify_round: int = 0
+    ) -> RecallContext:
         return _recall()
 
 
