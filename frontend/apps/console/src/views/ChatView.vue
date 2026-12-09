@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 
 import { askQuestion, getQuery, streamAsk, submitClarify } from "@insightql/api";
 import type { QueryCell, SseFrame } from "@insightql/api";
@@ -39,6 +39,7 @@ const queryId = ref<string | null>(null);
 const lastSeq = ref(0);
 const clarifyText = ref("");
 const page = ref(1);
+let abortController: AbortController | null = null;
 
 const steps = ref<Step[]>([
   { key: "intent", label: "意图识别", status: "pending" },
@@ -172,7 +173,10 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
   if (busy.value) {
     return;
   }
+  // 提交防抖：同步置位，避免回车连点/重复点击触发并发请求。
   busy.value = true;
+  abortController?.abort();
+  abortController = new AbortController();
   error.value = null;
   clarify.value = null;
   result.value = null;
@@ -189,14 +193,21 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
     await streamAsk(
       accepted.query_id,
       { onFrame: handleFrame },
-      { lastEventId: lastSeq.value },
+      { lastEventId: lastSeq.value, signal: abortController.signal },
     );
   } catch (cause) {
-    error.value = { code: "UPSTREAM_UNAVAILABLE", message: describeError(cause) };
+    if (!(cause instanceof DOMException && cause.name === "AbortError")) {
+      error.value = { code: "UPSTREAM_UNAVAILABLE", message: describeError(cause) };
+    }
   } finally {
     busy.value = false;
   }
 }
+
+onUnmounted(() => {
+  abortController?.abort();
+  abortController = null;
+});
 
 function pickOption(option: string): void {
   void submit(option, null);

@@ -1,0 +1,574 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+
+import { getQueryDetail, listQueries } from "@insightql/api";
+import type { QueryLogDetail, QueryLogItem } from "@insightql/api";
+import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
+import type { StatusTone } from "@insightql/ui";
+
+const items = ref<QueryLogItem[]>([]);
+const loading = ref(false);
+const error = ref<{ code: string; message: string } | null>(null);
+
+const detail = ref<QueryLogDetail | null>(null);
+const detailLoading = ref(false);
+const detailError = ref<{ code: string; message: string } | null>(null);
+
+const applyOpen = ref(false);
+const applyReason = ref("");
+const applySubmitted = ref(false);
+
+const PAGE_SIZE = 20;
+
+function statusTone(status: string): StatusTone {
+  switch (status) {
+    case "success":
+      return "success";
+    case "denied":
+    case "failed":
+      return "danger";
+    case "timeout":
+      return "warning";
+    default:
+      return "info";
+  }
+}
+
+function formatTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("zh-CN");
+}
+
+async function loadList(): Promise<void> {
+  loading.value = true;
+  error.value = null;
+  try {
+    const result = await listQueries(PAGE_SIZE);
+    items.value = result.items;
+  } catch (cause) {
+    error.value = {
+      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
+      message: cause instanceof Error ? cause.message : "历史记录加载失败，请稍后重试",
+    };
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function openDetail(item: QueryLogItem): Promise<void> {
+  detailLoading.value = true;
+  detailError.value = null;
+  detail.value = null;
+  applyOpen.value = false;
+  applySubmitted.value = false;
+  applyReason.value = "";
+  try {
+    detail.value = await getQueryDetail(String(item.query_id));
+  } catch (cause) {
+    detailError.value = {
+      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
+      message: cause instanceof Error ? cause.message : "详情加载失败",
+    };
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function closeDetail(): void {
+  detail.value = null;
+  detailError.value = null;
+  applyOpen.value = false;
+}
+
+async function retryDetail(): Promise<void> {
+  if (!detail.value) {
+    return;
+  }
+  await openDetail({
+    query_id: Number(detail.value.query_id),
+    question: detail.value.question ?? "",
+    status: detail.value.status,
+    error_code: detail.value.error?.code ?? null,
+    row_count: detail.value.row_count,
+    elapsed_ms: detail.value.elapsed_ms,
+    sql_fingerprint: detail.value.sql_fingerprint,
+    policy_hash: detail.value.policy_hash,
+    model_code: detail.value.model_code,
+    created_at: "",
+  });
+}
+
+const denied = computed(() => detail.value?.error?.code === "AUTHZ_DENIED");
+
+function submitApply(): void {
+  // P0：申请权限只落信息收集，审批流与回写属 P1；提交后提示待管理员处理。
+  applySubmitted.value = true;
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    closeDetail();
+  }
+}
+
+onMounted(() => {
+  void loadList();
+  window.addEventListener("keydown", onKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", onKeydown);
+});
+</script>
+
+<template>
+  <section class="stack">
+    <header class="page-head">
+      <div>
+        <h1>历史记录</h1>
+        <p class="page-head__hint">
+          回看本人发起过的问数：SQL 指纹、策略指纹、耗时与返回行数；旧会话不重跑 SQL。
+        </p>
+      </div>
+    </header>
+
+    <QErrorState
+      v-if="error"
+      :title="error.code"
+      :message="error.message"
+      @retry="loadList"
+    />
+
+    <div
+      v-else-if="loading"
+      class="state-note"
+      aria-live="polite"
+    >
+      正在加载历史记录…
+    </div>
+
+    <QEmptyState
+      v-else-if="items.length === 0"
+      title="暂无问数记录"
+      description="发起一次提问后，记录会出现在这里。"
+    />
+
+    <ul
+      v-else
+      class="history-list"
+    >
+      <li
+        v-for="item in items"
+        :key="item.query_id"
+        class="history-item"
+        role="button"
+        tabindex="0"
+        @click="openDetail(item)"
+        @keydown.enter="openDetail(item)"
+      >
+        <div class="history-item__main">
+          <p class="history-item__question">{{ item.question }}</p>
+          <p class="history-item__meta">
+            <QStatusTag
+              :tone="statusTone(item.status)"
+              :label="item.status"
+            />
+            <span v-if="item.elapsed_ms !== null">耗时 {{ item.elapsed_ms }} ms</span>
+            <span v-if="item.row_count !== null">{{ item.row_count }} 行</span>
+            <span>{{ formatTime(item.created_at) }}</span>
+          </p>
+        </div>
+        <div class="history-item__aside">
+          <code
+            v-if="item.sql_fingerprint"
+            class="mono"
+            :title="item.sql_fingerprint"
+          >{{ item.sql_fingerprint.slice(0, 8) }}</code>
+          <code
+            v-if="item.policy_hash"
+            class="mono mono--hash"
+            :title="item.policy_hash"
+          >{{ item.policy_hash }}</code>
+        </div>
+      </li>
+    </ul>
+
+    <Teleport to="body">
+      <div
+        v-if="detail || detailLoading || detailError"
+        class="drawer-mask"
+        @click.self="closeDetail"
+      >
+        <aside
+          class="drawer"
+          role="dialog"
+          aria-label="查询详情"
+        >
+          <header class="drawer__head">
+            <h2>查询详情</h2>
+            <button
+              type="button"
+              class="link-btn"
+              @click="closeDetail"
+            >关闭</button>
+          </header>
+
+          <div
+            v-if="detailLoading"
+            class="state-note"
+          >正在加载详情…</div>
+
+          <QErrorState
+            v-else-if="detailError"
+            :title="detailError.code"
+            :message="detailError.message"
+            retryable
+            @retry="retryDetail"
+          />
+
+          <div
+            v-else-if="detail"
+            class="drawer__body"
+          >
+            <p class="detail-question">{{ detail.question }}</p>
+
+            <div class="detail-grid">
+              <span>状态</span>
+              <QStatusTag
+                :tone="statusTone(detail.status)"
+                :label="detail.status"
+              />
+              <span>SQL 指纹</span>
+              <code class="mono">{{ detail.sql_fingerprint ?? "—" }}</code>
+              <span>策略指纹</span>
+              <code class="mono">{{ detail.policy_hash ?? "—" }}</code>
+              <span>端到端耗时</span>
+              <span>{{ detail.elapsed_ms }} ms</span>
+              <span>返回行数</span>
+              <span>{{ detail.row_count }}</span>
+              <span>模型</span>
+              <span>{{ detail.model_code ?? "—" }}</span>
+              <span>Token（入/出）</span>
+              <span>{{ detail.tokens_in ?? "—" }} / {{ detail.tokens_out ?? "—" }}</span>
+              <span>成本（元）</span>
+              <span>{{ detail.cost ?? "—" }}</span>
+            </div>
+
+            <details
+              v-if="detail.sql_text"
+              class="sql"
+            >
+              <summary>查看 SQL</summary>
+              <pre class="sql__code">{{ detail.sql_text }}</pre>
+            </details>
+
+            <div
+              v-if="Object.keys(detail.step_ms).length"
+              class="steps"
+            >
+              <h3 class="steps__title">阶段耗时</h3>
+              <ul>
+                <li
+                  v-for="(ms, key) in detail.step_ms"
+                  :key="key"
+                >{{ key }}：{{ ms }} ms</li>
+              </ul>
+            </div>
+
+            <QErrorState
+              v-if="detail.error"
+              :title="detail.error.code"
+              :message="detail.error.message"
+              :retryable="false"
+            />
+
+            <button
+              v-if="denied && !applyOpen"
+              type="button"
+              class="btn"
+              @click="applyOpen = true"
+            >申请权限</button>
+
+            <section
+              v-if="applyOpen"
+              class="apply"
+              aria-label="申请权限"
+            >
+              <h3 class="apply__title">申请访问权限</h3>
+              <p class="hint">
+                当前策略（{{ detail.policy_hash ?? "—" }}）拒绝了本次查询。提交后由管理员在认证中心审批，P0 不在线审批。
+              </p>
+              <template v-if="!applySubmitted">
+                <textarea
+                  v-model="applyReason"
+                  class="apply__input"
+                  rows="3"
+                  placeholder="说明业务用途与所需数据范围"
+                />
+                <div class="apply__actions">
+                  <button
+                    type="button"
+                    class="btn btn--ghost"
+                    @click="applyOpen = false"
+                  >取消</button>
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="!applyReason.trim()"
+                    @click="submitApply"
+                  >提交申请</button>
+                </div>
+              </template>
+              <p
+                v-else
+                class="apply__done"
+              >申请已记录，待管理员审批。</p>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </Teleport>
+  </section>
+</template>
+
+<style scoped>
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-4);
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: var(--iq-font-size-xl);
+}
+
+.page-head__hint {
+  margin: var(--iq-space-1) 0 0;
+  max-width: 68ch;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-sm);
+  line-height: 1.6;
+}
+
+.state-note {
+  padding: var(--iq-space-6);
+  text-align: center;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-sm);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iq-space-4);
+  padding: var(--iq-space-4);
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+  cursor: pointer;
+}
+
+.history-item:hover {
+  border-color: var(--iq-color-primary);
+}
+
+.history-item__main {
+  min-width: 0;
+}
+
+.history-item__question {
+  margin: 0 0 var(--iq-space-1);
+  color: var(--iq-color-text);
+  font-size: var(--iq-font-size-md);
+}
+
+.history-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iq-space-3);
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.history-item__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--iq-space-1);
+}
+
+.mono {
+  font-family: var(--iq-font-mono);
+  font-size: var(--iq-font-size-xs);
+}
+
+.mono--hash {
+  color: var(--iq-color-text-muted);
+}
+
+.drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  display: flex;
+  justify-content: flex-end;
+  z-index: 40;
+}
+
+.drawer {
+  width: min(480px, 92vw);
+  height: 100%;
+  background: var(--iq-color-bg);
+  border-left: 1px solid var(--iq-color-border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--iq-space-4) var(--iq-space-5);
+  border-bottom: 1px solid var(--iq-color-border);
+}
+
+.drawer__head h2 {
+  margin: 0;
+  font-size: var(--iq-font-size-md);
+}
+
+.drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-4);
+  padding: var(--iq-space-5);
+}
+
+.detail-question {
+  margin: 0;
+  font-size: var(--iq-font-size-md);
+  line-height: 1.6;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: var(--iq-space-2) var(--iq-space-3);
+  font-size: var(--iq-font-size-sm);
+}
+
+.detail-grid span:nth-child(odd) {
+  color: var(--iq-color-text-muted);
+}
+
+.sql {
+  border: 1px dashed var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
+}
+
+.sql__code {
+  margin: 0;
+  padding: var(--iq-space-3);
+  overflow-x: auto;
+  font-family: var(--iq-font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.steps__title,
+.apply__title {
+  margin: 0 0 var(--iq-space-2);
+  font-size: var(--iq-font-size-sm);
+}
+
+.steps ul {
+  margin: 0;
+  padding-left: var(--iq-space-4);
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-sm);
+  line-height: 1.8;
+}
+
+.apply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-3);
+  padding: var(--iq-space-4);
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+}
+
+.apply__input {
+  resize: vertical;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  padding: var(--iq-space-3);
+  background: var(--iq-color-bg);
+  color: var(--iq-color-text);
+  font-size: var(--iq-font-size-sm);
+}
+
+.apply__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--iq-space-2);
+}
+
+.apply__done {
+  margin: 0;
+  color: var(--iq-color-success);
+  font-size: var(--iq-font-size-sm);
+}
+
+.btn {
+  border: 1px solid transparent;
+  border-radius: var(--iq-radius-sm);
+  padding: 8px 16px;
+  background: var(--iq-color-primary);
+  color: #fff;
+  font-size: var(--iq-font-size-sm);
+  cursor: pointer;
+}
+
+.btn--ghost {
+  background: var(--iq-color-surface);
+  border-color: var(--iq-color-border-strong);
+  color: var(--iq-color-text);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.link-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--iq-color-primary);
+  font-size: var(--iq-font-size-sm);
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-sm);
+  line-height: 1.6;
+}
+</style>

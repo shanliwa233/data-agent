@@ -33,6 +33,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "问数", nav: true, perm: PERMISSIONS.chatAsk },
       },
       {
+        path: "history",
+        name: "history",
+        component: () => import("./views/HistoryView.vue"),
+        meta: { title: "历史记录", nav: true, perm: PERMISSIONS.chatAsk },
+      },
+      {
         path: "dashboard",
         name: "dashboard",
         component: () => import("./views/DashboardView.vue"),

@@ -106,3 +106,44 @@ export function submitClarify(
 export function getQuery(queryId: string): Promise<QueryResultOut> {
   return apiFetch<QueryResultOut>(`/api/v1/queries/${queryId}`);
 }
+
+/* ---- 历史回放（W4） ---- */
+
+export interface QueryLogItem {
+  query_id: number;
+  question: string;
+  status: string;
+  error_code: string | null;
+  row_count: number | null;
+  elapsed_ms: number | null;
+  sql_fingerprint: string | null;
+  policy_hash: string | null;
+  model_code: string | null;
+  created_at: string;
+}
+
+export interface QueryLogDetail extends QueryResultOut {
+  question: string;
+  sql_fingerprint: string | null;
+  policy_hash: string | null;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  cost: number | null;
+  model_code: string | null;
+  step_ms: Record<string, number>;
+}
+
+export function listQueries(
+  limit = 20,
+  beforeId?: number,
+): Promise<{ items: QueryLogItem[] }> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (beforeId !== undefined) {
+    query.set("before_id", String(beforeId));
+  }
+  return apiFetch<{ items: QueryLogItem[] }>(`/api/v1/queries?${query.toString()}`);
+}
+
+export function getQueryDetail(queryId: string): Promise<QueryLogDetail> {
+  return apiFetch<QueryLogDetail>(`/api/v1/queries/${queryId}`);
+}
