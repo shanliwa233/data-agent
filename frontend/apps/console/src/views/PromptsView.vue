@@ -51,6 +51,33 @@ const latestPublished = computed(
   () => versions.value.find((item) => item.status === "published") ?? null,
 );
 
+/** 发布前二次确认：目标版本 + 相对生效版本的行级差异与门禁结果。 */
+const confirmTarget = ref<PromptVersion | null>(null);
+const confirmDiff = computed(() => {
+  const target = confirmTarget.value;
+  if (!target) return { added: 0, removed: 0, base: 0 };
+  const base = latestPublished.value;
+  return { ...lineDiff(base?.content ?? "", target.content), base: base?.version ?? 0 };
+});
+
+function lineDiff(before: string, after: string): { added: number; removed: number } {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  // LCS 只用于统计行数，不生成 patch；模板不足 2KB，O(n*m) 可接受。
+  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      const prevRow = dp[i - 1]!;
+      const row = dp[i]!;
+      row[j] = a[i - 1] === b[j - 1]
+        ? prevRow[j - 1]! + 1
+        : Math.max(prevRow[j]!, row[j - 1]!);
+    }
+  }
+  const common = dp[a.length]![b.length]!;
+  return { added: b.length - common, removed: a.length - common };
+};
+
 const templateVariables = [
   "question",
   "dialect",
@@ -143,6 +170,22 @@ async function renderPreview(): Promise<void> {
   } finally {
     busy.value = false;
   }
+}
+
+function requestPublish(version: PromptVersion): void {
+  confirmTarget.value = version;
+  notice.value = "";
+  failure.value = "";
+}
+
+function cancelPublish(): void {
+  confirmTarget.value = null;
+}
+
+async function confirmPublish(): Promise<void> {
+  if (!confirmTarget.value) return;
+  await publish(confirmTarget.value);
+  confirmTarget.value = null;
 }
 
 async function publish(version: PromptVersion): Promise<void> {
@@ -365,6 +408,42 @@ onMounted(loadTemplates);
           </div>
         </section>
 
+        <section
+          v-if="confirmTarget"
+          class="confirm"
+          aria-live="polite"
+        >
+          <h3>确认发布 v{{ confirmTarget.version }}</h3>
+          <p class="confirm__metrics">
+            门禁：{{ gateText(confirmTarget) }}
+          </p>
+          <p class="confirm__diff">
+            相对 v{{ confirmDiff.base }}：<strong>+{{ confirmDiff.added }}</strong>
+            行 / <strong>-{{ confirmDiff.removed }}</strong> 行；
+            灰度 {{ gate.canary_percent }}%（0 表示全量替换线上）
+          </p>
+          <p class="muted">
+            发布后立即影响线上问数与审计；确认前可取消。
+          </p>
+          <div class="confirm__actions">
+            <button
+              type="button"
+              :disabled="busy"
+              @click="cancelPublish"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              class="primary"
+              :disabled="busy"
+              @click="confirmPublish"
+            >
+              确认发布
+            </button>
+          </div>
+        </section>
+
         <div class="panel-head versions-head">
           <h3>版本</h3>
           <span class="muted">{{ versions.length }} 个</span>
@@ -412,7 +491,7 @@ onMounted(loadTemplates);
                 type="button"
                 class="primary"
                 :disabled="busy"
-                @click="publish(version)"
+                @click="requestPublish(version)"
               >
                 发布 / 灰度
               </button>
@@ -425,6 +504,26 @@ onMounted(loadTemplates);
 </template>
 
 <style scoped>
+.confirm {
+  border: 1px solid var(--iq-color-warning, #d97706);
+  border-radius: 8px;
+  padding: 12px 16px;
+  background: var(--iq-color-warning-soft, #fffbeb);
+}
+.confirm h3 {
+  margin: 0 0 8px;
+}
+.confirm__metrics,
+.confirm__diff {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
 .page {
   padding: 24px;
   display: flex;

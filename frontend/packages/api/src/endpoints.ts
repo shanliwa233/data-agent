@@ -107,6 +107,46 @@ export function getQuery(queryId: string): Promise<QueryResultOut> {
   return apiFetch<QueryResultOut>(`/api/v1/queries/${queryId}`);
 }
 
+/* ---- 反馈与归因（W8） ---- */
+
+export type FeedbackType = "useful" | "useless" | "wrong";
+export type FeedbackReason = "WRONG_METRIC" | "WRONG_TABLE" | "EMPTY" | "NO_PERM";
+export type FeedbackAttribution = "semantic" | "prompt" | "model" | "knowledge";
+
+export interface FeedbackOut {
+  id: number;
+  query_id: number;
+  type: FeedbackType;
+  reason_code: FeedbackReason | null;
+  comment: string | null;
+  attributed_to: FeedbackAttribution | null;
+  attribution_rule: string;
+  created_at: string;
+}
+
+export interface FeedbackCreate {
+  query_id: number;
+  type: FeedbackType;
+  reason_code?: FeedbackReason | null;
+  comment?: string | null;
+}
+
+/** 同提问同人只保留一条：改判覆盖，撤销走 revokeFeedback。 */
+export function submitFeedback(payload: FeedbackCreate): Promise<FeedbackOut> {
+  return apiFetch<FeedbackOut>("/api/v1/feedback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listFeedback(queryId: number): Promise<{ items: FeedbackOut[] }> {
+  return apiFetch<{ items: FeedbackOut[] }>(`/api/v1/feedback?query_id=${queryId}`);
+}
+
+export function revokeFeedback(feedbackId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/feedback/${feedbackId}`, { method: "DELETE" });
+}
+
 /* ---- 历史回放（W4） ---- */
 
 export interface QueryLogItem {

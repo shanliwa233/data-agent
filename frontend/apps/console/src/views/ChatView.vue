@@ -1,8 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref } from "vue";
 
-import { askQuestion, getQuery, streamAsk, submitClarify } from "@insightql/api";
-import type { QueryCell, SseFrame } from "@insightql/api";
+import {
+  askQuestion,
+  getQuery,
+  listFeedback,
+  revokeFeedback,
+  streamAsk,
+  submitClarify,
+  submitFeedback,
+} from "@insightql/api";
+import type {
+  FeedbackAttribution,
+  FeedbackOut,
+  FeedbackReason,
+  QueryCell,
+  SseFrame,
+} from "@insightql/api";
 import { PERMISSIONS, useSessionStore } from "@insightql/auth";
 import { buildChart, QChart } from "@insightql/charts";
 import type { ChartData, ChartSpec } from "@insightql/charts";
@@ -52,6 +66,12 @@ const applyOpen = ref(false);
 const applyReason = ref("");
 const applySubmitted = ref(false);
 const applyPolicyHash = ref<string | null>(null);
+const feedback = ref<FeedbackOut | null>(null);
+const feedbackOpen = ref(false);
+const feedbackReason = ref<FeedbackReason | null>(null);
+const feedbackComment = ref("");
+const feedbackBusy = ref(false);
+const feedbackError = ref("");
 let abortController: AbortController | null = null;
 let pendingBullets: string[] = [];
 let pendingChart: ChartSpec | null = null;
@@ -169,6 +189,7 @@ function handleFrame(frame: SseFrame): void {
         step.status = "done";
       });
       void loadResult();
+      void loadFeedback();
       break;
     }
     case "error": {
@@ -187,6 +208,114 @@ function handleFrame(frame: SseFrame): void {
     default:
       break;
   }
+}
+
+const ATTRIBUTION_LABEL: Record<FeedbackAttribution, string> = {
+  semantic: "语义层（口径/选表）",
+  knowledge: "知识库（术语/值样例）",
+  prompt: "提示词（结论组织）",
+  model: "模型（生成与执行）",
+};
+
+const REASON_OPTIONS: { value: FeedbackReason; label: string }[] = [
+  { value: "WRONG_METRIC", label: "口径不对" },
+  { value: "WRONG_TABLE", label: "选错表" },
+  { value: "EMPTY", label: "结果为空" },
+  { value: "NO_PERM", label: "看不到该看的数据" },
+];
+
+function resetFeedback(): void {
+  feedback.value = null;
+  feedbackOpen.value = false;
+  feedbackReason.value = null;
+  feedbackComment.value = "";
+  feedbackError.value = "";
+}
+
+async function loadFeedback(): Promise<void> {
+  if (!queryId.value) {
+    return;
+  }
+  try {
+    const { items } = await listFeedback(Number(queryId.value));
+    feedback.value = items[0] ?? null;
+  } catch {
+    // 回显失败不影响问数主流程；用户仍可重新提交反馈。
+  }
+}
+
+async function sendFeedback(
+  type: "useful" | "useless" | "wrong",
+  reason: FeedbackReason | null,
+): Promise<void> {
+  if (!queryId.value || feedbackBusy.value) {
+    return;
+  }
+  feedbackBusy.value = true;
+  feedbackError.value = "";
+  try {
+    feedback.value = await submitFeedback({
+      query_id: Number(queryId.value),
+      type,
+      reason_code: reason,
+      comment: feedbackComment.value.trim() || null,
+    });
+    feedbackOpen.value = false;
+  } catch (cause) {
+    feedbackError.value = describeError(cause);
+  } finally {
+    feedbackBusy.value = false;
+  }
+}
+
+function voteUseful(): void {
+  if (feedback.value?.type === "useful") {
+    void undoFeedback();
+    return;
+  }
+  void sendFeedback("useful", null);
+}
+
+function openDownvote(): void {
+  feedbackOpen.value = !feedbackOpen.value;
+  feedbackError.value = "";
+  if (feedbackOpen.value) {
+    feedbackReason.value = feedback.value?.reason_code ?? null;
+    feedbackComment.value = feedback.value?.comment ?? "";
+  }
+}
+
+function submitDownvote(): void {
+  if (!feedbackReason.value) {
+    feedbackError.value = "请选择一项原因，归因规则依赖它分派责任人";
+    return;
+  }
+  void sendFeedback("wrong", feedbackReason.value);
+}
+
+async function undoFeedback(): Promise<void> {
+  if (!feedback.value || feedbackBusy.value) {
+    return;
+  }
+  feedbackBusy.value = true;
+  try {
+    await revokeFeedback(feedback.value.id);
+    resetFeedback();
+  } catch (cause) {
+    feedbackError.value = describeError(cause);
+  } finally {
+    feedbackBusy.value = false;
+  }
+}
+
+function feedbackSummary(item: FeedbackOut): string {
+  if (item.type === "useful") {
+    return "已记录为有用，不计入 Badcase";
+  }
+  if (item.attributed_to) {
+    return `已进入 Badcase 归因：${ATTRIBUTION_LABEL[item.attributed_to]}`;
+  }
+  return "已记录：权限类问题已转权限运营，不进入语义层归因";
 }
 
 async function loadResult(): Promise<void> {
@@ -222,6 +351,7 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
   applySubmitted.value = false;
   applyReason.value = "";
   applyPolicyHash.value = null;
+  resetFeedback();
   pendingBullets = [];
   pendingChart = null;
   resetSteps();
@@ -265,6 +395,7 @@ async function askAgain(): Promise<void> {
   lowConfidence.value = false;
   confidence.value = null;
   applyOpen.value = false;
+  resetFeedback();
   pendingBullets = [];
   pendingChart = null;
   resetSteps();
@@ -578,6 +709,98 @@ function nextPage(): void {
           </div>
         </template>
       </QTable>
+
+      <div class="feedback">
+        <div class="feedback__row">
+          <span class="feedback__label">这个结果对你有帮助吗？</span>
+          <button
+            type="button"
+            class="btn btn--ghost"
+            :class="{ 'feedback__btn--on': feedback?.type === 'useful' }"
+            :disabled="feedbackBusy"
+            @click="voteUseful"
+          >
+            有用
+          </button>
+          <button
+            type="button"
+            class="btn btn--ghost"
+            :class="{ 'feedback__btn--on': feedback?.type === 'wrong' }"
+            :disabled="feedbackBusy"
+            @click="openDownvote"
+          >
+            不准确
+          </button>
+          <button
+            v-if="feedback"
+            type="button"
+            class="link-btn"
+            :disabled="feedbackBusy"
+            @click="undoFeedback"
+          >
+            撤销
+          </button>
+        </div>
+
+        <p
+          v-if="feedback"
+          class="feedback__status"
+        >
+          {{ feedbackSummary(feedback) }}
+        </p>
+
+        <div
+          v-if="feedbackOpen"
+          class="feedback__panel"
+        >
+          <div class="feedback__reasons">
+            <label
+              v-for="option in REASON_OPTIONS"
+              :key="option.value"
+              class="feedback__reason"
+            >
+              <input
+                v-model="feedbackReason"
+                type="radio"
+                :value="option.value"
+              >
+              {{ option.label }}
+            </label>
+          </div>
+          <textarea
+            v-model="feedbackComment"
+            class="feedback__comment"
+            rows="2"
+            maxlength="500"
+            placeholder="补充说明（选填，500 字以内）"
+          />
+          <div class="feedback__actions">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              @click="feedbackOpen = false"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              class="btn"
+              :disabled="feedbackBusy || !feedbackReason"
+              @click="submitDownvote"
+            >
+              提交反馈
+            </button>
+          </div>
+        </div>
+
+        <p
+          v-if="feedbackError"
+          class="feedback__error"
+          role="alert"
+        >
+          {{ feedbackError }}
+        </p>
+      </div>
     </section>
   </section>
 </template>
@@ -905,5 +1128,82 @@ function nextPage(): void {
 .link-btn:disabled {
   color: var(--iq-color-text-muted);
   cursor: not-allowed;
+}
+
+.feedback {
+  margin-top: var(--iq-space-4);
+  padding-top: var(--iq-space-3);
+  border-top: 1px dashed var(--iq-color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-2);
+}
+
+.feedback__row {
+  display: flex;
+  align-items: center;
+  gap: var(--iq-space-2);
+  flex-wrap: wrap;
+}
+
+.feedback__label {
+  font-size: var(--iq-font-size-sm);
+  color: var(--iq-color-text-muted);
+}
+
+.feedback__btn--on {
+  border-color: var(--iq-color-primary);
+  color: var(--iq-color-primary);
+}
+
+.feedback__status {
+  margin: 0;
+  font-size: var(--iq-font-size-sm);
+  color: var(--iq-color-success, #157347);
+}
+
+.feedback__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iq-space-2);
+  padding: var(--iq-space-3);
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+}
+
+.feedback__reasons {
+  display: flex;
+  gap: var(--iq-space-3);
+  flex-wrap: wrap;
+  font-size: var(--iq-font-size-sm);
+}
+
+.feedback__reason {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iq-space-1);
+  cursor: pointer;
+}
+
+.feedback__comment {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  padding: var(--iq-space-2);
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
+}
+
+.feedback__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--iq-space-2);
+}
+
+.feedback__error {
+  margin: 0;
+  font-size: var(--iq-font-size-sm);
+  color: var(--iq-color-danger, #b42318);
 }
 </style>
