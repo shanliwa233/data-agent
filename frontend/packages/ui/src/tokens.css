@@ -1,0 +1,54 @@
+/* InsightQL 视觉基线：颜色、间距、圆角、字号、状态色。
+ * 只允许通过变量取色，业务组件不要写死十六进制。 */
+:root {
+  color-scheme: light;
+
+  --iq-font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --iq-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --iq-font-size-xs: 12px;
+  --iq-font-size-sm: 13px;
+  --iq-font-size-md: 14px;
+  --iq-font-size-lg: 16px;
+  --iq-font-size-xl: 20px;
+  --iq-font-size-2xl: 28px;
+  --iq-line-height: 1.6;
+
+  --iq-space-1: 4px;
+  --iq-space-2: 8px;
+  --iq-space-3: 12px;
+  --iq-space-4: 16px;
+  --iq-space-5: 24px;
+  --iq-space-6: 32px;
+  --iq-space-7: 48px;
+
+  --iq-radius-sm: 6px;
+  --iq-radius-md: 10px;
+  --iq-radius-lg: 16px;
+  --iq-radius-pill: 999px;
+
+  --iq-color-bg: #f5f7fb;
+  --iq-color-surface: #ffffff;
+  --iq-color-surface-muted: #f9fafb;
+  --iq-color-border: #e5e7eb;
+  --iq-color-border-strong: #cbd5e1;
+  --iq-color-text: #1f2937;
+  --iq-color-text-muted: #6b7280;
+  --iq-color-primary: #2563eb;
+  --iq-color-primary-strong: #1d4ed8;
+  --iq-color-primary-soft: #eff6ff;
+
+  --iq-color-success: #15803d;
+  --iq-color-success-soft: #ecfdf3;
+  --iq-color-warning: #b45309;
+  --iq-color-warning-soft: #fffbeb;
+  --iq-color-danger: #b91c1c;
+  --iq-color-danger-soft: #fef2f2;
+  --iq-color-info: #0369a1;
+  --iq-color-info-soft: #f0f9ff;
+  --iq-color-neutral: #475569;
+  --iq-color-neutral-soft: #f1f5f9;
+
+  --iq-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --iq-shadow-md: 0 10px 24px rgba(15, 23, 42, 0.08);
+  --iq-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}

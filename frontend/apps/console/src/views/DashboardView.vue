@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { useSessionStore } from "@insightql/auth";
+import { QStatusTag } from "@insightql/ui";
 
 const router = useRouter();
 const session = useSessionStore();
@@ -38,7 +39,14 @@ async function logout(): Promise<void> {
   <main class="card wide">
     <header class="row">
       <div>
-        <h1>工作台</h1>
+        <h1>
+          工作台
+          <QStatusTag
+            tone="success"
+            label="已登录"
+            dot
+          />
+        </h1>
         <p class="subtitle">
           {{ session.name || session.sub }} · {{ session.orgPath || "未分配组织" }}
         </p>
@@ -76,7 +84,10 @@ async function logout(): Promise<void> {
           v-for="code in session.permissions"
           :key="code"
         >
-          {{ code }}
+          <QStatusTag
+            tone="info"
+            :label="code"
+          />
         </li>
       </ul>
       <p class="muted">

@@ -101,7 +101,11 @@ importers:
 
   packages/charts: {}
 
-  packages/ui: {}
+  packages/ui:
+    dependencies:
+      vue:
+        specifier: ^3.5.13
+        version: 3.5.47(typescript@5.7.3)
 
 packages:
 
