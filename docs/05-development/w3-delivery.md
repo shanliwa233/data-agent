@@ -55,7 +55,7 @@
 
 **Prompt**：`prompt_render.py` 先用 Jinja2 AST 解析越权变量，不在白名单（`question/dialect/schema/metrics/row_filter/deny_columns/examples/history`）直接抛 `PromptRenderError`；再用 `StrictUndefined` 渲染，未定义取值同样失败，不补默认值、不静默丢字段。6 个模板编码：`intent/schema_link/sql_generate/sql_fix/insight/deny`，DB 已发布版本优先，内置正文兜底；启动幂等灌 v1。
 
-**模型**：`model_config` 注册 `sql-v3`（主）/ `sql-v3-lite`（轻量），Key 只存 KMS 引用。`route()`：表 ≤1 且列 ≤6 且未命中指标 → lite，否则 v3；`fallback()` 沿注册链降级，主模型失败跳 lite 并标注 `degraded=true`；两跳都不可用抛 503，不伪造 SQL。推理走 OpenAI 兼容 `/chat/completions`，自建 vLLM 与云厂商（Qwen / DeepSeek / OpenAI）均可；端点、provider、模型名由 `.env` 或 DB 注入，API Key 经 `kms://llm/...` 引用解析为 Bearer，代码与日志不出现明文。
+**模型**：`model_config` 注册 `sql-v3`（主）/ `sql-v3-lite`（轻量），Key 只存 KMS 引用。`route()`：表 ≤1 且列 ≤6 且未命中指标 → lite，否则 v3；`fallback()` 沿注册链降级，主模型失败跳 lite 并标注 `degraded=true`；两跳都不可用抛 503，不伪造 SQL。推理全部走在线厂商 API（OpenAI 兼容 `/chat/completions`，Qwen / DeepSeek / OpenAI 等），项目不自建推理节点；端点、provider、模型名由 `.env` 或 DB 注入，API Key 经 `kms://llm/...` 引用解析为 Bearer，代码与日志不出现明文。
 
 **Guard（W3 保底，非完整矩阵）**：`guard.py` 用 sqlglot AST 解析，拒绝空 SQL、解析失败、多语句、DDL（Create/Drop/Alter/Command/Grant/Set/Use/Merge）、DML（Insert/Update/Delete）、非 `SELECT/WITH`。完整拦截矩阵（表列白名单 AST 复核、`deny_columns` 二次校验、OR/CTE 绕过、强制 LIMIT、row_filter 注入、`SELECT *` 拦截）属 **W4（P0-27）**，本周不提前写成半成品开关。
 
@@ -85,6 +85,6 @@
 
 已在 hermetic 单测覆盖：状态迁移合法/非法、事件 seq 与回放、槽位抽取与轮次上限、白名单越权变量渲染失败、模型路由与降级、召回裁剪与权限减法、Guard 保底拒绝集、outbox 幂等与退避、编排失败分支落 `error_code`。
 
-**本机未跑真实链路**：PG（`t2sql`）、只读 MySQL（`live_dw`，宿主 3307）、LLM 兼容端点（vLLM）当前未确认在运行；端到端「中文问题→结果表」需在这些依赖起来后复跑。单测不连真实 DB/网络。
+**本机未跑真实链路**：PG（`t2sql`）、只读 MySQL（`live_dw`，宿主 3307）、在线 LLM 兼容端点当前未确认在运行；端到端「中文问题→结果表」需在这些依赖起来后复跑。单测不连真实 DB/网络。
 
 **顺延 W4（不在本周展开）**：Guard 完整拦截矩阵与越权列 AST 复核、强制 LIMIT、row_filter AST 注入；并发限流；权限缓存 60s + `policy.changed` 主动失效接入；50 题 EX 评测跑批。

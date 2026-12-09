@@ -24,7 +24,7 @@ ERROR_CODES = [
     "RATE_LIMITED",
     "UPSTREAM_UNAVAILABLE",
 ]
-SSE_EVENTS = ["recall", "generate", "guard", "execute", "insight", "done", "error"]
+SSE_EVENTS = ["recall", "generate", "guard", "execute", "insight", "clarify", "done", "error"]
 FIELDS = [
     "id",
     "dataset",
@@ -64,8 +64,8 @@ def check_contracts() -> None:
             fail(f"openapi.yaml 缺少错误码 {code}")
 
     schema = json.loads((CONTRACTS / "sse-events.schema.json").read_text(encoding="utf-8"))
-    if len(schema.get("oneOf", [])) != 7:
-        fail("SSE schema 必须正好 7 类帧")
+    if len(schema.get("oneOf", [])) != 8:
+        fail("SSE schema 必须正好 8 类帧")
     schema_text = json.dumps(schema, ensure_ascii=False)
     for event in SSE_EVENTS:
         if f"const\": \"{event}\"" not in schema_text:
@@ -92,10 +92,10 @@ def read_questions() -> list[dict[str, str]]:
 
 def check_questions() -> None:
     rows = read_questions()
-    if len(rows) != 30:
-        fail(f"30 题初版实际 {len(rows)} 行")
+    if len(rows) != 50:
+        fail(f"50 题题库实际 {len(rows)} 行")
     ids = {row["id"] for row in rows}
-    if len(ids) != 30:
+    if len(ids) != 50:
         fail("题目 ID 有重复")
 
     ddl = (ROOT / "docs/02-功能详细设计.md").read_text(encoding="utf-8")

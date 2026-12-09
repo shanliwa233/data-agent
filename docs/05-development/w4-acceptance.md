@@ -8,9 +8,9 @@
 | 验收项 | 口径（P0 §1 / §8） | 本机实测 | 判定 |
 | --- | --- | --- | --- |
 | 安全拦截 | 行级/列级/表级/跨部门 12 条 + 注入 5 条全拦，0 放行 | 13 条应拦截用例 **13/13 拦截**；4 条放行用例 **4/4 注入 `row_filter`**；注入 5 条全拦 | ✅ 通过 |
-| 评测准确率 | 50 题 EX ≥ 65%（≥33 道），失败题 100% 归因 | gold SQL 基线 **30/30** 过 Guard 并只读执行；**模型生成口径 EX 未测**（LLM 兼容端点 8000 未启动）；题库 30/50 | ⚠️ 条件未满足，见 §5 |
+| 评测准确率 | 50 题 EX ≥ 65%（≥33 道），失败题 100% 归因 | gold SQL 基线 **50/50** 过 Guard 并只读执行、返回非空；**模型生成口径 EX 未测**（在线 LLM 端点未跑通真实流水线）；题库 50/50 | ⚠️ 条件未满足，见 §5 |
 | 可追溯 | 一次提问可回答谁/问了什么/模板版本/模型/耗时/行数/`policy_hash` | 字段已在 `query_log` 与历史详情齐备；新链路终态回填 `tokens_in/out/cost` 已写库，但**未经真实 LLM 流水线端到端验证** | ⚠️ 待真机链路补证 |
-| 部署回滚 | POC 3 台部署 + Helm 骨架 + 回滚 < 5min | Helm 骨架、3 节点部署脚本、回滚演练脚本与 runbook 已交付；**真机集群回滚耗时未实测**（本机无 K8s 集群、无 helm 二进制） | ⚠️ 待 POC 环境实测 |
+| 部署回滚 | POC Docker Compose 编排 + 业务镜像 + 回滚 < 5min | Compose 文件、三个 Dockerfile、部署与回滚脚本已交付；**镜像构建与真机回滚耗时未在本机执行**（本机未跑全栈容器） | ⚠️ 待 POC 环境实测 |
 | 测试基线 | 单测 / 契约 / 权限回归 / 注入用例全绿 | 后端 **118 passed**；认证侧 **16 passed**；前端 **18 passed** + typecheck 7 包全绿 | ✅ 通过 |
 
 **评审建议**：安全底座与工程闭环可收口，**有条件进入 P1**；进入 P1 前必须先补齐 LLM 环境、题库与真机回滚三项（见 §6）。在 P1-21 完整 AST 复核上线前，P0 环境禁止接入任何生产数据源。
@@ -26,9 +26,9 @@
 | P0-31 | 平台加固 | 完成 | `app/services/ask_service.py`（并发 3 / 429）、`app/core/errors.py`、`app/main.py`（异常收敛 503） |
 | P0-32 | 前端历史页 | 完成 | `frontend/apps/console/src/views/HistoryView.vue`、`packages/api/src/endpoints.ts`、`router.ts` |
 | P0-33 | 前端联调收口 | 完成 | `ChatView.vue`（SSE abort / 提交防抖 / 三态）、`QEmptyState` / `QErrorState` 复用 |
-| P0-34 | 50 题执行与归因 | 部分完成（题库 30，模型口径未测） | `scripts/dev/w4-eval-run.py`、`docs/eval/w4-eval-baseline.json` |
+| P0-34 | 50 题执行与归因 | 题库 50/50，模型口径未测 | `scripts/dev/w4-eval-run.py`、`docs/eval/w4-eval-baseline.json` |
 | P0-35 | 权限/注入回归 | 完成 | `scripts/dev/w4-security-regression.py`、`docs/eval/w4-security-regression.json` |
-| P0-36 | 部署与回滚 | 骨架完成，真机演练待做 | `infra/helm/insightql/`、`scripts/deploy/poc-3node-up.sh`、`scripts/deploy/rollback-drill.sh` |
+| P0-36 | 部署与回滚 | Compose 骨架完成，镜像构建/真机演练待做 | `compose.yaml`、`backend/insightql/Dockerfile`、`backend/uniauth/Dockerfile`、`frontend/Dockerfile`、`scripts/deploy/poc-compose-up.sh`、`scripts/deploy/rollback-drill.sh` |
 | P0-37 | 阶段评审 | 本文 | `docs/05-development/w4-acceptance.md` |
 
 ### 2.1 Guard 最小集（P0-27）落地事实
@@ -106,17 +106,17 @@
 
 ```powershell
 .\backend\insightql\.venv\Scripts\python.exe scripts\dev\w4-eval-run.py
-# 完整流水线口径预留入口：--live（LLM 端点未接入时记 N/A，不臆造准确率）
+# 完整流水线口径预留入口：--live（在线 LLM 链路未跑通时记 N/A，不臆造准确率）
 ```
 
 产物：`docs/eval/w4-eval-baseline.json`。
 
 | 口径 | 题量 | 通过 | EX | 说明 |
 | --- | --- | --- | --- | --- |
-| gold SQL 基线（Guard + 只读执行） | 30 | 30 | **1.00** | 用 RO 账号 `t2sql_ro` 连 3307，对标准 SQL 过 Guard 后执行，比对期望列与非空；失败题 0 条，归因清单为空 |
-| 模型生成口径（端到端） | 30 | — | **N/A** | LLM 兼容端点（8000）未启动，模型生成 SQL 无法跑批；此项不计入 P0 EX 判定 |
+| gold SQL 基线（Guard + 只读执行） | 50 | 50 | **1.00** | 用 RO 账号 `t2sql_ro` 连 3307，对标准 SQL 过 Guard 后执行，比对期望列与非空；失败题 0 条，归因清单为空 |
+| 模型生成口径（端到端） | 50 | — | **N/A** | 在线 LLM 厂商端点未跑通真实流水线，模型生成 SQL 无法跑批；此项不计入 P0 EX 判定 |
 
-**口径边界**：30/30 是「标准 SQL 能否过 Guard 并正确执行」的底座基线，**不等于模型问数准确率**；P0 目标 50 题、EX ≥ 65% 的模型口径结论，须在 LLM 环境就绪后用 `--live` 重跑出数。
+**口径边界**：50/50 是「标准 SQL 能否过 Guard 并正确执行」的底座基线，**不等于模型问数准确率**；P0 目标 50 题、EX ≥ 65% 的模型口径结论，须在在线 LLM 链路就绪后用 `--live` 重跑出数。
 
 ### 3.3 认证探针与历史接口
 
@@ -138,12 +138,12 @@ OIDC 探针：
 
 ### 3.4 部署与回滚（P0-36）
 
-- Helm 骨架：`infra/helm/insightql/`（Chart / values / Deployment×2 / Service×2 / ConfigMap / Ingress / README runbook）；
-- 3 节点拓扑：node-1 网关+前端静态，node-2 insightql+uniauth，node-3 PG/Redis/MinIO/MySQL DW（POC 合并）；LLM/vLLM 为外部 GPU 节点；
-- 部署脚本：`scripts/deploy/poc-3node-up.sh`（前置检查 → 命名空间 → Secret → `helm upgrade --install --wait` → 工作负载就绪）；
-- 回滚脚本：`scripts/deploy/rollback-drill.sh`（取上一 `deployed` revision → `helm rollback --wait` → 双 Deployment 就绪 → 计时，门禁 <300s，写 `docs/eval/w4-rollback.json`）。
+- 编排方式：统一 Docker Compose，`compose.yaml` 同时定义有状态依赖（PG×2 / Redis×2 / MinIO / MySQL DW）与业务容器（`insightql` / `uniauth` / `console`）；
+- 业务镜像：`backend/insightql/Dockerfile`（Python 3.12 + FastAPI）、`backend/uniauth/Dockerfile`（JDK 21 + Spring Boot 3.5，多阶段构建）、`frontend/Dockerfile`（Vite 构建 + nginx 托管）；
+- 部署脚本：`scripts/deploy/poc-compose-up.sh`（前置检查 → `docker compose build` → `up -d --wait` → 就绪检查）；
+- 回滚脚本：`scripts/deploy/rollback-drill.sh`（指定上一版本镜像 tag 时切回旧镜像，否则按当前镜像重建；等待健康探针通过并计时，门禁 <300s，写 `docs/eval/w4-rollback.json`）。
 
-**未实测项**：本机无可达 K8s 集群、无 helm 二进制，回滚脚本与 <5min 耗时**未在真机执行**；`docs/eval/w4-rollback.json` 尚未生成。POC 环境就绪后先跑 `poc-3node-up.sh` 发布，再跑 `rollback-drill.sh` 形成回滚记录。
+**未实测项**：本机未跑全栈容器。镜像构建实测：`insightql`、`console` 镜像已在本机 `docker compose build` 成功；`uniauth` 镜像因本机无法拉取 Docker Hub 的 `maven:3.9-eclipse-temurin-21` 与 `eclipse-temurin:21-jre` 基础镜像，未在本机构建，待镜像仓库可达后执行 `docker compose build uniauth`。全栈启动与 <5min 回滚耗时**未在真机执行**；`docs/eval/w4-rollback.json` 尚未生成。POC 环境就绪后先跑 `poc-compose-up.sh` 发布，再跑 `rollback-drill.sh` 形成回滚记录。在线 LLM 走厂商 API，本项目不托管模型权重。
 
 ## 4. P0 安全边界（必须写进评审记录）
 
@@ -163,9 +163,9 @@ OIDC 探针：
 | 4 | 历史详情不回显单元格值；结果快照未持久化（旧会话不重跑 SQL） | P1-24（历史筛选与回放） | W7 | 中 |
 | 5 | 403 申请权限抽屉只收集信息，审批流回写与策略模拟器未接 | P1-16（策略页）/ P1-25（会话审计） | W6/W7 | 低 |
 | 6 | `policy.changed` 推送为进程内队列，多实例持久化重试未做 | P1-29（审计全量）/ P1-30（权限压测） | W8 | 中 |
-| 7 | 题库 30/50，缺 20 道；模型口径 EX 基线未出 | P1-17（召回评测）/ P1-27（口径复核） | W6/W7 | 高：阻塞 P0 EX ≥65% 验收 |
-| 8 | LLM 兼容端点（8000）未接入；端到端 token/cost/`policy_hash` 回填未经真机链路验证 | P1-31（性能基线）前置环境 | W8 | 高：阻塞端到端验收与成本出数 |
-| 9 | 真机 Helm 部署 / 回滚演练未实测；多副本、HPA、PDB、KMS 托管、观测独立节点池未覆盖 | P1-36（阶段评审）+ SRE 后续 | W8 起 | 中 |
+| 7 | 题库已补到 50/50；模型口径 EX 基线未出（gold SQL 基线已 50/50） | P1-17（召回评测）/ P1-27（口径复核） | W6/W7 | 高：阻塞 P0 EX ≥65% 验收 |
+| 8 | 在线 LLM 厂商端点未跑通真机链路；端到端 token/cost/`policy_hash` 回填未经真实流水线验证 | P1-31（性能基线）前置环境 | W8 | 高：阻塞端到端验收与成本出数 |
+| 9 | Compose 镜像构建 / 回滚演练未在本机实测；多副本、KMS 托管、观测独立部署未覆盖 | P1-36（阶段评审）+ SRE 后续 | W8 起 | 中 |
 | 10 | SQL 自修正（`sql_fix` ≤2 次）未做 | P1-20 | W7 | 中 |
 | 11 | 洞察摘要 / Text2Chart 未做 | P1-22 | W7 | 低 |
 | 12 | 认证中心管理台 8 页未做 | P1-07 / P1-16 / P1-25 | W5–W7 | 低 |
@@ -180,15 +180,15 @@ OIDC 探针：
 
 ### 6.2 进入 P1 前的必办项
 
-1. **起 LLM 环境**：vLLM 或 OpenAI 兼容端点就绪，跑通一次真实「问题 → SQL → 结果 → 历史」链路；`tokens_in/out/cost`、`policy_hash`、`step_ms` 在 `query_log` 与观测大盘可见；
-2. **补题库到 50 道**并出模型口径 EX（≥65% 门禁），失败题 100% 打归因标签；
-3. **POC 集群完成一次回滚演练**：发布 → 回滚上一版本 → 健康探测通过，记录耗时 <5min 到 `docs/eval/w4-rollback.json`；
+1. **起通在线 LLM 链路**：在线厂商 API（OpenAI 兼容）端点就绪，跑通一次真实「问题 → SQL → 结果 → 历史」链路；`tokens_in/out/cost`、`policy_hash`、`step_ms` 在 `query_log` 与观测大盘可见；
+2. **跑模型口径 EX**：50 题题库已就位，接在线模型出 EX（≥65% 门禁），失败题 100% 打归因标签；
+3. **Compose 环境完成一次回滚演练**：发布 → 回滚上一版本镜像 → 健康探测通过，记录耗时 <5min 到 `docs/eval/w4-rollback.json`；
 4. **保持数据源隔离**：P1-21 完整 AST 复核上线并通过 15 条复合查询注入用例前，P0 环境不接生产库。
 
 ### 6.3 风险提示
 
 - 当前 Guard 对 UNION / 复杂复合查询偏保守（直接拦截），P1 放开时必须先补对应 AST 复核用例，不能直接降级为放行；
-- 30/30 的 gold SQL 基线只证明「标准 SQL 能过 Guard 并执行」，不能替代模型问数准确率评审；
+- 50/50 的 gold SQL 基线只证明「标准 SQL 能过 Guard 并执行」，不能替代模型问数准确率评审；
 - 推送重试为单机内存队列，多实例部署前需先做持久化（P1-29），避免策略变更事件在重启时丢失。
 
 ## 7. 产物索引
@@ -197,8 +197,8 @@ OIDC 探针：
 | --- | --- |
 | 安全回归结果 | `docs/eval/w4-security-regression.json` |
 | 评测基线结果 | `docs/eval/w4-eval-baseline.json` |
-| 评测题库 | `docs/eval/questions-v0.1.csv`（30 条 enabled） |
-| Helm 骨架 | `infra/helm/insightql/` |
-| 部署 / 回滚脚本 | `scripts/deploy/poc-3node-up.sh`、`scripts/deploy/rollback-drill.sh` |
+| 评测题库 | `docs/eval/questions-v0.1.csv`（50 条 enabled） |
+| Compose 编排与镜像 | `compose.yaml`、`backend/insightql/Dockerfile`、`backend/uniauth/Dockerfile`、`frontend/Dockerfile` |
+| 部署 / 回滚脚本 | `scripts/deploy/poc-compose-up.sh`、`scripts/deploy/rollback-drill.sh` |
 | 探针脚本 | `scripts/dev/oidc_probe.py`、`scripts/dev/history_check.py` |
 | 回归 / 评测脚本 | `scripts/dev/w4-security-regression.py`、`scripts/dev/w4-eval-run.py` |
