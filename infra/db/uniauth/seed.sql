@@ -94,3 +94,48 @@ WHERE user_row.sub = 'sub_10001'
 ON CONFLICT DO NOTHING;
 
 COMMIT;
+
+-- ── W2：分析师账号 + 行级权限策略（幂等，按 name / sub 判重）──────────────────
+BEGIN;
+
+INSERT INTO uniauth."user" (sub, username, display_name, email, employee_no, status, mfa_enabled)
+VALUES ('sub_10002', 'analyst01', '李分析', 'analyst01@text2sql.local', 'E10002', 1, false)
+ON CONFLICT (sub) DO NOTHING;
+
+INSERT INTO uniauth.credential (user_id, password_hash)
+SELECT user_row.id, '$2b$10$4TQgJ0a837q683SUprSdSufgqyfJGz3DBUMRLSResAlo.cA/qa9Hm'
+FROM uniauth."user" user_row
+WHERE user_row.sub = 'sub_10002'
+ON CONFLICT (user_id) DO NOTHING;
+
+INSERT INTO uniauth.user_org (user_id, org_id, is_primary)
+SELECT user_row.id, org.id, true
+FROM uniauth."user" user_row
+JOIN uniauth.org org ON org.code = 'DQ'
+WHERE user_row.sub = 'sub_10002'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO uniauth.user_role (user_id, role_id, org_id, granted_by)
+SELECT user_row.id, role.id, org.id, 'seed'
+FROM uniauth."user" user_row
+JOIN uniauth.role role ON role.code = 'analyst'
+JOIN uniauth.org org ON org.code = 'DQ'
+WHERE user_row.sub = 'sub_10002'
+ON CONFLICT DO NOTHING;
+
+-- 分析师：直播电商数仓全部表可见，但只允许华东大区数据；昵称脱敏为 name
+INSERT INTO uniauth.policy (name, subject_type, subject_id, resource, effect, condition, mask_columns, priority, status)
+SELECT '分析师-华东只读', 'role', 'analyst', 'live_dw.*', 'allow', 'region IN (''华东'')', '{"nickname":"name"}'::jsonb, 100, 1
+WHERE NOT EXISTS (SELECT 1 FROM uniauth.policy WHERE name = '分析师-华东只读');
+
+-- 分析师：城市等级列不对外开放
+INSERT INTO uniauth.policy (name, subject_type, subject_id, resource, effect, condition, mask_columns, priority, status)
+SELECT '分析师-城市等级禁见', 'role', 'analyst', 'live_dw.dim_user.city_level', 'deny', NULL, NULL, 200, 1
+WHERE NOT EXISTS (SELECT 1 FROM uniauth.policy WHERE name = '分析师-城市等级禁见');
+
+-- 管理员：全部数据，不做行级限制，仅手机号脱敏
+INSERT INTO uniauth.policy (name, subject_type, subject_id, resource, effect, condition, mask_columns, priority, status)
+SELECT '管理员-全量', 'role', 'admin', 'live_dw.*', 'allow', NULL, '{"phone":"phone"}'::jsonb, 100, 1
+WHERE NOT EXISTS (SELECT 1 FROM uniauth.policy WHERE name = '管理员-全量');
+
+COMMIT;

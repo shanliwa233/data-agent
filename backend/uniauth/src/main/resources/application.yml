@@ -29,6 +29,7 @@ spring:
     placeholder-replacement: false
   jackson:
     default-property-inclusion: non_null
+    property-naming-strategy: SNAKE_CASE
 
 mybatis-plus:
   configuration:
@@ -36,6 +37,12 @@ mybatis-plus:
 
 uniauth:
   issuer: ${AUTH_ISSUER:http://localhost:8081}
+  authz:
+    # 权限缓存 TTL 硬上限 60s：配置写大也按 60s 走（红线 12）
+    cache-ttl-seconds: ${AUTHZ_CACHE_TTL:60}
+  webhook:
+    platform-url: ${PLATFORM_WEBHOOK_URL:http://localhost:8080/webhooks}
+    token: ${WEBHOOK_TOKEN:dev-webhook-token}
 
 logging:
   config: classpath:logback-spring.xml
