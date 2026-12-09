@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "insightql.name" . }}-config
+  labels:
+    {{- include "insightql.labels" . | nindent 4 }}
+data:
+  # 非敏感运行参数；密钥走 Secret（secretRef.name），不在此写明文。
+  AUTH_ISSUER: "http://{{ include "insightql.uniauthName" . }}:{{ .Values.service.uniauth.port }}"
+  AUTHZ_API: "http://{{ include "insightql.uniauthName" . }}:{{ .Values.service.uniauth.port }}/api/v1"
+  REDIS_URL: "redis://{{ .Values.external.redis.t2sqlHost }}:{{ .Values.external.redis.port }}/0"
+  PG_HOST: "{{ .Values.external.pg.host }}"
+  PG_PORT: "{{ .Values.external.pg.port }}"
+  T2SQL_DATABASE: "{{ .Values.external.pg.t2sqlDatabase }}"
+  MYSQL_DW_HOST: "{{ .Values.external.mysqlDw.host }}"
+  MYSQL_DW_PORT: "{{ .Values.external.mysqlDw.port }}"
+  MYSQL_DW_DATABASE: "{{ .Values.external.mysqlDw.database }}"
+  GUARD_MAX_ROWS: "{{ .Values.guard.maxRows }}"
+  GUARD_HARD_LIMIT_ROWS: "{{ .Values.guard.hardLimitRows }}"
+  GUARD_STATEMENT_TIMEOUT_SECONDS: "{{ .Values.guard.statementTimeoutSeconds }}"
+  GUARD_SCAN_ROW_LIMIT: "{{ .Values.guard.scanRowLimit }}"
+  AUTHZ_CACHE_TTL: "60"

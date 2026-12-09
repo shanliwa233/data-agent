@@ -1,0 +1,31 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "insightql.name" . }}-ingress
+  labels:
+    {{- include "insightql.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "insightql.name" . }}
+                port:
+                  number: {{ .Values.service.insightql.port }}
+    - host: {{ .Values.ingress.authHost }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "insightql.uniauthName" . }}
+                port:
+                  number: {{ .Values.service.uniauth.port }}
+{{- end }}

@@ -1,0 +1,849 @@
+{
+  "mode": "baseline",
+  "total": 30,
+  "passed": 30,
+  "ex": 1.0,
+  "failure_rate": 0.0,
+  "failures": [],
+  "cases": [
+    {
+      "case_id": "Q001",
+      "question": "昨天支付 GMV、支付订单数和支付人数是多少？",
+      "gold_sql": "SELECT gmv, pay_order_cnt, pay_user_cnt FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 5,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q002",
+      "question": "昨天客单价是多少？",
+      "gold_sql": "SELECT gmv, pay_order_cnt, avg_order_value FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q003",
+      "question": "昨天退款金额和退款率是多少？",
+      "gold_sql": "SELECT refund_amount, refund_rate, gmv FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q004",
+      "question": "昨天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "gold_sql": "SELECT live_gmv, shelf_gmv, live_gmv_ratio FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q005",
+      "question": "昨天进入直播间的总 UV 是多少？",
+      "gold_sql": "SELECT enter_uv FROM dws_funnel_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "enter_uv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "enter_uv"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q006",
+      "question": "近 7 天（不含今天）每天的支付 GMV 趋势是什么？",
+      "gold_sql": "SELECT dt, gmv FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY dt LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "dt",
+        "gmv"
+      ],
+      "row_count": 7,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q007",
+      "question": "近 7 天累计支付 GMV 和日均 GMV 是多少？",
+      "gold_sql": "SELECT SUM(gmv) AS total_gmv, ROUND(AVG(gmv), 2) AS avg_daily_gmv FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "total_gmv",
+        "avg_daily_gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "total_gmv",
+        "avg_daily_gmv"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q008",
+      "question": "近 7 天累计退款金额和退款率是多少？",
+      "gold_sql": "SELECT SUM(refund_amount) AS refund_amount, ROUND(SUM(refund_amount) / NULLIF(SUM(gmv), 0), 4) AS refund_rate, SUM(gmv) AS gmv FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q009",
+      "question": "近 7 天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "gold_sql": "SELECT SUM(live_gmv) AS live_gmv, SUM(shelf_gmv) AS shelf_gmv, ROUND(SUM(live_gmv) / NULLIF(SUM(gmv), 0), 4) AS live_gmv_ratio FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q010",
+      "question": "本月至今支付 GMV 是多少？",
+      "gold_sql": "SELECT SUM(gmv) AS mtd_gmv FROM ads_gmv_overview_day WHERE dt >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01') AND dt <= DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "mtd_gmv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "mtd_gmv"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q011",
+      "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+      "gold_sql": "SELECT rank_no, anchor_name, gmv FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY rank_no LIMIT 10",
+      "tables": [
+        "ads_anchor_rank_day"
+      ],
+      "expected_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "row_count": 10,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "gold_sql": "SELECT anchor_name, gmv, uv, gpm FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND gpm IS NOT NULL ORDER BY gpm DESC LIMIT 5",
+      "tables": [
+        "ads_anchor_rank_day"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_id, a.anchor_name, d.avg_price, d.gmv FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.avg_price IS NOT NULL ORDER BY d.avg_price DESC LIMIT 5",
+      "tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_name, d.session_cnt, d.live_minutes FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.session_cnt DESC, d.live_minutes DESC LIMIT 5",
+      "tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q015",
+      "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+      "gold_sql": "SELECT s.session_id, r.room_name, a.anchor_name, s.gmv FROM dws_live_session_stat s JOIN dim_room r ON r.room_id = s.room_id JOIN dim_anchor a ON a.anchor_id = s.anchor_id WHERE s.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY s.gmv DESC LIMIT 5",
+      "tables": [
+        "dws_live_session_stat",
+        "dim_room",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q016",
+      "question": "昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？",
+      "gold_sql": "SELECT session_id, room_id, uv, pay_user_cnt, conversion_rate FROM dws_live_session_stat WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND uv >= 100 AND conversion_rate IS NOT NULL ORDER BY conversion_rate ASC LIMIT 5",
+      "tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "uv",
+        "pay_user_cnt",
+        "conversion_rate"
+      ],
+      "difficulty": "3",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "session_id",
+        "room_id",
+        "uv",
+        "pay_user_cnt",
+        "conversion_rate"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q017",
+      "question": "昨天峰值同时在线最高的 5 个场次是哪些？",
+      "gold_sql": "SELECT session_id, room_id, peak_online, uv FROM dws_live_session_stat WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND peak_online IS NOT NULL ORDER BY peak_online DESC LIMIT 5",
+      "tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "peak_online",
+        "uv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "session_id",
+        "room_id",
+        "peak_online",
+        "uv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q018",
+      "question": "昨天人均停留时长最长的 5 个场次是哪些？",
+      "gold_sql": "SELECT session_id, room_id, avg_stay_sec, uv FROM dws_live_session_stat WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND avg_stay_sec IS NOT NULL ORDER BY avg_stay_sec DESC LIMIT 5",
+      "tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "avg_stay_sec",
+        "uv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "session_id",
+        "room_id",
+        "avg_stay_sec",
+        "uv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q019",
+      "question": "昨天支付 GMV 最高的 10 个一级类目是哪些？",
+      "gold_sql": "SELECT rank_no, category_l1, category_l2, gmv FROM ads_category_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY rank_no LIMIT 10",
+      "tables": [
+        "ads_category_rank_day"
+      ],
+      "expected_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "row_count": 10,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q020",
+      "question": "昨天退款率高于 20% 的类目有哪些？按退款率从高到低取前 10 个。",
+      "gold_sql": "SELECT category_l1, category_l2, gmv, refund_rate FROM ads_category_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND refund_rate > 0.2 ORDER BY refund_rate DESC LIMIT 10",
+      "tables": [
+        "ads_category_rank_day"
+      ],
+      "expected_columns": [
+        "category_l1",
+        "category_l2",
+        "gmv",
+        "refund_rate"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "category_l1",
+        "category_l2",
+        "gmv",
+        "refund_rate"
+      ],
+      "row_count": 4,
+      "elapsed_ms": 3,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q021",
+      "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+      "gold_sql": "SELECT p.product_name, d.gmv, d.pay_item_cnt FROM dws_product_day d JOIN dim_product p ON p.product_id = d.product_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.gmv DESC LIMIT 10",
+      "tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "row_count": 10,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q022",
+      "question": "昨天退款率最高的 10 个商品是哪些？",
+      "gold_sql": "SELECT p.product_name, d.gmv, d.refund_amount, d.refund_rate FROM dws_product_day d JOIN dim_product p ON p.product_id = d.product_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.gmv > 0 AND d.refund_rate IS NOT NULL ORDER BY d.refund_rate DESC LIMIT 10",
+      "tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "gmv",
+        "refund_amount",
+        "refund_rate"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "product_name",
+        "gmv",
+        "refund_amount",
+        "refund_rate"
+      ],
+      "row_count": 10,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q023",
+      "question": "昨天开播总时长和平均场次时长是多少？",
+      "gold_sql": "SELECT SUM(live_minutes) AS total_live_minutes, SUM(session_cnt) AS session_cnt, ROUND(SUM(live_minutes) / NULLIF(SUM(session_cnt), 0), 2) AS avg_session_minutes FROM dws_anchor_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "total_live_minutes",
+        "session_cnt",
+        "avg_session_minutes"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "total_live_minutes",
+        "session_cnt",
+        "avg_session_minutes"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q024",
+      "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+      "gold_sql": "SELECT room_id, hour_no, gmv, uv FROM dws_room_hour WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY gmv DESC LIMIT 5",
+      "tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q025",
+      "question": "昨天 20 点至 22 点，支付 GMV 最高的 5 个直播间是哪些？",
+      "gold_sql": "SELECT r.room_id, r.room_name, SUM(h.gmv) AS gmv FROM dws_room_hour h JOIN dim_room r ON r.room_id = h.room_id WHERE h.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND h.hour_no BETWEEN 20 AND 22 GROUP BY r.room_id, r.room_name ORDER BY gmv DESC LIMIT 5",
+      "tables": [
+        "dws_room_hour",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "room_id",
+        "room_name",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "room_id",
+        "room_name",
+        "gmv"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q026",
+      "question": "昨天直播漏斗各层人数、进入率和支付转化率是多少？",
+      "gold_sql": "SELECT exposure_uv, enter_uv, interact_uv, add_cart_uv, order_uv, pay_uv, enter_rate, pay_rate FROM dws_funnel_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "difficulty": "1",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q027",
+      "question": "近 7 天直播支付转化率每天是多少？",
+      "gold_sql": "SELECT dt, pay_uv, enter_uv, pay_rate FROM dws_funnel_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY dt LIMIT 100",
+      "tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "pay_uv",
+        "enter_uv",
+        "pay_rate"
+      ],
+      "difficulty": "2",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "dt",
+        "pay_uv",
+        "enter_uv",
+        "pay_rate"
+      ],
+      "row_count": 7,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q028",
+      "question": "昨天退款金额最高的 5 个一级类目是哪些？",
+      "gold_sql": "SELECT p.category_l1, SUM(d.refund_amount) AS refund_amount FROM dws_product_day d JOIN dim_product p ON p.product_id = d.product_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) GROUP BY p.category_l1 ORDER BY refund_amount DESC LIMIT 5",
+      "tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "category_l1",
+        "refund_amount"
+      ],
+      "difficulty": "3",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "category_l1",
+        "refund_amount"
+      ],
+      "row_count": 5,
+      "elapsed_ms": 1,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q029",
+      "question": "最近 7 天支付 GMV 相比上一个 7 天增长了多少？",
+      "gold_sql": "SELECT cur.gmv AS current_7d_gmv, prev.gmv AS previous_7d_gmv, ROUND((cur.gmv - prev.gmv) / NULLIF(prev.gmv, 0), 4) AS growth_rate FROM (SELECT SUM(gmv) AS gmv FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY)) cur CROSS JOIN (SELECT SUM(gmv) AS gmv FROM ads_gmv_overview_day WHERE dt BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL 14 DAY) AND DATE_SUB(CURRENT_DATE, INTERVAL 8 DAY)) prev LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "current_7d_gmv",
+        "previous_7d_gmv",
+        "growth_rate"
+      ],
+      "difficulty": "3",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "current_7d_gmv",
+        "previous_7d_gmv",
+        "growth_rate"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 3,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    },
+    {
+      "case_id": "Q030",
+      "question": "昨天直播 GMV 相比上周同一天增长了多少？",
+      "gold_sql": "SELECT cur.live_gmv AS live_gmv, prev.live_gmv AS last_week_live_gmv, ROUND((cur.live_gmv - prev.live_gmv) / NULLIF(prev.live_gmv, 0), 4) AS growth_rate FROM (SELECT live_gmv FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY)) cur CROSS JOIN (SELECT live_gmv FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 8 DAY)) prev LIMIT 100",
+      "tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv",
+        "last_week_live_gmv",
+        "growth_rate"
+      ],
+      "difficulty": "3",
+      "guard_passed": true,
+      "guard_rule": null,
+      "executed": true,
+      "returned_columns": [
+        "live_gmv",
+        "last_week_live_gmv",
+        "growth_rate"
+      ],
+      "row_count": 1,
+      "elapsed_ms": 2,
+      "passed": true,
+      "attribution": "",
+      "notes": ""
+    }
+  ],
+  "live_ex": "N/A"
+}

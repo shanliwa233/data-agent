@@ -17,6 +17,8 @@
 | [docs/05-development/branching.md](docs/05-development/branching.md) | 分支策略与合并规则 | 提交 PR 前 |
 | [docs/05-development/dw-dataset.md](docs/05-development/dw-dataset.md) | 直播电商数仓表清单、口径、账号与生成参数 | 造数、比对口径 |
 | [docs/05-development/w2-delivery.md](docs/05-development/w2-delivery.md) | W2 交付：数据源接入、策略引擎、评审点复验命令 | W2 验收、交接 |
+| [docs/05-development/w3-delivery.md](docs/05-development/w3-delivery.md) | W3 交付：编排状态机、SSE 通道、Prompt 与模型、轻量召回 | W3 验收、交接 |
+| [docs/05-development/w4-acceptance.md](docs/05-development/w4-acceptance.md) | W4/P0 验收：Guard 与只读执行、安全回归、基线评测、部署回滚骨架、P1 遗留清单 | P0 阶段评审 |
 
 ## 目录
 
