@@ -49,6 +49,18 @@ def test_resolve_reads_environment_mapping() -> None:
     assert credential.password == "dev_pwd"
 
 
+def test_resolve_secret_returns_raw_bearer_token() -> None:
+    kms = LocalKms(environ={"KMS_LLM_SQL_V3": "sk-abc123"})
+    assert kms.resolve_secret("kms://llm/sql-v3") == "sk-abc123"
+
+
+def test_resolve_secret_missing_is_503() -> None:
+    kms = LocalKms(environ={})
+    with pytest.raises(ApiError) as excinfo:
+        kms.resolve_secret("kms://llm/sql-v3")
+    assert excinfo.value.status_code == 503
+
+
 def test_resolve_falls_back_to_dotenv_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`cp .env.example .env` 后就能同步，不用每次在 shell 里 export。"""
     (tmp_path / ".env").write_text("KMS_DS_LIVE_DW_RO=t2sql_ro:dev_pwd\n", encoding="utf-8")

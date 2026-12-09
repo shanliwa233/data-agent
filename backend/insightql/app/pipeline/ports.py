@@ -1,0 +1,81 @@
+"""编排器依赖端口：真实服务与测试桩件都实现同一组协议，便于单测隔离。
+
+依赖方向：`api → services → repositories/clients`；pipeline 只依赖这些端口，
+不直接碰 HTTP 请求对象，也不直接写仓储 SQL。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from app.clients.authz import DataScope
+from app.pipeline.context import QueryContext
+from app.services.executor import ExecResult
+from app.services.guard import GuardResult
+from app.services.intent import IntentResult
+from app.services.recall import RecallContext
+
+
+class AuthzPort(Protocol):
+    async def check_ask(self, sub: str, token: str) -> tuple[bool, str]:
+        """校验 `chat:ask` 权限点，返回 (是否允许, policy_hash)。"""
+
+    async def data_scope(self, sub: str, datasource_code: str, token: str) -> DataScope:
+        """取数据范围快照；失败由实现方抛 `ApiError`，不回退无过滤。"""
+
+
+class RecallPort(Protocol):
+    async def recall(self, question: str, scope: DataScope) -> RecallContext:
+        """关键词 + 注释打分召回，输出已按权限裁剪的上下文包。"""
+
+
+class IntentPort(Protocol):
+    def analyze(self, question: str, clarify_round: int) -> IntentResult:
+        """规则抽取槽位并判定是否需要澄清（同步纯函数）。"""
+
+
+@dataclass(frozen=True)
+class GeneratedSql:
+    """模型产出：SQL 正文 + 归因用的模型编码与模板版本。"""
+
+    sql: str
+    model_code: str
+    prompt_version: str
+
+
+class SqlGenPort(Protocol):
+    async def generate(self, ctx: QueryContext) -> GeneratedSql:
+        """按召回上下文与权限条件生成一条只读 SQL。"""
+
+
+class GuardPort(Protocol):
+    def check(self, sql: str) -> GuardResult:
+        """AST 校验 W3 保底集：单语句、拒绝 DDL/DML。"""
+
+
+class ExecPort(Protocol):
+    async def execute(self, ctx: QueryContext, sql: str) -> ExecResult:
+        """只读连接执行，序列化层脱敏，返回列与行。"""
+
+
+class InsightPort(Protocol):
+    def summarize(self, columns: list[str], rows: list[list[Any]]) -> list[str]:
+        """生成不超过 3 条事实结论；失败由编排器兜底，不影响表格。"""
+
+
+class AuditPort(Protocol):
+    async def record_terminal(
+        self,
+        ctx: QueryContext,
+        *,
+        status: str,
+        error_code: str | None,
+    ) -> None:
+        """终态同事务回填 `query_log` 并写 `data.query` 审计事件。"""
+
+    async def record_deny(self, ctx: QueryContext, reason: str) -> None:
+        """权限拒绝：写 `data.deny` 事件，不泄露禁用字段名。"""
+
+    async def record_blocked(self, ctx: QueryContext, rule: str) -> None:
+        """Guard 拦截：写 `sql.blocked` 事件，只带指纹与规则。"""

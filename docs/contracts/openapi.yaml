@@ -528,15 +528,19 @@ components:
     SseFrame:
       type: object
       description: 单帧摘要；逐事件的 payload 约束以 sse-events.schema.json 为准
-      required: [event, stage, elapsed_ms, payload]
+      required: [event, stage, seq, elapsed_ms, payload]
       additionalProperties: false
       properties:
         event:
           type: string
-          enum: [recall, generate, guard, execute, insight, done, error]
+          enum: [recall, generate, guard, execute, insight, done, clarify, error]
         stage:
           type: string
-          enum: [recall, generate, guard, execute, insight, done, error]
+          enum: [recall, generate, guard, execute, insight, done, clarify, error]
+        seq:
+          type: integer
+          minimum: 1
+          description: 单调递增序号，断线续传按 Last-Event-ID 回放
         elapsed_ms:
           type: integer
           minimum: 0
@@ -608,6 +612,9 @@ components:
         elapsed_ms:
           type: integer
           minimum: 0
+        sql_text:
+          type: string
+          description: 仅在持有 sql:view 权限时由前端展示；结果表本身不依赖它
         error:
           $ref: "#/components/schemas/ErrorEnvelope"
     ClarifyAnswer:

@@ -1,0 +1,433 @@
+"""问数装配服务：把端口适配器接成真实流水线，管理受理、续跑与 SSE 回放。
+
+- 受理即落 `query_log`（received），终态同事务回填并写审计 outbox；
+- 流水线在后台任务推进，POST /ask 立即返回 `query_id` 与流式地址；
+- SSE 先回放 `seq > Last-Event-ID` 的已落帧，再订阅新帧，断线不重跑流水线。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.clients.authz import AuthzClient, DataScope
+from app.clients.llm import LlmClient
+from app.core.errors import ApiError
+from app.core.kms import LocalKms
+from app.core.permissions import PERMISSION_CHAT_ASK
+from app.pipeline.context import QueryContext
+from app.pipeline.events import EventFrame, EventLog
+from app.pipeline.orchestrator import Orchestrator, Ports
+from app.pipeline.ports import GeneratedSql
+from app.repositories import datasources as ds_repo
+from app.repositories import queries as query_repo
+from app.repositories.datasources import DatasourceRow
+from app.schemas.ask import QueryResultOut
+from app.services import intent as intent_service
+from app.services.executor import ExecResult, ReadOnlyExecutor
+from app.services.guard import GuardResult
+from app.services.guard import check as guard_check
+from app.services.insight import summarize as insight_summarize
+from app.services.model_registry import ModelConfig, ModelRegistry
+from app.services.prompt_service import PromptService
+from app.services.recall import (
+    RecallContext,
+    SnapshotColumn,
+    SnapshotTable,
+)
+from app.services.recall import (
+    recall as recall_run,
+)
+
+_FENCE_REPLACEMENT = str.maketrans({"`": ""})
+
+
+def _strip_fence(text: str) -> str:
+    """去掉模型偶尔带出的 markdown 代码围栏；不改动 SQL 关键字与字面量。"""
+    cleaned = text.translate(_FENCE_REPLACEMENT).strip()
+    if cleaned.lower().startswith("sql"):
+        cleaned = cleaned[3:].strip()
+    return cleaned
+
+
+@dataclass
+class ActiveQuery:
+    ctx: QueryContext
+    orchestrator: Orchestrator
+    task: asyncio.Task[QueryContext] | None = None
+
+
+# -- 端口适配器 ------------------------------------------------------------
+
+
+class _AuthzAdapter:
+    def __init__(self, authz: AuthzClient) -> None:
+        self._authz = authz
+
+    async def check_ask(self, sub: str, token: str) -> tuple[bool, str]:
+        results, policy_hash = await self._authz.batch_check(
+            sub, [PERMISSION_CHAT_ASK], token
+        )
+        return results[0], policy_hash
+
+    async def data_scope(self, sub: str, datasource_code: str, token: str) -> DataScope:
+        return await self._authz.data_scope(sub, datasource_code, token)
+
+
+class _RecallAdapter:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def recall(self, question: str, scope: DataScope) -> RecallContext:
+        async with self._session_factory() as session:
+            datasource = await ds_repo.get_by_code(session, scope.datasource)
+            if datasource is None:
+                raise ApiError(404, "INVALID_ARGUMENT", "数据源不存在")
+            snapshot_rows = await ds_repo.load_snapshot(session, datasource.id)
+        snapshot: list[SnapshotTable] = []
+        for table in snapshot_rows.values():
+            snapshot.append(
+                SnapshotTable(
+                    name=table.table_name,
+                    comment=table.table_comment,
+                    columns=[
+                        SnapshotColumn(
+                            name=column.column_name,
+                            comment=column.column_comment,
+                            data_type=column.data_type,
+                        )
+                        for column in table.columns.values()
+                    ],
+                )
+            )
+        return recall_run(question, snapshot, scope)
+
+
+class _IntentAdapter:
+    def analyze(self, question: str, clarify_round: int) -> Any:
+        return intent_service.analyze(question, clarify_round)
+
+
+class _GeneratorAdapter:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        registry: ModelRegistry,
+        prompts: PromptService,
+        llm: LlmClient,
+    ) -> None:
+        self._session_factory = session_factory
+        self._registry = registry
+        self._prompts = prompts
+        self._llm = llm
+
+    async def generate(self, ctx: QueryContext) -> GeneratedSql:
+        if ctx.recall is None or ctx.scope is None:
+            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "召回上下文缺失")
+        model = self._registry.route(
+            ctx.recall.table_count, ctx.recall.column_count, hit_metric=False
+        )
+        variables = {
+            "question": ctx.question,
+            "dialect": "mysql",
+            "schema": ctx.recall.schema_brief(),
+            "metrics": "（未配置指标口径）",
+            "row_filter": ctx.scope.row_filter or "无额外行级条件",
+            "deny_columns": ", ".join(ctx.scope.deny_columns) or "无",
+            "examples": "（暂无所例）",
+            "history": "（首轮，无历史）",
+        }
+        rendered = await self._prompts.render("sql_generate", variables)
+        completion = await self._complete_with_fallback(model, rendered.text, ctx)
+        return GeneratedSql(
+            sql=_strip_fence(completion.text),
+            model_code=completion.model_code,
+            prompt_version=rendered.version,
+        )
+
+    async def _complete_with_fallback(
+        self, model: ModelConfig, prompt: str, ctx: QueryContext
+    ) -> Any:
+        try:
+            return await self._llm.complete(model, prompt, ctx.sub, ctx.query_id)
+        except ApiError:
+            fallback = self._registry.fallback(model)
+            if fallback is None:
+                raise
+            return await self._llm.complete(
+                fallback, prompt, ctx.sub, ctx.query_id, degraded=True
+            )
+
+
+class _GuardAdapter:
+    def check(self, sql: str) -> GuardResult:
+        return guard_check(sql)
+
+
+class _ExecAdapter:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        executor: ReadOnlyExecutor,
+    ) -> None:
+        self._session_factory = session_factory
+        self._executor = executor
+
+    async def execute(self, ctx: QueryContext, sql: str) -> ExecResult:
+        async with self._session_factory() as session:
+            datasource = await ds_repo.get_by_code(session, ctx.datasource_code or "")
+        if datasource is None:
+            raise ApiError(404, "INVALID_ARGUMENT", "数据源不存在")
+        mask_columns = dict(ctx.scope.mask_columns) if ctx.scope else {}
+        return await self._executor.execute(datasource, sql, mask_columns)
+
+
+class _InsightAdapter:
+    def summarize(self, columns: list[str], rows: list[list[Any]]) -> list[str]:
+        return insight_summarize(columns, rows)
+
+
+class _AuditAdapter:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def record_terminal(
+        self, ctx: QueryContext, *, status: str, error_code: str | None
+    ) -> None:
+        if ctx.query_log_id is None:
+            return
+        async with self._session_factory() as session:
+            await query_repo.finalize_query_log(
+                session,
+                ctx.query_log_id,
+                status=status,
+                error_code=error_code,
+                sql_text=ctx.sql_text,
+                sql_fingerprint=ctx.sql_fingerprint,
+                rows_returned=ctx.result.row_count if ctx.result else None,
+                duration_ms=ctx.elapsed_ms(),
+                step_ms=ctx.step_ms,
+                prompt_version=ctx.prompt_version,
+                model_code=ctx.model_code,
+                policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+            )
+            tables = [table.name for table in ctx.recall.tables] if ctx.recall else []
+            await query_repo.insert_audit_event(
+                session,
+                uuid.uuid4().hex,
+                {
+                    "event": "data.query",
+                    "subject": ctx.sub,
+                    "datasource": ctx.datasource_code,
+                    "tables": tables,
+                    "sql_fingerprint": ctx.sql_fingerprint,
+                    "rows_returned": ctx.result.row_count if ctx.result else 0,
+                    "policy_hash": ctx.scope.policy_hash if ctx.scope else None,
+                    "trace_id": ctx.trace_id,
+                    "status": status,
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                },
+            )
+            await session.commit()
+
+    async def record_deny(self, ctx: QueryContext, reason: str) -> None:
+        if ctx.query_log_id is not None:
+            async with self._session_factory() as session:
+                await query_repo.finalize_query_log(
+                    session,
+                    ctx.query_log_id,
+                    status="denied",
+                    error_code="AUTHZ_DENIED",
+                    sql_text=None,
+                    sql_fingerprint=None,
+                    rows_returned=None,
+                    duration_ms=ctx.elapsed_ms(),
+                    step_ms=ctx.step_ms,
+                    prompt_version=None,
+                    model_code=None,
+                    policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+                )
+                await query_repo.insert_audit_event(
+                    session,
+                    uuid.uuid4().hex,
+                    {
+                        "event": "data.deny",
+                        "subject": ctx.sub,
+                        "resource": ctx.datasource_code,
+                        "reason": reason,
+                        "policy_hash": ctx.scope.policy_hash if ctx.scope else None,
+                        "trace_id": ctx.trace_id,
+                        "occurred_at": datetime.now(UTC).isoformat(),
+                    },
+                )
+                await session.commit()
+
+    async def record_blocked(self, ctx: QueryContext, rule: str) -> None:
+        if ctx.query_log_id is None:
+            return
+        async with self._session_factory() as session:
+            await query_repo.finalize_query_log(
+                session,
+                ctx.query_log_id,
+                status="failed",
+                error_code="GUARD_BLOCK",
+                sql_text=ctx.sql_text,
+                sql_fingerprint=ctx.sql_fingerprint,
+                rows_returned=None,
+                duration_ms=ctx.elapsed_ms(),
+                step_ms=ctx.step_ms,
+                prompt_version=ctx.prompt_version,
+                model_code=ctx.model_code,
+                policy_hash=ctx.scope.policy_hash if ctx.scope else None,
+            )
+            await query_repo.insert_audit_event(
+                session,
+                uuid.uuid4().hex,
+                {
+                    "event": "sql.blocked",
+                    "subject": ctx.sub,
+                    "sql_fingerprint": ctx.sql_fingerprint,
+                    "rule": rule,
+                    "trace_id": ctx.trace_id,
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                },
+            )
+            await session.commit()
+
+
+# -- 服务 ------------------------------------------------------------------
+
+
+class AskService:
+    """问数用例集合：受理、续跑、流式回放、结果只读视图。"""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        authz: AuthzClient,
+        kms: LocalKms,
+        llm: LlmClient,
+        registry: ModelRegistry,
+    ) -> None:
+        self._session_factory = session_factory
+        self._prompts = PromptService(session_factory)
+        self._ports = Ports(
+            authz=_AuthzAdapter(authz),
+            recall=_RecallAdapter(session_factory),
+            intent=_IntentAdapter(),
+            generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm),
+            guard=_GuardAdapter(),
+            executor=_ExecAdapter(session_factory, ReadOnlyExecutor(kms)),
+            insight=_InsightAdapter(),
+            audit=_AuditAdapter(session_factory),
+        )
+        self._active: dict[str, ActiveQuery] = {}
+
+    async def resolve_datasource(self, code: str | None) -> DatasourceRow:
+        async with self._session_factory() as session:
+            if code:
+                row = await ds_repo.get_by_code(session, code)
+                if row is None:
+                    raise ApiError(404, "INVALID_ARGUMENT", "数据源不存在")
+                return row
+            rows = await ds_repo.list_datasources(session)
+        enabled = [row for row in rows if row.status == 1]
+        if not enabled:
+            raise ApiError(422, "INVALID_ARGUMENT", "暂无可问数的数据源")
+        return enabled[0]
+
+    async def ask(
+        self, sub: str, token: str, question: str, datasource_code: str | None
+    ) -> ActiveQuery:
+        datasource = await self.resolve_datasource(datasource_code)
+        query_id = uuid.uuid4().hex
+        trace_id = uuid.uuid4().hex
+        ctx = QueryContext(
+            query_id=query_id,
+            trace_id=trace_id,
+            sub=sub,
+            token=token,
+            question=question,
+            datasource_id=datasource.id,
+            datasource_code=datasource.code,
+        )
+        async with self._session_factory() as session:
+            ctx.query_log_id = await query_repo.insert_query_log(
+                session,
+                trace_id=trace_id,
+                subject_id=sub,
+                datasource_id=datasource.id,
+                question=question,
+                status="received",
+                policy_hash=None,
+            )
+            await session.commit()
+
+        orchestrator = Orchestrator(ctx, self._ports)
+        entry = ActiveQuery(ctx=ctx, orchestrator=orchestrator)
+        self._active[query_id] = entry
+        entry.task = asyncio.create_task(orchestrator.run())
+        return entry
+
+    def get(self, query_id: str) -> ActiveQuery:
+        entry = self._active.get(query_id)
+        if entry is None:
+            raise ApiError(404, "INVALID_ARGUMENT", "查询不存在或已过期")
+        return entry
+
+    async def clarify(
+        self, query_id: str, answer: str, option_id: str | None
+    ) -> ActiveQuery:
+        entry = self.get(query_id)
+        if entry.ctx.state.value != "clarify":
+            raise ApiError(409, "SEMANTIC_VERSION_CONFLICT", "当前状态不可提交澄清答案")
+        entry.task = asyncio.create_task(entry.orchestrator.resume(answer, option_id))
+        return entry
+
+    async def stream(
+        self, query_id: str, last_event_id: int
+    ) -> AsyncIterator[EventFrame]:
+        entry = self.get(query_id)
+        log: EventLog = entry.ctx.events
+        for frame in log.replay_after(last_event_id):
+            yield frame
+        if entry.ctx.state.value in {"done", "failed", "denied"}:
+            return
+        queue = log.subscribe()
+        try:
+            while True:
+                item = await queue.get()
+                if item is EventLog.CLOSE_SENTINEL:
+                    break
+                yield item  # type: ignore[misc]
+        finally:
+            log.unsubscribe(queue)
+
+    def query_result(self, query_id: str) -> QueryResultOut:
+        entry = self.get(query_id)
+        ctx = entry.ctx
+        result = ctx.result
+        error = None
+        if ctx.error_code:
+            error = {
+                "code": ctx.error_code,
+                "message": ctx.error_message or "",
+                "trace_id": ctx.trace_id,
+                "details": ctx.error_details,
+            }
+        return QueryResultOut(
+            query_id=query_id,
+            status=ctx.state.value,
+            columns=result.columns if result else [],
+            rows=result.rows if result else [],
+            row_count=result.row_count if result else 0,
+            elapsed_ms=ctx.elapsed_ms(),
+            sql_text=ctx.sql_text,
+            error=error,
+        )

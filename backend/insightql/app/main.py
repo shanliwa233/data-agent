@@ -1,7 +1,8 @@
-"""服务入口：装配中间件、路由与统一异常；W2 已接入数据源与 Schema 同步。"""
+"""服务入口：装配中间件、路由与统一异常；W3 接入问数流水线与审计 relay。"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -9,22 +10,44 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api import oauth, webhooks
+from app.api.v1 import ask as ask_api
 from app.api.v1 import datasources as datasources_api
 from app.api.v1 import me as me_api
 from app.api.v1 import stats as stats_api
+from app.clients.audit_events import AuditEventsClient
 from app.clients.authz import AuthzClient
+from app.clients.llm import LlmClient
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_sessionmaker
 from app.core.errors import ApiError, error_response
 from app.core.kms import LocalKms
 from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
+from app.repositories.models import ensure_model_seed
+from app.repositories.prompts import ensure_prompt_seed
+from app.services.ask_service import AskService
+from app.services.audit_relay import AuditRelay
 from app.services.datasources import DatasourceService
+from app.services.model_registry import ModelConfig, ModelRegistry, default_models
 from app.services.stats import StatsService
 
 logger = logging.getLogger(__name__)
+
+_RELAY_INTERVAL_S = 5
+
+
+async def _seed_defaults(
+    factory: async_sessionmaker[AsyncSession],
+    models: list[ModelConfig],
+) -> None:
+    """幂等灌入 6 个模板 v1 与两条模型注册；已有记录不覆盖。"""
+    async with factory() as session:
+        await ensure_prompt_seed(session, created_by="system")
+        await ensure_model_seed(session, models)
+        await session.commit()
 
 
 def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = None) -> FastAPI:
@@ -32,18 +55,52 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """启动装配连接池与鉴权客户端；关闭时按序释放，避免连接泄漏。"""
+        """启动装配连接池、鉴权客户端与问数服务；关闭时按序释放，避免连接泄漏。"""
         engine = build_engine(resolved)
         app.state.engine = engine
         app.state.sessionmaker = build_sessionmaker(engine)
         authz = AuthzClient(resolved)
         app.state.authz = authz
-        app.state.datasource_service = DatasourceService(app.state.sessionmaker, LocalKms())
+        kms = LocalKms()
+        app.state.datasource_service = DatasourceService(app.state.sessionmaker, kms)
         app.state.stats_service = StatsService(app.state.sessionmaker)
+
+        registry_models = default_models(
+            base_url=resolved.llm_base_url,
+            provider=resolved.llm_provider,
+            primary_model=resolved.llm_primary_model,
+            lite_model=resolved.llm_lite_model,
+        )
+        registry = ModelRegistry(registry_models)
+        llm = LlmClient(kms=kms, default_base_url=resolved.llm_base_url)
+        app.state.ask_service = AskService(
+            app.state.sessionmaker, authz, kms, llm, registry
+        )
+        audit_client = AuditEventsClient(resolved.authz_api)
+        relay = AuditRelay(app.state.sessionmaker, audit_client)
+        app.state.audit_relay = relay
+
+        try:
+            await _seed_defaults(app.state.sessionmaker, registry_models)
+        except Exception:
+            logger.warning("prompt/model seed skipped", extra={"event": "seed.skipped"})
+
+        async def relay_loop() -> None:
+            while True:
+                await asyncio.sleep(_RELAY_INTERVAL_S)
+                try:
+                    await relay.drain_once()
+                except Exception:
+                    logger.warning("audit relay drain failed", extra={"event": "relay.error"})
+
+        relay_task = asyncio.create_task(relay_loop())
         logger.info("insightql 依赖装配完成", extra={"event": "app.startup"})
         try:
             yield
         finally:
+            relay_task.cancel()
+            await llm.aclose()
+            await audit_client.aclose()
             await authz.aclose()
             await engine.dispose()
 
@@ -72,6 +129,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
 
     app.include_router(oauth.router)
     app.include_router(datasources_api.router)
+    app.include_router(ask_api.router)
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
     app.include_router(webhooks.router)

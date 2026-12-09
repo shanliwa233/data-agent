@@ -9,6 +9,7 @@ from fastapi import Request
 from app.clients.authz import AuthzClient
 from app.core.errors import ApiError
 from app.core.middleware import AuthContext
+from app.services.ask_service import AskService
 from app.services.datasources import DatasourceService
 
 
@@ -30,6 +31,13 @@ def get_datasource_service(request: Request) -> DatasourceService:
     service: DatasourceService | None = getattr(request.app.state, "datasource_service", None)
     if service is None:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据源服务未初始化")
+    return service
+
+
+def get_ask_service(request: Request) -> AskService:
+    service: AskService | None = getattr(request.app.state, "ask_service", None)
+    if service is None:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE", "问数服务未初始化")
     return service
 
 

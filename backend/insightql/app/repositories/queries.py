@@ -1,0 +1,186 @@
+"""问数记录与审计 outbox 仓储：只在本层写 SQL（AGENTS §2 依赖方向）。
+
+`query_log` 与 `audit_outbox` 必须在**同一事务**写入（红线 8 / C-06）；
+outbox 只允许 INSERT 与 relay 的状态推进，禁止 UPDATE/DELETE 审计原始事件。
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, cast
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+@dataclass(frozen=True)
+class OutboxRow:
+    id: int
+    event_id: str
+    payload: dict[str, Any]
+    retry: int
+    created_at: datetime
+
+
+async def insert_query_log(
+    session: AsyncSession,
+    *,
+    trace_id: str,
+    subject_id: str,
+    datasource_id: int,
+    question: str,
+    status: str,
+    policy_hash: str | None,
+) -> int:
+    """受理即落一行 `received`；终态再回填 SQL、耗时、行数与成本。"""
+    result = await session.execute(
+        text(
+            """
+            INSERT INTO t2sql.query_log (
+                trace_id, subject_id, datasource_id, question, status, policy_hash
+            ) VALUES (
+                :trace_id, :subject_id, :datasource_id, :question, :status, :policy_hash
+            )
+            RETURNING id
+            """
+        ),
+        {
+            "trace_id": trace_id,
+            "subject_id": subject_id,
+            "datasource_id": datasource_id,
+            "question": question,
+            "status": status,
+            "policy_hash": policy_hash,
+        },
+    )
+    return int(result.scalar_one())
+
+
+async def insert_audit_event(
+    session: AsyncSession, event_id: str, payload: dict[str, Any]
+) -> None:
+    """与业务变更同事务写 outbox；event_id 唯一，认证中心按此幂等。"""
+    await session.execute(
+        text(
+            """
+            INSERT INTO t2sql.audit_outbox (event_id, payload, status)
+            VALUES (:event_id, CAST(:payload AS jsonb), 'pending')
+            ON CONFLICT (event_id) DO NOTHING
+            """
+        ),
+        {"event_id": event_id, "payload": json.dumps(payload, ensure_ascii=False)},
+    )
+
+
+async def finalize_query_log(
+    session: AsyncSession,
+    query_id: int,
+    *,
+    status: str,
+    error_code: str | None,
+    sql_text: str | None,
+    sql_fingerprint: str | None,
+    rows_returned: int | None,
+    duration_ms: int | None,
+    step_ms: dict[str, int],
+    prompt_version: str | None,
+    model_code: str | None,
+    policy_hash: str | None,
+) -> None:
+    """终态回填；不覆盖受理行的主体与问题原文。"""
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.query_log
+            SET status = :status,
+                error_code = :error_code,
+                sql_text = :sql_text,
+                sql_fingerprint = :sql_fingerprint,
+                rows_returned = :rows_returned,
+                duration_ms = :duration_ms,
+                step_ms = CAST(:step_ms AS jsonb),
+                prompt_version = :prompt_version,
+                model_code = :model_code,
+                policy_hash = :policy_hash
+            WHERE id = :query_id
+            """
+        ),
+        {
+            "query_id": query_id,
+            "status": status,
+            "error_code": error_code,
+            "sql_text": sql_text,
+            "sql_fingerprint": sql_fingerprint,
+            "rows_returned": rows_returned,
+            "duration_ms": duration_ms,
+            "step_ms": json.dumps(step_ms, ensure_ascii=False),
+            "prompt_version": prompt_version,
+            "model_code": model_code,
+            "policy_hash": policy_hash,
+        },
+    )
+
+
+async def list_pending_outbox(
+    session: AsyncSession, limit: int = 50
+) -> list[OutboxRow]:
+    """取待投递事件；按创建时间先到先投，dead 不回流。"""
+    result = await session.execute(
+        text(
+            """
+            SELECT id, event_id, payload, retry, created_at
+            FROM t2sql.audit_outbox
+            WHERE status = 'pending'
+            ORDER BY created_at ASC
+            LIMIT :limit
+            """
+        ),
+        {"limit": limit},
+    )
+    rows: list[OutboxRow] = []
+    for row in result.fetchall():
+        mapping = cast(dict[str, Any], dict(row._mapping))
+        payload = mapping["payload"]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        rows.append(
+            OutboxRow(
+                id=int(mapping["id"]),
+                event_id=str(mapping["event_id"]),
+                payload=cast(dict[str, Any], payload),
+                retry=int(mapping["retry"]),
+                created_at=mapping["created_at"],
+            )
+        )
+    return rows
+
+
+async def mark_outbox_sent(session: AsyncSession, event_id: str) -> None:
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.audit_outbox
+            SET status = 'sent', relayed_at = now()
+            WHERE event_id = :event_id
+            """
+        ),
+        {"event_id": event_id},
+    )
+
+
+async def mark_outbox_retry(
+    session: AsyncSession, event_id: str, retry: int, dead: bool
+) -> None:
+    status = "dead" if dead else "pending"
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.audit_outbox
+            SET status = :status, retry = :retry
+            WHERE event_id = :event_id
+            """
+        ),
+        {"event_id": event_id, "status": status, "retry": retry},
+    )

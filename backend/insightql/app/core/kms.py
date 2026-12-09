@@ -90,3 +90,14 @@ class LocalKms:
         if not raw:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据源凭据不可用，请检查 KMS 配置")
         return parse_secret(raw)
+
+    def resolve_secret(self, ref: str) -> str:
+        """解析单个 Bearer 密钥（LLM API Key）：原文即令牌，不拆 `用户:口令`。
+
+        缺失即 503，不回退空串；调用方负责把它放进 Authorization 头，不写日志。
+        """
+        key = ref_to_env_key(ref)
+        raw = self._read(key)
+        if not raw:
+            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型 API Key 不可用，请检查 KMS 配置")
+        return raw.strip()

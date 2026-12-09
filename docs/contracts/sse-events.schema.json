@@ -10,6 +10,7 @@
     { "$ref": "#/$defs/executeFrame" },
     { "$ref": "#/$defs/insightFrame" },
     { "$ref": "#/$defs/doneFrame" },
+    { "$ref": "#/$defs/clarifyFrame" },
     { "$ref": "#/$defs/errorFrame" }
   ],
   "$defs": {
@@ -20,15 +21,16 @@
     },
     "stage": {
       "type": "string",
-      "enum": ["recall", "generate", "guard", "execute", "insight", "done", "error"]
+      "enum": ["recall", "generate", "guard", "execute", "insight", "done", "clarify", "error"]
     },
     "base": {
       "type": "object",
-      "required": ["event", "stage", "elapsed_ms", "payload"],
+      "required": ["event", "stage", "seq", "elapsed_ms", "payload"],
       "additionalProperties": false,
       "properties": {
         "event": { "type": "string" },
         "stage": { "$ref": "#/$defs/stage" },
+        "seq": { "type": "integer", "minimum": 1, "description": "单调递增序号，断线续传按 Last-Event-ID 回放" },
         "elapsed_ms": { "$ref": "#/$defs/elapsedMs" },
         "payload": { "type": "object" }
       }
@@ -154,6 +156,27 @@
                   }
                 },
                 "truncated": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "clarifyFrame": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "properties": {
+            "event": { "const": "clarify" },
+            "payload": {
+              "type": "object",
+              "required": ["question", "options", "missing", "round"],
+              "additionalProperties": false,
+              "properties": {
+                "question": { "type": "string" },
+                "options": { "type": "array", "items": { "type": "string" } },
+                "missing": { "type": "array", "items": { "type": "string" } },
+                "round": { "type": "integer", "minimum": 1 }
               }
             }
           }
