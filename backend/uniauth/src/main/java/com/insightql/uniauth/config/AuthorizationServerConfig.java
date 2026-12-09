@@ -16,8 +16,10 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -65,6 +67,7 @@ public class AuthorizationServerConfig {
                         new LoginUrlAuthenticationEntryPoint("/login"), new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 .apply(authorizationServerConfigurer);
+
         // SAS 1.5 起 OIDC 需显式开启，否则带 openid scope 的请求会被拒绝。
         authorizationServerConfigurer.oidc(oidc -> oidc.userInfoEndpoint(userInfo -> userInfo
                 .userInfoMapper(context -> {
@@ -85,6 +88,18 @@ public class AuthorizationServerConfig {
                     return new OidcUserInfo(claimsOut);
                 })));
         return http.build();
+    }
+
+    /**
+     * 容器级前置过滤器：只拦 /oauth/authorize，必须在 Spring Security 授权端点之前执行。
+     * 排在 TraceIdFilter 之后，保证错误响应能带同一个 trace_id。
+     */
+    @Bean
+    public FilterRegistrationBean<PkceRequiredFilter> pkceRequiredFilterRegistration() {
+        FilterRegistrationBean<PkceRequiredFilter> registration = new FilterRegistrationBean<>(new PkceRequiredFilter());
+        registration.addUrlPatterns("/oauth/authorize");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        return registration;
     }
 
     @Bean
