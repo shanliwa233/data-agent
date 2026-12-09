@@ -13,7 +13,7 @@
 | [docs/03-系统架构设计.md](docs/03-系统架构设计.md) | 架构决策、分层视图、调用链、接口契约、技术栈、部署拓扑与机器清单、容量、可观测与审计、容灾 | 部署、评审、排障 |
 | [docs/04-开发计划/](docs/04-开发计划/) | P0 最小闭环、WBS、W1–W4 任务与 DoD | 排期、验收 |
 | [docs/contracts/](docs/contracts/) | OpenAPI 草案、SSE 帧 Schema、错误码、契约冻结记录 | 前后端联调、契约测试 |
-| [docs/eval/](docs/eval/) | 50 题模板、30 题初版、标准 SQL、口径疑问清单 | 评测、出题、口径对齐 |
+| [docs/eval/](docs/eval/) | 50 题题库、标准 SQL、口径疑问清单 | 评测、出题、口径对齐 |
 | [docs/05-development/branching.md](docs/05-development/branching.md) | 分支策略与合并规则 | 提交 PR 前 |
 | [docs/05-development/dw-dataset.md](docs/05-development/dw-dataset.md) | 直播电商数仓表清单、口径、账号与生成参数 | 造数、比对口径 |
 | [docs/05-development/w2-delivery.md](docs/05-development/w2-delivery.md) | W2 交付：数据源接入、策略引擎、评审点复验命令 | W2 验收、交接 |
@@ -46,7 +46,8 @@ text2sql/
 
 ```bash
 cp .env.example .env                       # 本地默认口令，勿用于生产
-docker compose up -d --wait                # PG 17 ×2、Redis 7.4 ×2、MinIO、Nginx
+# 全容器方式：docker compose up -d --wait 同时构建并起业务镜像（insightql / uniauth / console）与有状态依赖
+docker compose up -d --wait                # PG 17 ×2、Redis 7.4 ×2、MinIO、Nginx、业务容器
 
 # 1) 认证库：Flyway 建 13 张表，再灌种子（1 超管 / 2 角色 / 1 应用 / 11 权限点）
 cd backend/uniauth && ./mvnw -q flyway:migrate && cd ../..

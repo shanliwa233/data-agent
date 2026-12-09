@@ -1572,7 +1572,7 @@ page('app/models', {
     +   modelItem('insight-sql-v3-lite','SQL 生成 · 轻量','生产','g',false)
     +   modelItem('bge-m3','Embedding','生产','g',false)
     +   modelItem('bge-reranker','重排','生产','g',false)
-    +   modelItem('qwen2.5-coder-32b','SQL 备选','评测中','y',false)
+    +   modelItem('online-coder-fallback','SQL 备选','评测中','y',false)
     +   modelItem('gpt-4o-mini','外网兜底','已禁用','n',false)
     +   '<div class="sep"></div>'
     +   '<div class="xs muted" style="padding:0 6px;line-height:1.7">Endpoint 与 Key 只存 KMS 引用；页面、日志、Prompt 上下文里都不出现明文。</div>'
@@ -1580,7 +1580,7 @@ page('app/models', {
     + '<div>'
     +   '<div class="card" style="padding:14px 16px">'
     +     '<div class="row wrap"><div><div class="b" style="font-size:14px">insight-sql-v3</div>'
-    +     '<div class="xs muted mono">vllm · qwen2.5-coder-32b-instruct · 内网推理</div></div>'
+    +     '<div class="xs muted mono">在线厂商 · 在线主模型 · OpenAI 兼容 API</div></div>'
     +     '<div class="spacer"></div><span class="tag g">生产</span><span class="tag">主模型</span>'
     +     '<button class="btn sm">健康检查</button><button class="btn sm pri">保存</button></div>'
     +     '<div class="row wrap" style="gap:16px;margin-top:10px">'
@@ -1594,9 +1594,9 @@ page('app/models', {
     +   '<div class="card" style="padding:13px 16px">'
     +     '<div class="b sm">连接与部署</div>'
     +     '<div style="margin-top:8px">'
-    +     kv('供应商','自建 vLLM')
-    +     kv('Endpoint','http://vllm-sql:8000/v1')
-    +     kv('模型名','qwen2.5-coder-32b-instruct')
+    +     kv('供应商','在线厂商 API')
+    +     kv('Endpoint','https://<厂商域名>/compatible-mode/v1')
+    +     kv('模型名','在线主模型名')
     +     kv('上下文窗口','32,768 tokens')
     +     kv('并发 / 队列','64 / 200')
     +     kv('超时 / 重试','30s / 2 次')
@@ -1934,7 +1934,7 @@ function archSvg(){
   s += arrow(420,142,420,160);
 
   /* 平台服务 */
-  s += band(16,160,800,300,'Text2SQL 平台服务（K8s · 独立部署）');
+  s += band(16,160,800,300,'Text2SQL 平台服务（Compose · 独立部署）');
   s += box(28,182,176,56,'BFF / 会话服务','多轮上下文 · 澄清追问',"#fff","#e2e8f0");
   s += box(212,182,376,56,'问数编排 Orchestrator','流水线编排 · 重试 / 降级 · 流式返回',"#eef2ff","#c7d2fe");
   s += box(596,182,208,56,'语义模型服务','MDL 解析 · 指标口径 · Join 路径',"#fff","#e2e8f0");
@@ -1994,7 +1994,7 @@ function archSvg(){
   s += box(844,538,268,40,'Embedding + Rerank','bge-m3 · bge-reranker',"#fff","#ede9fe");
   s += box(844,578,268,40,'模型配置中心','供应商 · 并发 · 单价 · 灰度',"#f5f3ff","#ddd6fe");
   s += box(844,618,268,40,'Prompt 模板库','版本 · 变量白名单 · 门禁',"#f5f3ff","#ddd6fe");
-  s += '<text x="844" y="670" font-size="8.5" fill="#64748b">vLLM 内网推理 · 配置与模板热更新 · 不训练不落库</text>';
+  s += '<text x="844" y="670" font-size="8.5" fill="#64748b">在线厂商 LLM API · 配置与模板热更新 · 不训练不落库</text>';
   s += arrow(830,536,812,300,'#8b5cf6',true);
 
   /* 可观测与审计（第三套基础设施） */
@@ -2057,7 +2057,7 @@ page('app/arch', {
 /* ================= 技术栈与部署 ================= */
 page('app/deploy', {
   title:'技术栈与部署',
-  sub:'stable 版本线 · 双系统独立部署 · 30 台生产节点按 8,000 问 / 日推导',
+  sub:'stable 版本线 · 双系统独立部署 · Docker Compose 编排，按 8,000 问 / 日推导',
   body: function(){
     function mach(n, spec, svc, c){
       return '<div style="flex:1 1 168px;max-width:330px;min-width:162px;background:#fff;border:1px solid #e6e9ef;border-left:3px solid '+c+';border-radius:8px;padding:8px 10px">'
@@ -2079,27 +2079,26 @@ page('app/deploy', {
     var s = '';
 
     s += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:12px">'
-      + kpi('30 台','生产节点','2 张 L20 · 全自建中间件')
+      + kpi('Compose','部署编排','在线 LLM API · 自建中间件')
       + kpi('8,000','日问数','1,000 账号 · 日活 400')
       + kpi('3 QPS','峰值','并发 18，规划 27')
-      + kpi('6 / 11 / 30','三档台数','演示 / 托管中间件 / 全自建')
+      + kpi('POC / 生产 / 托管','三档部署','演示合并 / Compose 主备 / 中间件云托管')
       + '</div>';
 
     /* 拓扑 */
     s += '<div class="card" style="margin-top:14px;padding:15px 16px 16px">'
       + '<div class="row wrap" style="margin-bottom:12px"><div><div class="b">部署拓扑</div>'
       + '<div class="xs muted" style="margin-top:2px">五个子网 · 只经 443 对外 · 观测区单向收数据</div></div>'
-      + '<div class="spacer"></div><span class="tag n">物理机 / 云主机</span><span class="tag n">K8s 1.32</span><span class="tag n">单机 docker 中间件</span></div>';
+      + '<div class="spacer"></div><span class="tag n">物理机 / 云主机</span><span class="tag n">Docker Compose 2.x</span><span class="tag n">单机合并部署 POC</span></div>';
 
     s += zone('接入区 · DMZ','10.10.0.0/24','#0284c7',
         mach('cloud-slb','云 SLB 或 VIP :443','HTTPS 终结 · 健康检查 · 证书','#94a3b8')
       + mach('edge-01 / edge-02','4C8G · 100G ×2','Nginx 1.28 + APISIX 3.11<br/>:8080 → 平台 / :8081 → 认证','#0ea5e9'));
     s += arrow('/api 与页面请求，网关做 JWT 预校验与限流');
 
-    s += zone('Text2SQL 生产集群 · K8s','10.20.0.0/24','#4f46e5',
-        mach('k8s-master-01~03','4C8G · 100G ×3','apiserver · etcd · scheduler · controller','#64748b')
-      + mach('app-node-01 / 02','8C16G · 200G ×2','BFF×3 · Orchestrator×3 · RAG×2 · Guard×2 · Worker×2 · Ingress','#6366f1')
-      + mach('gpu-node-01 / 02','16C64G · 1T + L20 48G ×2','vLLM 0.8 · 32B-AWQ 主模型 · 7B 分时复用','#7c3aed'));
+    s += zone('Text2SQL 应用区 · Docker Compose','10.20.0.0/24','#4f46e5',
+        mach('app-node-01 / 02','8C16G · 200G ×2','BFF · Orchestrator · RAG · Guard · Worker · Web 静态','#6366f1')
+      + mach('online-llm','外部在线服务','在线厂商 LLM API（OpenAI 兼容），不在本项目托管','#7c3aed'));
     s += arrow('只读账号 + 连接池，跨子网走白名单端口');
 
     s += zone('数据区','10.30.0.0/24','#0f766e',
@@ -2123,10 +2122,8 @@ page('app/deploy', {
 
     /* 机器清单 */
     var rows = [
-      ['A 接入','2','4C8G · 100G','Nginx 1.28 + APISIX 3.11 + etcd','前置云 SLB / keepalived VIP，双活'],
-      ['B 控制面','3','4C8G · 100G','kube-apiserver、etcd、scheduler、controller-manager','etcd 与 master 混部，奇数台保仲裁'],
-      ['C 应用节点','2','8C16G · 200G','BFF×3、Orchestrator×3、RAG×2、Guard×2、Worker×2、Ingress','全无状态，各服务 HPA 上限 4 副本'],
-      ['D GPU 推理','2','16C64G · 1T + 1×L20 48G','vLLM 0.8：32B-AWQ 主模型、7B 分时复用','单卡权重约 21G，余量给 KV cache'],
+      ['A 接入','2','4C8G · 100G','Nginx 1.28 + APISIX 3.11','前置云 SLB / keepalived VIP，双活'],
+      ['C 应用','2','8C16G · 200G','BFF、Orchestrator、RAG、Guard、Worker、Web 静态（Compose 容器）','全无状态，副本数按负载调整'],
       ['E 元数据库','2','8C32G · 500G SSD','PostgreSQL 17 主备','元数据、语义层、query_log、审计分区、outbox'],
       ['F 缓存','2','4C16G · 100G','Redis 7.4 + Sentinel','会话、结果缓存、权限点缓存 60s、Celery broker'],
       ['G 事件总线','3','4C8G · 200G','Kafka 3.9 KRaft','3 副本，min.insync.replicas=2'],
@@ -2134,17 +2131,17 @@ page('app/deploy', {
       ['I 对象存储','4','4C8G · 2T HDD','MinIO 纠删码 2+2','导出、样例、Loki 块、Langfuse 对象、审计归档'],
       ['J 认证中心','2','4C8G · 100G','UniAuth（Spring Authorization Server）双活','令牌签发不依赖会话粘性'],
       ['K 认证库','2','4C8G · 200G','PostgreSQL 17 独立实例主备','与业务库物理隔离，独立备份策略'],
-      ['L 观测','2','8C16G · 500G','Collector、Tempo、Prometheus、Loki、Grafana、Langfuse','独立节点池，不与业务争抢'],
+      ['L 观测','2','8C16G · 500G','Collector、Tempo、Prometheus、Loki、Grafana、Langfuse','独立 Compose 项目与主机，不与业务争抢'],
       ['M 链路明细','2','8C32G · 1T','ClickHouse 24 副本','Langfuse span 明细 + 审计分析副本']
     ];
     s += '<div class="card" style="margin-top:14px">'
-      + '<div class="row" style="padding:14px 16px 6px"><div class="b">机器清单（全自建 30 台）</div><div class="spacer"></div><span class="xs muted">台数来自隔离要求，不是算力需要</span></div>'
+      + '<div class="row" style="padding:14px 16px 6px"><div class="b">部署单元（Docker Compose 编排）</div><div class="spacer"></div><span class="xs muted">应用与中间件均由 Compose 编排，LLM 走在线厂商 API</span></div>'
       + '<table class="t"><thead><tr><th>组</th><th>台数</th><th>单台规格</th><th>部署的服务</th><th>说明</th></tr></thead><tbody>';
     rows.forEach(function(r){
       s += '<tr><td class="sm b">'+r[0]+'</td><td class="sm">'+r[1]+'</td><td class="mono xs" style="color:#334155">'+r[2]+'</td><td class="sm">'+r[3]+'</td><td class="xs muted">'+r[4]+'</td></tr>';
     });
     s += '</tbody></table>'
-      + '<div class="tblbar" style="margin-top:10px">合计 30 台、GPU 2 张。真正吃资源的是 vLLM 显存与 PG 写放大；CPU 侧在峰值 3 QPS 下各级服务都不足 30% 利用率。</div>'
+      + '<div class="tblbar" style="margin-top:10px">应用负载不是算力瓶颈（峰值 3 QPS）；LLM 算力由在线厂商 API 提供，本项目不准备 GPU 节点。CPU 侧在峰值 3 QPS 下各级服务都不足 30% 利用率。</div>'
       + '</div>';
 
     /* 容量与三档 */
@@ -2197,8 +2194,7 @@ page('app/deploy', {
       ['Python','Jinja2','3.1.x（StrictUndefined）','Prompt 渲染，白名单外变量直接抛错'],
       ['Python','LangGraph / Celery','0.2.x / 5.4.x','六步状态机；评测与导出异步任务'],
       ['Python','pymilvus / FlagEmbedding','2.5.x / 1.3.x','向量检索；bge-m3 与 reranker 本地推理'],
-      ['推理','vLLM','0.8.x','OpenAI 兼容 server，continuous batching、AWQ'],
-      ['推理','Qwen2.5-Coder-32B / 7B','Instruct · AWQ 4bit','主模型与轻量降级模型'],
+      ['在线 LLM','厂商 API（OpenAI 兼容）','—','不自建推理节点；主/轻量模型名、base_url、Key 引用由配置注入'],
       ['数据','PostgreSQL','17.x','元数据、语义层、query_log、审计分区、outbox'],
       ['数据','Redis','7.4.x','会话、结果缓存、权限点 60s、Celery broker、限流'],
       ['数据','Kafka','3.9.x（KRaft）','事件流、审计流、评测任务'],
@@ -2210,11 +2206,11 @@ page('app/deploy', {
       ['可观测','OTel Collector / SDK','0.11x.x / 1.2x','唯一接收端；四路 exporter'],
       ['可观测','Langfuse / Tempo','3.x / 2.7.x','LLM span 与成本；APM 后端'],
       ['可观测','Prometheus / Loki / Grafana','3.x / 3.4.x / 12.x','指标 15 天；日志 14 天；看板与告警'],
-      ['交付','Kubernetes / containerd','1.32.x / 2.0.x','容器编排'],
-      ['交付','Helm / Harbor / Argo CD','3.16.x / 2.13.x / 2.13.x','打包、镜像仓库、GitOps 发布']
+      ['交付','Docker Compose','2.x','开发 / POC / 小规模生产统一编排，业务容器与有状态依赖同套 compose 文件起'],
+      ['交付','镜像仓库','—','业务服务镜像推送内部仓库；docker compose build 可复现构建']
     ];
     s += '<div class="card" style="margin-top:14px">'
-      + '<div class="row" style="padding:14px 16px 6px"><div class="b">技术栈清单</div><div class="spacer"></div><span class="xs muted">只取 stable / LTS 线，patch 由 lockfile 与 Helm values 锁定</span></div>'
+      + '<div class="row" style="padding:14px 16px 6px"><div class="b">技术栈清单</div><div class="spacer"></div><span class="xs muted">只取 stable / LTS 线，patch 由 lockfile、Maven BOM 与镜像 tag 锁定</span></div>'
       + '<table class="t"><thead><tr><th style="width:70px">层</th><th style="width:230px">组件</th><th style="width:190px">版本</th><th>用途</th></tr></thead><tbody>';
     var last = '';
     stack.forEach(function(r){

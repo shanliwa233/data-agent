@@ -21,7 +21,7 @@
 | LangGraph | 0.2.x | 七步流水线状态机（与 7 个 span 对齐） |
 | pymilvus | 2.5.x | Schema / 样例 / 值三级检索 |
 | FlagEmbedding | 1.3.x | bge-m3 + bge-reranker |
-| openai SDK | 1.x | 访问 vLLM 的 OpenAI 兼容接口 |
+| openai SDK | 1.x | 访问在线厂商 LLM 的 OpenAI 兼容接口（不自建推理节点） |
 | Celery | 5.4.x | 评测、导出、订阅推送 |
 | structlog | 24.x | JSON 日志 |
 | OTel SDK | 1.2x | trace / metric / log |
@@ -80,7 +80,7 @@ AUTHZ_CACHE_TTL=60
 DATABASE_URL=postgresql+asyncpg://...
 REDIS_URL=redis://...
 MILVUS_URI=...
-LLM_BASE_URL=http://vllm:8000/v1
+LLM_BASE_URL=https://<在线厂商域名>/compatible-mode/v1
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 ```
 

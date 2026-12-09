@@ -197,12 +197,20 @@ docker compose up -d --wait mysql-dw && make dw-data
 
 # 1. 认证中心（8081，JDK 21 + Spring Boot 3.5 + Spring Authorization Server，Maven）
 #    种子数据含 1 个超管、2 个角色、1 个应用 insightql_web
+#    JAVA_HOME 必须指向 JDK 21（以 JAVA_HOME 为准，不看 PATH 上的 java），否则 mvnw 报「不支持发行版本 21」
 cd backend/uniauth && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
 
 # 2. 问数服务（8080，Python 3.12 + FastAPI）
 uvicorn insightql.main:app --port 8080
 
-# 3. 浏览器访问 http://localhost:8080 → 302 到 8081 登录 → 回调换 token → 回业务页
+# 3. 管理台（5174）：Vite 把 /api /login /logout /oauth /css 代理到 8081，浏览器视角同源
+cd frontend && pnpm --filter @insightql/admin dev
+
+# 4. 浏览器访问 http://localhost:8080 → 302 到 8081 登录 → 回调换 token → 回业务页
+#    管理台访问 http://localhost:5174，同样走 8081 登录
+#
+# 全容器方式（可选）：`docker compose up -d --wait` 同时构建并起业务镜像与有状态依赖。
+# 在线 LLM 的 base_url / 模型名 / Key 引用由 `backend/insightql/.env` 注入，仓库与日志不写明文。
 ```
 
 验证集成是否真的生效，用最快的办法：在认证中心把某用户的 `region` 策略从「华东」改成「华南」，业务侧 60s 内下一次提问的 `WHERE` 条件必须随之变化。没变就是缓存或订阅没接对。
