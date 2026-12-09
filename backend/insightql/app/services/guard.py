@@ -118,6 +118,16 @@ def _referenced_columns(statement: exp.Expression) -> list[exp.Column]:
     return [node for node in statement.walk() if isinstance(node, exp.Column)]
 
 
+def _projection_aliases(statement: exp.Expression) -> set[str]:
+    """收集 SELECT 投影里的输出别名；ORDER BY 可引用这些别名，不按来源列白名单校验。"""
+    aliases: set[str] = set()
+    for select in (n for n in statement.walk() if isinstance(n, exp.Select)):
+        for proj in select.expressions:
+            if isinstance(proj, exp.Alias):
+                aliases.add(proj.alias_or_name)
+    return aliases
+
+
 def _check_tables(statement: exp.Expression, ctx: GuardContext) -> str | None:
     for table in _physical_tables(statement):
         db = (table.db or "").lower()
@@ -129,8 +139,11 @@ def _check_tables(statement: exp.Expression, ctx: GuardContext) -> str | None:
 
 
 def _check_columns(statement: exp.Expression, ctx: GuardContext) -> str | None:
+    aliases = _projection_aliases(statement)
     for column in _referenced_columns(statement):
         name = column.name
+        if name in aliases:
+            continue
         if name in ctx.deny_column_set:
             return "DENY_COLUMN"
         if name not in ctx.allowed_column_set:
@@ -139,7 +152,13 @@ def _check_columns(statement: exp.Expression, ctx: GuardContext) -> str | None:
 
 
 def _has_star(statement: exp.Expression) -> bool:
-    return any(isinstance(node, exp.Star) for node in statement.walk())
+    """存在裸星号即拒绝；`COUNT(*)` 里的星号是聚合计数，不属于列通配。"""
+    for node in (n for n in statement.walk() if isinstance(n, exp.Star)):
+        parent = node.parent
+        if isinstance(parent, exp.Count):
+            continue
+        return True
+    return False
 
 
 def _attach_row_filter(statement: exp.Select, predicate: exp.Expression) -> None:
