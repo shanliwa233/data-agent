@@ -332,3 +332,6 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 .idea/
 
+
+# 认证中心签名私钥（运行时生成，KMS 托管前不入库）
+backend/uniauth/data/

@@ -40,6 +40,11 @@ uniauth:
   authz:
     # 权限缓存 TTL 硬上限 60s：配置写大也按 60s 走（红线 12）
     cache-ttl-seconds: ${AUTHZ_CACHE_TTL:60}
+  jwks:
+    # 私钥落盘：重启不换钥；到期生成新 kid，旧 kid 至少保留 overlap-hours
+    path: ${JWKS_PATH:./data/jwks.json}
+    rotation-hours: ${JWKS_ROTATION_HOURS:24}
+    overlap-hours: ${JWKS_OVERLAP_HOURS:48}
   webhook:
     platform-url: ${PLATFORM_WEBHOOK_URL:http://localhost:8080/webhooks}
     token: ${WEBHOOK_TOKEN:dev-webhook-token}

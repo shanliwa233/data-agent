@@ -35,7 +35,8 @@ public class DefaultSecurityConfig {
             JsonAuthenticationEntryPoint entryPoint) throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/", "/login", "/error", "/css/**", "/favicon.ico").permitAll()
+                        .requestMatchers("/", "/login", "/error", "/css/**", "/favicon.ico",
+                                "/.well-known/**").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(formLogin -> formLogin
                         .loginPage("/login")

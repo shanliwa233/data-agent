@@ -1,0 +1,32 @@
+{
+  "target": "http://localhost:8081",
+  "checks": {
+    "discovery": {
+      "passed": true,
+      "status": 200
+    },
+    "jwks": {
+      "passed": true,
+      "status": 200,
+      "key_count": 1
+    },
+    "pkce_required": {
+      "passed": true,
+      "status": 400
+    },
+    "authorization_code": {
+      "passed": true,
+      "status": 200
+    },
+    "userinfo": {
+      "passed": true,
+      "status": 200,
+      "sub": "sub_10002"
+    },
+    "introspect": {
+      "passed": true,
+      "status": 200
+    }
+  },
+  "passed": true
+}
