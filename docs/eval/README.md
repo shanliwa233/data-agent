@@ -7,7 +7,9 @@
 | 文件 | 用途 |
 | --- | --- |
 | `question-bank-template.csv` | 50 题模板，`Q001`–`Q050`，字段与 `eval_case` 对齐，默认 `enabled=false` |
-| `questions-v0.1.csv` | 30 题初版，覆盖 §12.4.2 八指标与常用维度/场次/商品/漏斗/环比 |
+| `questions-v0.1.csv` | 50 题，覆盖 §12.4.2 八指标与常用维度/场次/商品/漏斗/环比 |
+| `w6-recall-set.csv` | W6 召回评测 100 题：复用上述 50 题（派生列已剔除）+ 50 道维度/指标题，含 3 道值命中题 |
+| `w6-recall-baseline.json` / `.md` | W6 召回基线：选表/选列/值命中、置信度、延迟与未命中归因 |
 | `sql-standard.md` | 方言、只读、LIMIT、日期窗、结果比对、维护流程 |
 | `caliber-questions.md` | 15 条口径疑问，已裁定的写结论，未裁定的标「待确认」 |
 
@@ -28,6 +30,17 @@
 - 漏斗/环比：Q026–Q030（六层漏斗、7 日转化、类目退款金额、7 日环比、周同比）。
 
 难度分布：1 档 12 题、2 档 14 题、3 档 4 题。
+
+## 召回评测字段
+
+`w6-recall-set.csv` 用另一套字段，不执行 SQL：
+
+`id,question,expected_tables,expected_columns,expected_value,difficulty,scene,notes`
+
+- `expected_tables`：gold SQL 涉及的全部表，逗号分隔；表命中要求全部出现。
+- `expected_columns`：只保留数仓真实列，派生别名（`total_gmv`、`growth_rate` 等）已剔除。
+- `expected_value`：仅口语值题填写（如「华东」→ `region`、「达人」→ `room_type='talent'`）。
+- 运行：`python scripts/dev/w6-recall-eval.py`，默认写 `w6-recall-baseline.{json,md}`。
 
 ## 已知限制
 

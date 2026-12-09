@@ -5,7 +5,7 @@ COMPOSE ?= docker compose
 PY := cd backend/insightql && uv run --python 3.12
 DW_PY := uv run --python 3.12 --no-project --with pymysql
 
-.PHONY: help up down logs seed migrate dw-up dw-data token verify clean
+.PHONY: help up down logs seed migrate dw-up dw-data token verify recall-rebuild recall-eval
 
 help:
 	@echo "up       启动依赖（PG×2 / Redis×2 / MinIO / Nginx / 数仓 MySQL）并等待健康"
@@ -17,6 +17,8 @@ help:
 	@echo "dw-data  生成数仓数据，ARGS 可传 --orders 20000 --days 60 --reset"
 	@echo "token    命令行走 PKCE 换 token（ARGS=--rotation-check 验证 refresh 轮换）"
 	@echo "verify   全量静态检查 + 单测 + 迁移自检（CI 本地同款）"
+	@echo "recall-rebuild  重建召回索引（schema_doc / example_qa / col_value）"
+	@echo "recall-eval     跑 100 题召回评测，输出 docs/eval/w6-recall-baseline.*"
 
 up:
 	$(COMPOSE) up -d --wait
@@ -50,3 +52,9 @@ token:
 
 verify:
 	bash scripts/dev/verify.sh
+
+recall-rebuild:
+	$(PY) ../../scripts/dev/w6-recall-rebuild.py
+
+recall-eval:
+	$(PY) ../../scripts/dev/w6-recall-eval.py

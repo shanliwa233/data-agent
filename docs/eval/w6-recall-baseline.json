@@ -1,0 +1,3294 @@
+{
+  "mode": "local-hash",
+  "datasource": "live_dw",
+  "index": {
+    "tables": 14,
+    "columns": 134,
+    "terms": 60,
+    "examples": 0,
+    "values": 215,
+    "rebuild_ms": 122
+  },
+  "total": 100,
+  "table_hit": 100,
+  "table_hit_rate": 1.0,
+  "column_hit": 85,
+  "column_hit_rate": 0.85,
+  "table_precision_avg": 0.3736,
+  "avg_recalled_tables": 4.28,
+  "value_total": 3,
+  "value_hit": 3,
+  "value_hit_rate": 1.0,
+  "avg_confidence": 0.6984,
+  "clarify": 3,
+  "second_recall": 3,
+  "latency_ms": {
+    "p50": 18,
+    "p95": 20
+  },
+  "note": "embedding 为本地哈希向量（local-hash），结论仅代表降级链路；bge-m3 需配置 EMBEDDING_BASE_URL 后重跑",
+  "failures": [
+    {
+      "id": "W6-011",
+      "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+      "missing_tables": [],
+      "missing_columns": [
+        "rank_no"
+      ],
+      "recalled_tables": [
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "confidence": 0.565
+    },
+    {
+      "id": "W6-012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "recalled_tables": [
+        "ads_anchor_rank_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room",
+        "dws_anchor_day"
+      ],
+      "confidence": 0.729
+    },
+    {
+      "id": "W6-013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "recalled_tables": [
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "confidence": 0.622
+    },
+    {
+      "id": "W6-015",
+      "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "anchor_name"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.684
+    },
+    {
+      "id": "W6-016",
+      "question": "昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.809
+    },
+    {
+      "id": "W6-019",
+      "question": "昨天支付 GMV 最高的 10 个一级类目是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "rank_no"
+      ],
+      "recalled_tables": [
+        "dim_product",
+        "ads_category_rank_day",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.689
+    },
+    {
+      "id": "W6-026",
+      "question": "昨天直播漏斗各层人数、进入率和支付转化率是多少？",
+      "missing_tables": [],
+      "missing_columns": [
+        "add_cart_uv",
+        "order_uv"
+      ],
+      "recalled_tables": [
+        "dws_funnel_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.711
+    },
+    {
+      "id": "W6-035",
+      "question": "昨天峰值同时在线最高的 5 位主播是谁？",
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "recalled_tables": [
+        "dim_anchor",
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "confidence": 0.649
+    },
+    {
+      "id": "W6-037",
+      "question": "昨天加购件数最多的 5 个场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.838
+    },
+    {
+      "id": "W6-039",
+      "question": "昨天退款金额最高的 5 个场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "anchor_name"
+      ],
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.614
+    },
+    {
+      "id": "W6-040",
+      "question": "昨天下单与支付差距最大的 5 个场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "order_cnt"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.735
+    },
+    {
+      "id": "W6-041",
+      "question": "昨天加购件数最多的 10 个商品是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_product",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "id": "W6-071",
+      "question": "昨天观看人数最多的 10 个场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.745
+    },
+    {
+      "id": "W6-077",
+      "question": "昨天支付订单数最多的 10 个场次是哪些？",
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "confidence": 0.689
+    },
+    {
+      "id": "W6-091",
+      "question": "昨天 21 点各直播间的 GMV 是多少？",
+      "missing_tables": [],
+      "missing_columns": [
+        "hour_no"
+      ],
+      "recalled_tables": [
+        "dim_room",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dws_room_hour"
+      ],
+      "confidence": 0.648
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "W6-001",
+      "question": "昨天支付 GMV、支付订单数和支付人数是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.7,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-002",
+      "question": "昨天客单价是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.644,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-003",
+      "question": "昨天退款金额和退款率是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.735,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-004",
+      "question": "昨天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.781,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-005",
+      "question": "昨天进入直播间的总 UV 是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "enter_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_room",
+        "dws_funnel_day",
+        "dws_room_hour",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.691,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-006",
+      "question": "近 7 天（不含今天）每天的支付 GMV 趋势是什么？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dws_room_hour",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.518,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-007",
+      "question": "近 7 天累计支付 GMV 和日均 GMV 是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_anchor_rank_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.569,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-008",
+      "question": "近 7 天累计退款金额和退款率是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.71,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-009",
+      "question": "近 7 天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.756,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-010",
+      "question": "本月至今支付 GMV 是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.562,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-011",
+      "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+      "expected_tables": [
+        "ads_anchor_rank_day"
+      ],
+      "expected_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "rank_no"
+      ],
+      "value_hit": null,
+      "confidence": 0.565,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "expected_tables": [
+        "ads_anchor_rank_day"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_anchor_rank_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room",
+        "dws_anchor_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "value_hit": null,
+      "confidence": 0.729,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "value_hit": null,
+      "confidence": 0.622,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dws_anchor_day",
+        "dim_room",
+        "ads_anchor_rank_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.564,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-015",
+      "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_room",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "anchor_name"
+      ],
+      "value_hit": null,
+      "confidence": 0.684,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-016",
+      "question": "昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "uv",
+        "pay_user_cnt",
+        "conversion_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "value_hit": null,
+      "confidence": 0.809,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-017",
+      "question": "昨天峰值同时在线最高的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "peak_online",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.678,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-018",
+      "question": "昨天人均停留时长最长的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_id",
+        "avg_stay_sec",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.85,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-019",
+      "question": "昨天支付 GMV 最高的 10 个一级类目是哪些？",
+      "expected_tables": [
+        "ads_category_rank_day"
+      ],
+      "expected_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_product",
+        "ads_category_rank_day",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "rank_no"
+      ],
+      "value_hit": null,
+      "confidence": 0.689,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-020",
+      "question": "昨天退款率高于 20% 的类目有哪些？按退款率从高到低取前 10 个。",
+      "expected_tables": [
+        "ads_category_rank_day"
+      ],
+      "expected_columns": [
+        "category_l1",
+        "category_l2",
+        "gmv",
+        "refund_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_product",
+        "ads_gmv_overview_day",
+        "ads_category_rank_day",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.575,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-021",
+      "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dim_product",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.524,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-022",
+      "question": "昨天退款率最高的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "gmv",
+        "refund_amount",
+        "refund_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dim_product",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.574,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-023",
+      "question": "昨天开播总时长和平均场次时长是多少？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "session_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.658,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-024",
+      "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_room_hour",
+        "dim_room",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.732,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-025",
+      "question": "昨天 20 点至 22 点，支付 GMV 最高的 5 个直播间是哪些？",
+      "expected_tables": [
+        "dws_room_hour",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "room_id",
+        "room_name",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_room",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dws_room_hour"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.588,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-026",
+      "question": "昨天直播漏斗各层人数、进入率和支付转化率是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_funnel_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "add_cart_uv",
+        "order_uv"
+      ],
+      "value_hit": null,
+      "confidence": 0.711,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-027",
+      "question": "近 7 天直播支付转化率每天是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "pay_uv",
+        "enter_uv",
+        "pay_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_funnel_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.724,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-028",
+      "question": "昨天退款金额最高的 5 个一级类目是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "category_l1",
+        "refund_amount"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_product",
+        "ads_gmv_overview_day",
+        "ads_category_rank_day",
+        "dws_product_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.608,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-029",
+      "question": "最近 7 天支付 GMV 相比上一个 7 天增长了多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.566,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-030",
+      "question": "昨天直播 GMV 相比上周同一天增长了多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "live_gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.667,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-031",
+      "question": "昨天各主播的支付订单数和支付人数分别是多少？按支付订单数取前 10。",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "pay_order_cnt",
+        "pay_user_cnt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.704,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-032",
+      "question": "昨天人均支付金额（GMV/支付人数）最高的 5 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "gmv",
+        "pay_user_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "dim_room",
+        "ads_anchor_rank_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.626,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-033",
+      "question": "昨天退款金额最高的 10 位主播是谁？同时给出退款率。",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.624,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-034",
+      "question": "近 7 天累计支付 GMV 与开播场次最多的前 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "ads_gmv_overview_day",
+        "dim_room",
+        "ads_anchor_rank_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.658,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 21,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-035",
+      "question": "昨天峰值同时在线最高的 5 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "peak_online",
+        "uv",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_anchor",
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "value_hit": null,
+      "confidence": 0.649,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-036",
+      "question": "昨天互动总量（评论 + 点赞 + 加购）最高的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "comment_cnt",
+        "like_cnt",
+        "add_cart_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.823,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-037",
+      "question": "昨天加购件数最多的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "add_cart_cnt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "value_hit": null,
+      "confidence": 0.838,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-038",
+      "question": "昨天评论条数最多的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "comment_cnt",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.825,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-039",
+      "question": "昨天退款金额最高的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "session_id",
+        "anchor_name",
+        "refund_amount",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "anchor_name"
+      ],
+      "value_hit": null,
+      "confidence": 0.614,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-040",
+      "question": "昨天下单与支付差距最大的 5 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "order_cnt",
+        "pay_order_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "order_cnt"
+      ],
+      "value_hit": null,
+      "confidence": 0.735,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-041",
+      "question": "昨天加购件数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "add_cart_cnt",
+        "pay_item_cnt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_product",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "gmv"
+      ],
+      "value_hit": null,
+      "confidence": 0.7,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-042",
+      "question": "昨天支付件数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "pay_item_cnt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.75,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-043",
+      "question": "近 7 天累计支付 GMV 最高的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name"
+      ],
+      "expected_value": "",
+      "difficulty": "3",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dim_product",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.534,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-044",
+      "question": "昨天各品牌的支付 GMV 排名前 10 是哪些？",
+      "expected_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "expected_columns": [
+        "brand_name"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_product",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "ads_anchor_rank_day",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.553,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-045",
+      "question": "昨天一级类目的支付 GMV 和订单数排行是怎样的？",
+      "expected_tables": [
+        "ads_category_rank_day"
+      ],
+      "expected_columns": [
+        "category_l1",
+        "gmv",
+        "order_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_product",
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "ads_category_rank_day",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.55,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-046",
+      "question": "昨天各直播间累计支付 GMV 和观看人数排名前 10 是哪些？",
+      "expected_tables": [
+        "dws_room_hour",
+        "dim_room"
+      ],
+      "expected_columns": [
+        "room_name"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_anchor_rank_day",
+        "ads_gmv_overview_day",
+        "dim_room",
+        "dim_anchor",
+        "dws_room_hour"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.724,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 20,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-047",
+      "question": "昨天哪个小时段支付 GMV 最高？按小时取前 5。",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "hour_no"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_room_hour",
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dim_room",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.761,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-048",
+      "question": "近 7 天每天直播间小时段总 GMV 趋势是什么？",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "dt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_room_hour",
+        "dim_room",
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.741,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-049",
+      "question": "近 7 天平均进入率和平均支付转化率是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "enter_rate",
+        "pay_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dws_funnel_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.662,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-050",
+      "question": "昨天各主播等级的 GMV 合计和人数分别是多少？",
+      "expected_tables": [
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_level"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "w4-reuse",
+      "recalled_tables": [
+        "dim_anchor",
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.676,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-051",
+      "question": "周末的日均支付 GMV 是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "时间/周末",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "ads_anchor_rank_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.574,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-052",
+      "question": "法定节假日当天的直播 GMV 和直播占比是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "live_gmv",
+        "live_gmv_ratio"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "时间/节假日",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.766,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-053",
+      "question": "一线城市有多少用户？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "city_level"
+      ],
+      "expected_value": "一线",
+      "difficulty": "1",
+      "scene": "大盘",
+      "recalled_tables": [
+        "dim_user",
+        "ads_gmv_overview_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": true,
+      "confidence": 0.327,
+      "need_clarify": true,
+      "second_recall": true,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-054",
+      "question": "男女用户各有多少人？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "gender"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "用户画像/值",
+      "recalled_tables": [
+        "dim_user"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.782,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-055",
+      "question": "各年龄段的用户数分布是怎样的？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "age_range"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "用户画像",
+      "recalled_tables": [
+        "dim_user"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.804,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-056",
+      "question": "各城市等级的用户数是多少？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "city_level"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "用户画像",
+      "recalled_tables": [
+        "dim_user"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.869,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-057",
+      "question": "华东大区有多少用户？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "region"
+      ],
+      "expected_value": "华东",
+      "difficulty": "1",
+      "scene": "用户画像/值",
+      "recalled_tables": [
+        "dim_user"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": true,
+      "confidence": 0.829,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-058",
+      "question": "新客有多少人？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "is_new_user"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "用户画像",
+      "recalled_tables": [
+        "dim_user"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.805,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 17,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-059",
+      "question": "会员等级分布是怎样的？",
+      "expected_tables": [
+        "dim_user"
+      ],
+      "expected_columns": [
+        "member_level"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "用户画像",
+      "recalled_tables": [
+        "dim_user",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_anchor_day",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.241,
+      "need_clarify": true,
+      "second_recall": true,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-060",
+      "question": "各主播等级分别有多少位主播？",
+      "expected_tables": [
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_level"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播/值",
+      "recalled_tables": [
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_anchor_day",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.885,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-061",
+      "question": "各机构旗下有多少主播？",
+      "expected_tables": [
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "agency_name"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "主播",
+      "recalled_tables": [
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_anchor_day",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.788,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 21,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-062",
+      "question": "粉丝数最多的 10 位主播是谁？",
+      "expected_tables": [
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "follow_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播",
+      "recalled_tables": [
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_anchor_day",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.839,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-063",
+      "question": "累计开播天数最多的 10 位主播是谁？",
+      "expected_tables": [
+        "dim_anchor"
+      ],
+      "expected_columns": [
+        "anchor_name",
+        "live_days"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播",
+      "recalled_tables": [
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_anchor_day",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.854,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-064",
+      "question": "自播和达人带货的直播间各有多少个？",
+      "expected_tables": [
+        "dim_room"
+      ],
+      "expected_columns": [
+        "room_type"
+      ],
+      "expected_value": "talent",
+      "difficulty": "1",
+      "scene": "直播间/值",
+      "recalled_tables": [
+        "dim_room",
+        "dim_anchor",
+        "dws_live_session_stat",
+        "dws_room_hour",
+        "ads_anchor_rank_day",
+        "dws_anchor_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": true,
+      "confidence": 0.78,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 20,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-065",
+      "question": "当前处于关停状态的直播间有哪些？",
+      "expected_tables": [
+        "dim_room"
+      ],
+      "expected_columns": [
+        "room_name",
+        "status"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "直播间",
+      "recalled_tables": [
+        "dim_room",
+        "dim_anchor",
+        "dws_live_session_stat",
+        "dws_room_hour"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.92,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 20,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-066",
+      "question": "每个品牌下有多少个商品？",
+      "expected_tables": [
+        "dim_product"
+      ],
+      "expected_columns": [
+        "brand_name"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "商品",
+      "recalled_tables": [
+        "dim_product",
+        "dws_product_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.782,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-067",
+      "question": "在售商品的平均标价是多少？",
+      "expected_tables": [
+        "dim_product"
+      ],
+      "expected_columns": [
+        "list_price",
+        "status"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "商品",
+      "recalled_tables": [
+        "dim_product",
+        "dws_product_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.705,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-068",
+      "question": "商品名称里带「面膜」的在售商品有哪些？",
+      "expected_tables": [
+        "dim_product"
+      ],
+      "expected_columns": [
+        "product_name",
+        "status"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "商品/模糊",
+      "recalled_tables": [
+        "dim_product",
+        "dws_product_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.825,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 20,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-069",
+      "question": "库存最多的 10 个 SKU 是哪些？",
+      "expected_tables": [
+        "dim_sku"
+      ],
+      "expected_columns": [
+        "sku_name",
+        "stock"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "SKU",
+      "recalled_tables": [
+        "dim_sku"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.844,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-070",
+      "question": "SKU 价格最高的 10 个是哪些？",
+      "expected_tables": [
+        "dim_sku"
+      ],
+      "expected_columns": [
+        "sku_name",
+        "price"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "SKU",
+      "recalled_tables": [
+        "dim_sku"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.786,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-071",
+      "question": "昨天观看人数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "value_hit": null,
+      "confidence": 0.745,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-072",
+      "question": "昨天进入次数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "enter_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.859,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-073",
+      "question": "昨天评论条数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "comment_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.826,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-074",
+      "question": "昨天点赞次数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "like_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.85,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-075",
+      "question": "昨天涨粉最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "follow_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.711,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-076",
+      "question": "昨天下单数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "order_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.848,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-077",
+      "question": "昨天支付订单数最多的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "pay_order_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "场次",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "session_id"
+      ],
+      "value_hit": null,
+      "confidence": 0.689,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-078",
+      "question": "昨天退款金额最高的 10 个场次是哪些？",
+      "expected_tables": [
+        "dws_live_session_stat"
+      ],
+      "expected_columns": [
+        "session_id",
+        "refund_amount"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "场次",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.614,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-079",
+      "question": "昨天开播场次最多的 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "session_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播日",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_anchor",
+        "dws_anchor_day",
+        "dim_room",
+        "ads_anchor_rank_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.564,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-080",
+      "question": "昨天开播总分钟数最长的 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "live_minutes"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播日",
+      "recalled_tables": [
+        "dim_anchor",
+        "dws_anchor_day",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.682,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-081",
+      "question": "昨天观看人数最多的 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "主播日/口径",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.666,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-082",
+      "question": "昨天客单价最高的 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "avg_price"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "主播日",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.622,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-083",
+      "question": "昨天退款率最高的 10 位主播是谁？",
+      "expected_tables": [
+        "dws_anchor_day"
+      ],
+      "expected_columns": [
+        "anchor_id",
+        "refund_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "主播日",
+      "recalled_tables": [
+        "dws_anchor_day",
+        "ads_gmv_overview_day",
+        "dim_anchor",
+        "ads_anchor_rank_day",
+        "dim_room",
+        "dws_live_session_stat"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.579,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 21,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-084",
+      "question": "昨天曝光次数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day"
+      ],
+      "expected_columns": [
+        "product_id",
+        "exposure_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "商品日",
+      "recalled_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.789,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-085",
+      "question": "昨天点击次数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day"
+      ],
+      "expected_columns": [
+        "product_id",
+        "click_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "商品日",
+      "recalled_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.797,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-086",
+      "question": "昨天加购件数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day"
+      ],
+      "expected_columns": [
+        "product_id",
+        "add_cart_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "商品日",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dim_product",
+        "dws_product_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.7,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-087",
+      "question": "昨天支付件数最多的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day"
+      ],
+      "expected_columns": [
+        "product_id",
+        "pay_item_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "商品日",
+      "recalled_tables": [
+        "dws_product_day",
+        "dim_product"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.75,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-088",
+      "question": "昨天退款率最高的 10 个商品是哪些？",
+      "expected_tables": [
+        "dws_product_day"
+      ],
+      "expected_columns": [
+        "product_id",
+        "refund_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "商品日",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dim_product",
+        "dws_anchor_day",
+        "dws_product_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.574,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-089",
+      "question": "昨天观看人数最多的小时段是哪个？",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "小时",
+      "recalled_tables": [
+        "dws_room_hour",
+        "dws_anchor_day",
+        "dws_live_session_stat",
+        "dim_room",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.691,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-090",
+      "question": "昨天各小时段的下单数是多少？",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "dt",
+        "hour_no",
+        "order_cnt"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "小时",
+      "recalled_tables": [
+        "dws_room_hour",
+        "dws_live_session_stat",
+        "dim_room",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.66,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-091",
+      "question": "昨天 21 点各直播间的 GMV 是多少？",
+      "expected_tables": [
+        "dws_room_hour"
+      ],
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "gmv"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "小时",
+      "recalled_tables": [
+        "dim_room",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dws_room_hour"
+      ],
+      "missing_tables": [],
+      "missing_columns": [
+        "hour_no"
+      ],
+      "value_hit": null,
+      "confidence": 0.648,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": false
+    },
+    {
+      "case_id": "W6-092",
+      "question": "昨天直播漏斗的曝光人数是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "exposure_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_funnel_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.885,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-093",
+      "question": "昨天直播漏斗的互动人数是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "interact_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_funnel_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.92,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-094",
+      "question": "昨天直播漏斗的加购人数是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "add_cart_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_funnel_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.686,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-095",
+      "question": "昨天直播漏斗的下单人数是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "order_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_funnel_day",
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dim_room",
+        "dws_room_hour",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.325,
+      "need_clarify": true,
+      "second_recall": true,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-096",
+      "question": "昨天直播漏斗的支付人数是多少？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "pay_uv"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_funnel_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.793,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-097",
+      "question": "近 7 天进入率最低的是哪一天？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "enter_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_funnel_day"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.809,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 21,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-098",
+      "question": "近 7 天支付转化率最高的是哪一天？",
+      "expected_tables": [
+        "dws_funnel_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "pay_rate"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "漏斗",
+      "recalled_tables": [
+        "dws_live_session_stat",
+        "dws_funnel_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.711,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-099",
+      "question": "昨天大盘平均客单价是多少？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "avg_order_value"
+      ],
+      "expected_value": "",
+      "difficulty": "1",
+      "scene": "大盘",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_anchor_day",
+        "dim_anchor"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.656,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 18,
+      "table_hit": true,
+      "column_hit": true
+    },
+    {
+      "case_id": "W6-100",
+      "question": "近 7 天直播 GMV 占比最高的是哪一天？",
+      "expected_tables": [
+        "ads_gmv_overview_day"
+      ],
+      "expected_columns": [
+        "dt",
+        "live_gmv_ratio"
+      ],
+      "expected_value": "",
+      "difficulty": "2",
+      "scene": "大盘",
+      "recalled_tables": [
+        "ads_gmv_overview_day",
+        "dws_live_session_stat",
+        "dws_anchor_day",
+        "dim_anchor",
+        "dim_room"
+      ],
+      "missing_tables": [],
+      "missing_columns": [],
+      "value_hit": null,
+      "confidence": 0.66,
+      "need_clarify": false,
+      "second_recall": false,
+      "elapsed_ms": 19,
+      "table_hit": true,
+      "column_hit": true
+    }
+  ]
+}

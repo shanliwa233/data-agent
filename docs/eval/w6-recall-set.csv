@@ -1,0 +1,101 @@
+id,question,expected_tables,expected_columns,expected_value,difficulty,scene,notes
+W6-001,昨天支付 GMV、支付订单数和支付人数是多少？,ads_gmv_overview_day,"gmv,pay_order_cnt,pay_user_cnt",,1,w4-reuse,大盘单日基线题
+W6-002,昨天客单价是多少？,ads_gmv_overview_day,"gmv,pay_order_cnt,avg_order_value",,1,w4-reuse,不要用支付人数作分母，见 Q-10
+W6-003,昨天退款金额和退款率是多少？,ads_gmv_overview_day,"refund_amount,refund_rate,gmv",,1,w4-reuse,退款金额不冲减 GMV
+W6-004,昨天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？,ads_gmv_overview_day,"live_gmv,shelf_gmv,live_gmv_ratio",,1,w4-reuse,§12.4.2 八指标之一
+W6-005,昨天进入直播间的总 UV 是多少？,dws_funnel_day,enter_uv,,1,w4-reuse,不要跨场次 SUM(dws_live_session_stat.uv)，会重复计人；游客口径见 C-03
+W6-006,近 7 天（不含今天）每天的支付 GMV 趋势是什么？,ads_gmv_overview_day,"dt,gmv",,1,w4-reuse,7 行；不要包含今天
+W6-007,近 7 天累计支付 GMV 和日均 GMV 是多少？,ads_gmv_overview_day,"dt,gmv",,1,w4-reuse,若某日无数据，AVG 会少算；W4 需要日期骨架补零，见 Q-08
+W6-008,近 7 天累计退款金额和退款率是多少？,ads_gmv_overview_day,"refund_amount,refund_rate,gmv",,1,w4-reuse,分母为 0 返回 NULL
+W6-009,近 7 天直播 GMV、非直播 GMV 和直播 GMV 占比是多少？,ads_gmv_overview_day,"live_gmv,shelf_gmv,live_gmv_ratio",,1,w4-reuse,先聚合再算占比
+W6-010,本月至今支付 GMV 是多少？,ads_gmv_overview_day,"dt,gmv",,2,w4-reuse,DATE_FORMAT 返回字符串，MySQL 会隐式转日期；Doris 迁移时改 date_trunc
+W6-011,昨天支付 GMV 最高的 10 位主播是谁？,ads_anchor_rank_day,"rank_no,anchor_name,gmv",,1,w4-reuse,不要在全表上重新排序，费时且与榜单口径不一致
+W6-012,昨天 GPM 最高的 5 位主播是谁？,ads_anchor_rank_day,"anchor_name,gmv,uv,gpm",,2,w4-reuse,仅在 Top 20 榜单内比较，不代表全平台
+W6-013,昨天客单价最高的 5 位主播是谁？,"dws_anchor_day,dim_anchor","anchor_id,anchor_name,avg_price,gmv",,2,w4-reuse,两表按 anchor_id 关联
+W6-014,昨天开播场次最多的 5 位主播是谁？,"dws_anchor_day,dim_anchor","anchor_name,session_cnt,live_minutes",,2,w4-reuse,同场次并列时用直播时长降序
+W6-015,昨天支付 GMV 最高的 5 个直播场次是哪些？,"dws_live_session_stat,dim_room,dim_anchor","session_id,room_name,anchor_name,gmv",,2,w4-reuse,三表关联，注意 room 与 anchor 都是维度表
+W6-016,昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？,dws_live_session_stat,"session_id,room_id,uv,pay_user_cnt,conversion_rate",,3,w4-reuse,§12.4.2 与 DWS 注释分母可能不一致，见 Q-04
+W6-017,昨天峰值同时在线最高的 5 个场次是哪些？,dws_live_session_stat,"session_id,room_id,peak_online,uv",,2,w4-reuse,null 场次排除
+W6-018,昨天人均停留时长最长的 5 个场次是哪些？,dws_live_session_stat,"session_id,room_id,avg_stay_sec,uv",,2,w4-reuse,不要用时长的分钟字段混淆
+W6-019,昨天支付 GMV 最高的 10 个一级类目是哪些？,ads_category_rank_day,"rank_no,category_l1,category_l2,gmv",,1,w4-reuse,一级类目下可能有多个二级行，看榜不要再去重
+W6-020,昨天退款率高于 20% 的类目有哪些？按退款率从高到低取前 10 个。,ads_category_rank_day,"category_l1,category_l2,gmv,refund_rate",,2,w4-reuse,refund_rate 为 null 的行自然被 > 0.2 过滤
+W6-021,昨天支付 GMV 最高的 10 个商品是哪些？,"dws_product_day,dim_product","product_name,gmv,pay_item_cnt",,2,w4-reuse,两表关联；pay_item_cnt 是件数不是订单数
+W6-022,昨天退款率最高的 10 个商品是哪些？,"dws_product_day,dim_product","product_name,gmv,refund_amount,refund_rate",,2,w4-reuse,小分母会造成 100% 退款率，W4 可加 GMV 阈值
+W6-023,昨天开播总时长和平均场次时长是多少？,dws_anchor_day,session_cnt,,2,w4-reuse,跨主播汇总；未结束场次按当前时间，DWS 为结算值
+W6-024,昨天支付 GMV 最高的 5 个直播间小时段是哪些？,dws_room_hour,"room_id,hour_no,gmv,uv",,2,w4-reuse,小时时区口径见 Q-13
+W6-025,昨天 20 点至 22 点，支付 GMV 最高的 5 个直播间是哪些？,"dws_room_hour,dim_room","room_id,room_name,gmv",,2,w4-reuse,按 room_id + room_name 分组，避免同名直播间被合并
+W6-026,昨天直播漏斗各层人数、进入率和支付转化率是多少？,dws_funnel_day,"exposure_uv,enter_uv,interact_uv,add_cart_uv,order_uv,pay_uv,enter_rate,pay_rate",,1,w4-reuse,各层 UV 不可相加
+W6-027,近 7 天直播支付转化率每天是多少？,dws_funnel_day,"dt,pay_uv,enter_uv,pay_rate",,2,w4-reuse,趋势题，返回 7 行
+W6-028,昨天退款金额最高的 5 个一级类目是哪些？,"dws_product_day,dim_product","category_l1,refund_amount",,3,w4-reuse,ADS 类目榜只有退款率，没有退款金额，故走商品日汇总
+W6-029,最近 7 天支付 GMV 相比上一个 7 天增长了多少？,ads_gmv_overview_day,"dt,gmv",,3,w4-reuse,两个子查询各自聚合后 CROSS JOIN，避免 OR 条件漏算
+W6-030,昨天直播 GMV 相比上周同一天增长了多少？,ads_gmv_overview_day,live_gmv,,3,w4-reuse,上周同一天口径见 Q-14
+W6-031,昨天各主播的支付订单数和支付人数分别是多少？按支付订单数取前 10。,"dws_anchor_day,dim_anchor","anchor_name,pay_order_cnt,pay_user_cnt,gmv",,1,w4-reuse,两表按 anchor_id 关联；同订单数并列时用 GMV 降序
+W6-032,昨天人均支付金额（GMV/支付人数）最高的 5 位主播是谁？,"dws_anchor_day,dim_anchor","anchor_name,gmv,pay_user_cnt",,2,w4-reuse,分母用支付人数，不用 UV；NULLIF 防除零
+W6-033,昨天退款金额最高的 10 位主播是谁？同时给出退款率。,"dws_anchor_day,dim_anchor","anchor_name,refund_amount,refund_rate,gmv",,2,w4-reuse,退款金额不冲减 GMV；退款率为 null 的行仍可按金额上榜
+W6-034,近 7 天累计支付 GMV 与开播场次最多的前 10 位主播是谁？,"dws_anchor_day,dim_anchor",anchor_name,,3,w4-reuse,GROUP BY 带 anchor_id 避免同名主播合并
+W6-035,昨天峰值同时在线最高的 5 位主播是谁？,"dws_anchor_day,dim_anchor","anchor_name,peak_online,uv,gmv",,2,w4-reuse,峰值在线与 UV 是两个口径，不可互相替代
+W6-036,昨天互动总量（评论 + 点赞 + 加购）最高的 5 个场次是哪些？,"dws_live_session_stat,dim_room","session_id,room_name,comment_cnt,like_cnt,add_cart_cnt",,2,w4-reuse,加购是件数，评论/点赞是次数，相加仅作互动热度排序
+W6-037,昨天加购件数最多的 5 个场次是哪些？,"dws_live_session_stat,dim_room","session_id,room_name,add_cart_cnt,gmv",,2,w4-reuse,加购未支付，不等同下单
+W6-038,昨天评论条数最多的 5 个场次是哪些？,"dws_live_session_stat,dim_room","session_id,room_name,comment_cnt,uv",,1,w4-reuse,评论热度与观看规模并列参考
+W6-039,昨天退款金额最高的 5 个场次是哪些？,"dws_live_session_stat,dim_anchor","session_id,anchor_name,refund_amount,gmv",,2,w4-reuse,场次只有一行，无退款申请日期切分位置
+W6-040,昨天下单与支付差距最大的 5 个场次是哪些？,"dws_live_session_stat,dim_room","session_id,room_name,order_cnt,pay_order_cnt",,3,w4-reuse,order_cnt 含未支付，pay_order_cnt 为支付订单数
+W6-041,昨天加购件数最多的 10 个商品是哪些？,"dws_product_day,dim_product","product_name,add_cart_cnt,pay_item_cnt,gmv",,2,w4-reuse,商品名取维度表，两表按 product_id 关联
+W6-042,昨天支付件数最多的 10 个商品是哪些？,"dws_product_day,dim_product","product_name,pay_item_cnt,gmv",,1,w4-reuse,件数 ≠ 订单数，口径见 §12.4
+W6-043,近 7 天累计支付 GMV 最高的 10 个商品是哪些？,"dws_product_day,dim_product",product_name,,3,w4-reuse,GROUP BY 带 product_id 避免同名商品合并
+W6-044,昨天各品牌的支付 GMV 排名前 10 是哪些？,"dws_product_day,dim_product",brand_name,,2,w4-reuse,同品牌多商品先汇总再排序
+W6-045,昨天一级类目的支付 GMV 和订单数排行是怎样的？,ads_category_rank_day,"category_l1,gmv,order_cnt",,2,w4-reuse,不要直接取 L2 行当一级类目
+W6-046,昨天各直播间累计支付 GMV 和观看人数排名前 10 是哪些？,"dws_room_hour,dim_room",room_name,,2,w4-reuse,GROUP BY 带 room_id 避免同名直播间合并
+W6-047,昨天哪个小时段支付 GMV 最高？按小时取前 5。,dws_room_hour,hour_no,,2,w4-reuse,时区固定 +08:00，不处理跨时区
+W6-048,近 7 天每天直播间小时段总 GMV 趋势是什么？,dws_room_hour,dt,,2,w4-reuse,不含今天；缺失日按 0 需日期骨架补零
+W6-049,近 7 天平均进入率和平均支付转化率是多少？,dws_funnel_day,"enter_rate,pay_rate",,2,w4-reuse,比率平均不等同于总人数比值，口径见 §12.4.5
+W6-050,昨天各主播等级的 GMV 合计和人数分别是多少？,"dws_anchor_day,dim_anchor",anchor_level,,2,w4-reuse,人数为当日开播主播数，不是粉丝数
+W6-051,周末的日均支付 GMV 是多少？,ads_gmv_overview_day,"dt,gmv",,2,时间/周末,
+W6-052,法定节假日当天的直播 GMV 和直播占比是多少？,ads_gmv_overview_day,"dt,live_gmv,live_gmv_ratio",,2,时间/节假日,
+W6-053,一线城市有多少用户？,ads_gmv_overview_day,city_level,一线,1,大盘,
+W6-054,男女用户各有多少人？,dim_user,gender,,1,用户画像/值,
+W6-055,各年龄段的用户数分布是怎样的？,dim_user,age_range,,1,用户画像,
+W6-056,各城市等级的用户数是多少？,dim_user,city_level,,1,用户画像,
+W6-057,华东大区有多少用户？,dim_user,region,华东,1,用户画像/值,
+W6-058,新客有多少人？,dim_user,is_new_user,,1,用户画像,
+W6-059,会员等级分布是怎样的？,dim_user,member_level,,2,用户画像,
+W6-060,各主播等级分别有多少位主播？,dim_anchor,anchor_level,,1,主播/值,
+W6-061,各机构旗下有多少主播？,dim_anchor,agency_name,,2,主播,
+W6-062,粉丝数最多的 10 位主播是谁？,dim_anchor,"anchor_name,follow_cnt",,1,主播,
+W6-063,累计开播天数最多的 10 位主播是谁？,dim_anchor,"anchor_name,live_days",,1,主播,
+W6-064,自播和达人带货的直播间各有多少个？,dim_room,room_type,talent,1,直播间/值,
+W6-065,当前处于关停状态的直播间有哪些？,dim_room,"room_name,status",,2,直播间,
+W6-066,每个品牌下有多少个商品？,dim_product,brand_name,,2,商品,
+W6-067,在售商品的平均标价是多少？,dim_product,"list_price,status",,1,商品,
+W6-068,商品名称里带「面膜」的在售商品有哪些？,dim_product,"product_name,status",,2,商品/模糊,
+W6-069,库存最多的 10 个 SKU 是哪些？,dim_sku,"sku_name,stock",,1,SKU,
+W6-070,SKU 价格最高的 10 个是哪些？,dim_sku,"sku_name,price",,1,SKU,
+W6-071,昨天观看人数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,uv",,1,场次,
+W6-072,昨天进入次数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,enter_cnt",,1,场次,
+W6-073,昨天评论条数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,comment_cnt",,1,场次,
+W6-074,昨天点赞次数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,like_cnt",,1,场次,
+W6-075,昨天涨粉最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,follow_cnt",,1,场次,
+W6-076,昨天下单数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,order_cnt",,1,场次,
+W6-077,昨天支付订单数最多的 10 个场次是哪些？,dws_live_session_stat,"session_id,pay_order_cnt",,1,场次,
+W6-078,昨天退款金额最高的 10 个场次是哪些？,dws_live_session_stat,"session_id,refund_amount",,2,场次,
+W6-079,昨天开播场次最多的 10 位主播是谁？,dws_anchor_day,"anchor_id,session_cnt",,1,主播日,
+W6-080,昨天开播总分钟数最长的 10 位主播是谁？,dws_anchor_day,"anchor_id,live_minutes",,1,主播日,
+W6-081,昨天观看人数最多的 10 位主播是谁？,dws_anchor_day,"anchor_id,uv",,2,主播日/口径,
+W6-082,昨天客单价最高的 10 位主播是谁？,dws_anchor_day,"anchor_id,avg_price",,1,主播日,
+W6-083,昨天退款率最高的 10 位主播是谁？,dws_anchor_day,"anchor_id,refund_rate",,2,主播日,
+W6-084,昨天曝光次数最多的 10 个商品是哪些？,dws_product_day,"product_id,exposure_cnt",,1,商品日,
+W6-085,昨天点击次数最多的 10 个商品是哪些？,dws_product_day,"product_id,click_cnt",,1,商品日,
+W6-086,昨天加购件数最多的 10 个商品是哪些？,dws_product_day,"product_id,add_cart_cnt",,1,商品日,
+W6-087,昨天支付件数最多的 10 个商品是哪些？,dws_product_day,"product_id,pay_item_cnt",,1,商品日,
+W6-088,昨天退款率最高的 10 个商品是哪些？,dws_product_day,"product_id,refund_rate",,2,商品日,
+W6-089,昨天观看人数最多的小时段是哪个？,dws_room_hour,"room_id,hour_no,uv",,1,小时,
+W6-090,昨天各小时段的下单数是多少？,dws_room_hour,"dt,hour_no,order_cnt",,2,小时,
+W6-091,昨天 21 点各直播间的 GMV 是多少？,dws_room_hour,"room_id,hour_no,gmv",,2,小时,
+W6-092,昨天直播漏斗的曝光人数是多少？,dws_funnel_day,exposure_uv,,1,漏斗,
+W6-093,昨天直播漏斗的互动人数是多少？,dws_funnel_day,interact_uv,,1,漏斗,
+W6-094,昨天直播漏斗的加购人数是多少？,dws_funnel_day,add_cart_uv,,1,漏斗,
+W6-095,昨天直播漏斗的下单人数是多少？,dws_funnel_day,order_uv,,1,漏斗,
+W6-096,昨天直播漏斗的支付人数是多少？,dws_funnel_day,pay_uv,,1,漏斗,
+W6-097,近 7 天进入率最低的是哪一天？,dws_funnel_day,"dt,enter_rate",,2,漏斗,
+W6-098,近 7 天支付转化率最高的是哪一天？,dws_funnel_day,"dt,pay_rate",,2,漏斗,
+W6-099,昨天大盘平均客单价是多少？,ads_gmv_overview_day,avg_order_value,,1,大盘,
+W6-100,近 7 天直播 GMV 占比最高的是哪一天？,ads_gmv_overview_day,"dt,live_gmv_ratio",,2,大盘,

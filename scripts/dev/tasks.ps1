@@ -3,7 +3,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet("up", "down", "down-clean", "logs", "seed", "migrate", "migrate-uniauth",
-        "dw-up", "dw-data", "token", "verify")]
+        "dw-up", "dw-data", "token", "verify", "recall-rebuild", "recall-eval")]
     [string]$Task = "help",
     [string]$Args = ""
 )
@@ -54,6 +54,14 @@ switch ($Task) {
         uv run --python 3.12 --no-project --with pymysql scripts/gen_dw_data.py @dwArgs
     }
     "token" { bash scripts/dev/oidc-token.sh $Args }
+    "recall-rebuild" {
+        Push-Location "backend\insightql"
+        try { .\.venv\Scripts\python.exe ..\..\scripts\dev\w6-recall-rebuild.py } finally { Pop-Location }
+    }
+    "recall-eval" {
+        Push-Location "backend\insightql"
+        try { .\.venv\Scripts\python.exe ..\..\scripts\dev\w6-recall-eval.py } finally { Pop-Location }
+    }
     "verify" {
         Push-Location "backend\insightql"
         try {
