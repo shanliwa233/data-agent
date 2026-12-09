@@ -57,30 +57,12 @@ export function myPermissions(): Promise<MyPermissions> {
 
 /* ---- 问数（W3） ---- */
 
-export interface AskAccepted {
-  query_id: string;
-  stream_url: string;
-}
+export type AskAccepted = components["schemas"]["AskAccepted"];
 
 export type QueryCell = string | number | boolean | null;
 
-export interface QueryErrorBody {
-  code: string;
-  message: string;
-  trace_id: string;
-  details: Record<string, unknown>;
-}
-
-export interface QueryResultOut {
-  query_id: string;
-  status: string;
-  columns: string[];
-  rows: QueryCell[][];
-  row_count: number;
-  elapsed_ms: number;
-  sql_text: string | null;
-  error: QueryErrorBody | null;
-}
+/** 前端问数结果视图；/queries/{id} 后端返回 QueryLogDetailOut，复用生成类型。 */
+export type QueryResultOut = components["schemas"]["QueryLogDetailOut"];
 
 export function askQuestion(
   question: string,
@@ -113,23 +95,8 @@ export type FeedbackType = "useful" | "useless" | "wrong";
 export type FeedbackReason = "WRONG_METRIC" | "WRONG_TABLE" | "EMPTY" | "NO_PERM";
 export type FeedbackAttribution = "semantic" | "prompt" | "model" | "knowledge";
 
-export interface FeedbackOut {
-  id: number;
-  query_id: number;
-  type: FeedbackType;
-  reason_code: FeedbackReason | null;
-  comment: string | null;
-  attributed_to: FeedbackAttribution | null;
-  attribution_rule: string;
-  created_at: string;
-}
-
-export interface FeedbackCreate {
-  query_id: number;
-  type: FeedbackType;
-  reason_code?: FeedbackReason | null;
-  comment?: string | null;
-}
+export type FeedbackOut = components["schemas"]["FeedbackOut"];
+export type FeedbackCreate = components["schemas"]["FeedbackCreate"];
 
 /** 同提问同人只保留一条：改判覆盖，撤销走 revokeFeedback。 */
 export function submitFeedback(payload: FeedbackCreate): Promise<FeedbackOut> {
@@ -149,31 +116,11 @@ export function revokeFeedback(feedbackId: number): Promise<void> {
 
 /* ---- 历史回放（W4） ---- */
 
-export interface QueryLogItem {
-  query_id: number;
-  question: string;
-  status: string;
-  error_code: string | null;
-  row_count: number | null;
-  elapsed_ms: number | null;
-  sql_fingerprint: string | null;
-  policy_hash: string | null;
-  model_code: string | null;
-  created_at: string;
-}
+export type QueryLogItem = components["schemas"]["QueryLogItem"];
+export type QueryLogDetail = components["schemas"]["QueryLogDetailOut"];
 
-export interface QueryLogDetail extends QueryResultOut {
-  question: string;
-  sql_fingerprint: string | null;
-  policy_hash: string | null;
-  tokens_in: number | null;
-  tokens_out: number | null;
-  cost: number | null;
-  model_code: string | null;
-  step_ms: Record<string, number>;
-}
-
-export interface QueryListFilter {
+/** 历史列表的前端筛选条件，最终拼成 query 参数，不是后端响应 DTO。 */
+export type QueryListFilter = {
   /** 状态多选，后端按命中任一即返回 */
   statuses?: string[];
   /** 起始日（含），YYYY-MM-DD，按上海时区切日 */
@@ -182,7 +129,7 @@ export interface QueryListFilter {
   toDate?: string;
   /** 提问人 sub；非本人需要 text2sql:audit:read */
   subject?: string;
-}
+};
 
 export function listQueries(
   limit = 20,
@@ -214,189 +161,32 @@ export function getQueryDetail(queryId: string): Promise<QueryLogDetail> {
 
 /* ---- 语义层与知识库（W5） ---- */
 
-export type DimensionType = "categorical" | "time" | "number";
-export type JoinType = "left" | "inner";
-export type TermTargetType = "metric" | "column" | "table";
-export type ModelStatus = "draft" | "published" | "archived";
+export type DimensionType = components["schemas"]["MdlDimension"]["type"];
+export type JoinType = components["schemas"]["JoinPathOut"]["join_type"];
+export type TermTargetType = components["schemas"]["TermOut"]["target_type"];
+export type ModelStatus = components["schemas"]["ModelVersionOut"]["status"];
 
-export interface MdlEntity {
-  name: string;
-  table: string;
-  primary_key: string;
-}
-
-export interface MdlDimension {
-  name: string;
-  column: string;
-  type: DimensionType;
-}
-
-export interface MdlMetric {
-  code: string;
-  name: string;
-  definition: string;
-  expr: string;
-  depends_tables: string[];
-  unit?: string | null;
-}
-
-export interface MdlHierarchy {
-  name: string;
-  levels: string[];
-}
-
-export interface MdlSynonym {
-  word: string;
-  target: string;
-}
-
-export interface MdlDocument {
-  entities: MdlEntity[];
-  dimensions: MdlDimension[];
-  metrics: MdlMetric[];
-  hierarchies: MdlHierarchy[];
-  synonyms: MdlSynonym[];
-}
-
-export interface MdlDiffEntry {
-  kind: "added" | "removed" | "changed";
-  key: string;
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-  fields: string[];
-}
-
-export interface MdlDiff {
-  entities: MdlDiffEntry[];
-  dimensions: MdlDiffEntry[];
-  metrics: MdlDiffEntry[];
-  hierarchies: MdlDiffEntry[];
-  synonyms: MdlDiffEntry[];
-}
-
-export interface SemanticDatasource {
-  id: number;
-  code: string;
-  name: string;
-}
-
-export interface ModelVersion {
-  id: number;
-  datasource_id: number;
-  datasource_code: string | null;
-  version: number;
-  status: ModelStatus;
-  changelog: string | null;
-  published_by: string | null;
-  published_at: string | null;
-  created_at: string;
-  metric_count: number;
-  join_path_count: number;
-}
-
-export interface ModelVersionDetail extends ModelVersion {
-  mdl: MdlDocument;
-  diff: MdlDiff | null;
-}
-
-export interface PublishResult {
-  version: ModelVersion;
-  diff: MdlDiff;
-  changed_metrics: string[];
-  rolled_back: boolean;
-}
-
-export interface Metric {
-  id: number;
-  semantic_model_id: number;
-  code: string;
-  name: string;
-  definition: string;
-  expr: string;
-  depends_tables: string[];
-  unit: string | null;
-  status: number;
-}
-
-export interface MetricCreate {
-  datasource_id: number;
-  code: string;
-  name: string;
-  definition: string;
-  expr: string;
-  depends_tables: string[];
-  unit?: string | null;
-}
-
-export interface JoinPath {
-  id: number;
-  semantic_model_id: number;
-  left_table: string;
-  left_column: string;
-  right_table: string;
-  right_column: string;
-  join_type: JoinType;
-  priority: number;
-  note: string | null;
-}
-
-export interface JoinPathCreate {
-  datasource_id: number;
-  left_table: string;
-  left_column: string;
-  right_table: string;
-  right_column: string;
-  join_type?: JoinType;
-  priority?: number;
-  note?: string | null;
-}
-
-export interface Term {
-  id: number;
-  datasource_id: number;
-  word: string;
-  synonyms: string[];
-  target_type: TermTargetType;
-  target_ref: string;
-  status: number;
-}
-
-export interface TermCreate {
-  datasource_id: number;
-  word: string;
-  synonyms: string[];
-  target_type: TermTargetType;
-  target_ref: string;
-  status?: number;
-}
-
-export interface SampleQa {
-  id: number;
-  datasource_id: number;
-  question: string;
-  sql_text: string;
-  tables: string[];
-  difficulty: number;
-  source: string;
-  enabled: boolean;
-  created_by: string | null;
-  created_at: string;
-}
-
-export interface SampleQaCreate {
-  datasource_id: number;
-  question: string;
-  sql_text: string;
-  tables?: string[];
-  difficulty?: number;
-  source?: "manual" | "feedback";
-}
-
-export interface SampleValidation {
-  ok: boolean;
-  errors: string[];
-  tables: string[];
-}
+export type MdlEntity = components["schemas"]["MdlEntity"];
+export type MdlDimension = components["schemas"]["MdlDimension"];
+export type MdlMetric = components["schemas"]["MdlMetric"];
+export type MdlHierarchy = components["schemas"]["MdlHierarchy"];
+export type MdlSynonym = components["schemas"]["MdlSynonym"];
+export type MdlDocument = components["schemas"]["MdlDocument"];
+export type MdlDiffEntry = components["schemas"]["MdlDiffEntry"];
+export type MdlDiff = components["schemas"]["MdlDiff"];
+export type SemanticDatasource = components["schemas"]["SemanticDatasourceOut"];
+export type ModelVersion = components["schemas"]["ModelVersionOut"];
+export type ModelVersionDetail = components["schemas"]["ModelVersionDetail"];
+export type PublishResult = components["schemas"]["PublishResult"];
+export type Metric = components["schemas"]["MetricOut"];
+export type MetricCreate = components["schemas"]["MetricCreate"];
+export type JoinPath = components["schemas"]["JoinPathOut"];
+export type JoinPathCreate = components["schemas"]["JoinPathCreate"];
+export type Term = components["schemas"]["TermOut"];
+export type TermCreate = components["schemas"]["TermCreate"];
+export type SampleQa = components["schemas"]["SampleQaOut"];
+export type SampleQaCreate = components["schemas"]["SampleQaCreate"];
+export type SampleValidation = components["schemas"]["SampleValidation"];
 
 export function listSemanticDatasources(): Promise<SemanticDatasource[]> {
   return apiFetch<SemanticDatasource[]>("/api/v1/semantic/datasources");
@@ -564,13 +354,9 @@ export function createSample(payload: SampleQaCreate): Promise<SampleQa> {
 
 export type PromptTemplate = components["schemas"]["PromptTemplateOut"];
 export type PromptVersion = components["schemas"]["PromptVersionOut"];
-export type PromptVersionCreate = { content: string };
+export type PromptVersionCreate = components["schemas"]["PromptVersionCreate"];
 export type PromptPublishIn = components["schemas"]["PromptPublishIn"];
-export type PromptPreviewIn = {
-  code: string;
-  content: string;
-  variables?: Record<string, string>;
-};
+export type PromptPreviewIn = components["schemas"]["PromptPreviewIn"];
 export type PromptPreviewOut = components["schemas"]["PromptPreviewOut"];
 
 export type ModelConfigItem = components["schemas"]["ModelOut"];

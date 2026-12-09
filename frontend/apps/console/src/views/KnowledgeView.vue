@@ -64,6 +64,8 @@ const sampleForm = ref<{ question: string; sql: string; tables: string; difficul
   difficulty: 2,
 });
 const validation = ref<SampleValidation | null>(null);
+const validationErrors = computed(() => validation.value?.errors ?? []);
+const validationTables = computed(() => validation.value?.tables ?? []);
 
 const targetPlaceholder = computed(() => {
   if (termForm.value.targetType === "metric") {
@@ -199,6 +201,7 @@ async function submitTerm(): Promise<void> {
       .filter(Boolean),
     target_type: termForm.value.targetType,
     target_ref: termForm.value.targetRef.trim(),
+    status: 1,
   };
   try {
     const saved = await saveTerm(payload);
@@ -244,6 +247,7 @@ function samplePayload(): SampleQaCreate | null {
       .map((item) => item.trim())
       .filter(Boolean),
     difficulty: sampleForm.value.difficulty,
+    source: "manual",
   };
 }
 
@@ -685,19 +689,19 @@ onMounted(async () => {
             <p class="validation__title">
               {{ validation.ok ? "校验通过，可以导入" : "校验未通过" }}
             </p>
-            <ul v-if="validation.errors.length">
+            <ul v-if="validationErrors.length">
               <li
-                v-for="error in validation.errors"
+                v-for="error in validationErrors"
                 :key="error"
               >
                 {{ error }}
               </li>
             </ul>
             <p
-              v-if="validation.tables.length"
+              v-if="validationTables.length"
               class="hint"
             >
-              解析到已声明表：{{ validation.tables.join("、") }}
+              解析到已声明表：{{ validationTables.join("、") }}
             </p>
           </div>
 

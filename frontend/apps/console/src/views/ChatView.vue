@@ -280,7 +280,7 @@ function openDownvote(): void {
   feedbackOpen.value = !feedbackOpen.value;
   feedbackError.value = "";
   if (feedbackOpen.value) {
-    feedbackReason.value = feedback.value?.reason_code ?? null;
+    feedbackReason.value = (feedback.value?.reason_code ?? null) as FeedbackReason | null;
     feedbackComment.value = feedback.value?.comment ?? "";
   }
 }
@@ -325,7 +325,7 @@ async function loadResult(): Promise<void> {
   try {
     const query = await getQuery(queryId.value);
     if (result.value) {
-      result.value.sqlText = query.sql_text;
+      result.value.sqlText = query.sql_text ?? null;
     }
   } catch {
     // 结果表已由 done 帧下发；SQL 面板取不到不阻断主结果。

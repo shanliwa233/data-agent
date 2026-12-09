@@ -79,6 +79,18 @@ const detail = ref<QueryLogDetail | null>(null);
 const detailLoading = ref(false);
 const detailError = ref<{ code: string; message: string } | null>(null);
 
+const detailStepMs = computed<Record<string, number>>(
+  () => detail.value?.step_ms ?? {},
+);
+const detailErrorCode = computed<string | null>(() => {
+  const code = detail.value?.error?.code;
+  return typeof code === "string" ? code : null;
+});
+const detailErrorMessage = computed(() => {
+  const message = detail.value?.error?.message;
+  return typeof message === "string" ? message : "";
+});
+
 const applyOpen = ref(false);
 const applyReason = ref("");
 const applySubmitted = ref(false);
@@ -174,12 +186,12 @@ async function retryDetail(): Promise<void> {
     query_id: Number(detail.value.query_id),
     question: detail.value.question ?? "",
     status: detail.value.status,
-    error_code: detail.value.error?.code ?? null,
-    row_count: detail.value.row_count,
-    elapsed_ms: detail.value.elapsed_ms,
-    sql_fingerprint: detail.value.sql_fingerprint,
-    policy_hash: detail.value.policy_hash,
-    model_code: detail.value.model_code,
+    error_code: detailErrorCode.value,
+    row_count: detail.value.row_count ?? null,
+    elapsed_ms: detail.value.elapsed_ms ?? null,
+    sql_fingerprint: detail.value.sql_fingerprint ?? null,
+    policy_hash: detail.value.policy_hash ?? null,
+    model_code: detail.value.model_code ?? null,
     created_at: "",
   });
 }
@@ -435,7 +447,7 @@ onUnmounted(() => {
             </details>
 
             <div
-              v-if="Object.keys(detail.step_ms).length"
+              v-if="Object.keys(detailStepMs).length"
               class="steps"
             >
               <h3 class="steps__title">
@@ -443,7 +455,7 @@ onUnmounted(() => {
               </h3>
               <ul>
                 <li
-                  v-for="(ms, key) in detail.step_ms"
+                  v-for="(ms, key) in detailStepMs"
                   :key="key"
                 >
                   {{ key }}：{{ ms }} ms
@@ -453,8 +465,8 @@ onUnmounted(() => {
 
             <QErrorState
               v-if="detail.error"
-              :title="detail.error.code"
-              :message="detail.error.message"
+              :title="detailErrorCode ?? '查询失败'"
+              :message="detailErrorMessage"
               :retryable="false"
             />
 

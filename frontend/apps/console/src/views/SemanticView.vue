@@ -73,6 +73,10 @@ const diffTotal = computed(() =>
   diffGroups.value.reduce((total, group) => total + group.entries.length, 0),
 );
 
+function diffFields(entry: MdlDiffEntry): string[] {
+  return entry.fields ?? [];
+}
+
 function describeError(cause: unknown): string {
   if (cause instanceof ApiError) {
     const errors = cause.details["errors"];
@@ -230,8 +234,9 @@ async function confirmPublish(): Promise<void> {
       publishedVersion.value?.version,
     );
     publishOpen.value = false;
+    const changedMetrics = result.changed_metrics ?? [];
     notice.value = `已发布 v${result.version.version}，受影响指标：${
-      result.changed_metrics.length ? result.changed_metrics.join("、") : "无"
+      changedMetrics.length ? changedMetrics.join("、") : "无"
     }；5 分钟内新问数走新口径，进行中的请求保持旧版`;
     await loadVersions();
     await openVersion(result.version.id);
@@ -458,9 +463,9 @@ onMounted(loadDatasources);
                 />
                 <code>{{ entry.key }}</code>
                 <span
-                  v-if="entry.fields.length"
+                  v-if="diffFields(entry).length"
                   class="diff-card__fields"
-                >{{ entry.fields.join("、") }}</span>
+                >{{ diffFields(entry).join("、") }}</span>
               </li>
             </ul>
           </div>
