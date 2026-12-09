@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://insightql.local/contracts/authz/batch-check.response.schema.json",
+  "title": "batch-check 响应",
+  "description": "POST /api/v1/authz/batch-check：results[] 与请求 checks 一一对应；ttl 是调用方可缓存秒数（上限 60）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "ttl", "policy_hash"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": { "type": "boolean" },
+      "uniqueItems": false
+    },
+    "ttl": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "policy_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$",
+      "description": "规范化策略快照的 sha256 前 8 位十六进制，必须可复现"
+    }
+  }
+}

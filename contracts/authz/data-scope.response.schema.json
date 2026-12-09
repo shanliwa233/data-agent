@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://insightql.local/contracts/authz/data-scope.response.schema.json",
+  "title": "data-scope 响应",
+  "description": "GET /api/v1/data-scope：平台每次执行 SQL 前必须拿到 row_filter 与 policy_hash，缺一即拒绝执行。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "datasource",
+    "tables",
+    "deny_tables",
+    "row_filter",
+    "deny_columns",
+    "mask_columns",
+    "expires_in",
+    "policy_hash"
+  ],
+  "properties": {
+    "datasource": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tables": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "可能出现 \"*\"，表示该数据源全部表可见"
+    },
+    "deny_tables": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "仅当 tables 含 \"*\" 时可能非空，平台做减法"
+    },
+    "row_filter": {
+      "type": ["string", "null"],
+      "description": "行级条件片段；null 表示该数据源无行级限制"
+    },
+    "deny_columns": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "mask_columns": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "expires_in": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "policy_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://insightql.local/contracts/events/webhook.request.schema.json",
+  "title": "认证中心事件推送",
+  "description": "POST /webhooks：共享密钥校验，平台只消费事件类型与 app，不消费业务载荷。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["event"],
+  "properties": {
+    "event": {
+      "type": "string",
+      "enum": ["user.created", "user.disabled", "role.changed", "policy.changed"]
+    },
+    "app": {
+      "type": ["string", "null"],
+      "description": "受影响应用编码；空表示全部应用"
+    },
+    "policy_hash": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{8}$"
+    }
+  }
+}
