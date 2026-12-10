@@ -210,7 +210,10 @@ frontend/
 
 - 只做问数、结果、看板、订阅、我的；不出现建模、数据源、评测、成员管理入口。
 - 登录用 `wx.login` 换 code，交由后端换认证中心 token；前端不接触 `client_secret`。
-- 结果页优先展示结论卡 + 一张图，表格折叠；分享卡片带 `query_id`，不携带 SQL 与数据。
+- **令牌存放的唯一例外**：`access_token` 只在内存（`api/http.ts` 的模块变量），`refresh_token` 落 `uni.setStorage`——小程序没有 HttpOnly Cookie，这是平台能力缺口而不是可以扩大的口子。退出登录（`stores/session.ts#logout`）必须两边一起清，禁止把 `access_token` 写进任何存储。
+- 问数走 SSE：H5 用 `fetch` + `ReadableStream`，小程序用 `uni.request({ enableChunked })`；解析逻辑共用 `utils/sse.ts` 的 `SseParser`，不允许各页面自己切帧。
+- 结果页优先展示结论卡 + 一张图，表格折叠；图只用原生 view 拼（kpi / 柱 / 占比条），**不引第三方图表库**。分享卡片带 `query_id`，不携带 SQL 与数据。
+- 小程序不重算权限：`/me` 只展示后端返回的身份，按钮显隐由后端 403 反推，不写死权限码。
 
 ---
 

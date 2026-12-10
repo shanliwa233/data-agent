@@ -2090,6 +2090,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/mp/login:
+    post:
+      tags:
+      - mini
+      summary: 小程序登录：微信 code 换令牌（未开通时 503）/ 本地账号密码换令牌
+      operationId: mp_login_endpoint_api_v1_mp_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MpLoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MpLoginOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/mp/queries/{query_id}/card:
+    get:
+      tags:
+      - mini
+      summary: 结果卡回看（仅本人、仅 TTL 内；分享打开时用它）
+      operationId: query_card_api_v1_mp_queries__query_id__card_get
+      parameters:
+      - name: query_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Query Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MpCardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/mp/refresh:
+    post:
+      tags:
+      - mini
+      summary: 小程序刷新令牌（refresh 轮换，旧 refresh 由认证中心作废）
+      operationId: mp_refresh_api_v1_mp_refresh_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MpRefreshIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MpLoginOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/observability/config:
     get:
       tags:
@@ -7477,4 +7553,139 @@ components:
       - total_ms
       - spans
       title: TraceOut
+    MpCardOut:
+      properties:
+        query_id:
+          type: string
+          title: Query Id
+        question:
+          type: string
+          title: Question
+        headline:
+          items:
+            type: string
+          type: array
+          title: Headline
+        columns:
+          items:
+            type: string
+          type: array
+          title: Columns
+        rows:
+          items:
+            items:
+              type: string
+            type: array
+          type: array
+          title: Rows
+        chart:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Chart
+        total_rows:
+          type: integer
+          title: Total Rows
+        truncated:
+          type: boolean
+          title: Truncated
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - query_id
+      - question
+      - headline
+      - columns
+      - rows
+      - chart
+      - total_rows
+      - truncated
+      - created_at
+      title: MpCardOut
+      description: 结果卡：结论 + 一张图 + 折叠表格；表格最多 20 行。
+    MpLoginIn:
+      properties:
+        channel:
+          type: string
+          pattern: ^(wechat|dev)$
+          title: Channel
+          default: wechat
+        code:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Code
+        username:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Username
+        password:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Password
+      type: object
+      title: MpLoginIn
+      description: 登录入参：`channel=wechat` 时带 `code`，`channel=dev` 时带账号口令。
+    MpLoginOut:
+      properties:
+        channel:
+          type: string
+          title: Channel
+        access_token:
+          type: string
+          title: Access Token
+        refresh_token:
+          type: string
+          title: Refresh Token
+        token_type:
+          type: string
+          title: Token Type
+          default: Bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        sub:
+          type: string
+          title: Sub
+        name:
+          type: string
+          title: Name
+        org_path:
+          type: string
+          title: Org Path
+        scope:
+          type: string
+          title: Scope
+      type: object
+      required:
+      - channel
+      - access_token
+      - refresh_token
+      - expires_in
+      - sub
+      - name
+      - org_path
+      - scope
+      title: MpLoginOut
+      description: 登录结果。`refresh_token` 只在小程序侧存储（无 HttpOnly Cookie 可用）。
+    MpRefreshIn:
+      properties:
+        refresh_token:
+          type: string
+          maxLength: 512
+          minLength: 16
+          title: Refresh Token
+      type: object
+      required:
+      - refresh_token
+      title: MpRefreshIn
+      description: 刷新入参：refresh_token 只由客户端保管（小程序无 HttpOnly Cookie）。
   tags: []

@@ -683,6 +683,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mp/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 小程序登录：微信 code 换令牌（未开通时 503）/ 本地账号密码换令牌 */
+        post: operations["mp_login_endpoint_api_v1_mp_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mp/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 小程序刷新令牌（refresh 轮换，旧 refresh 由认证中心作废） */
+        post: operations["mp_refresh_api_v1_mp_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mp/queries/{query_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 结果卡回看（仅本人、仅 TTL 内；分享打开时用它） */
+        get: operations["query_card_api_v1_mp_queries__query_id__card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/overview": {
         parameters: {
             query?: never;
@@ -2574,6 +2625,84 @@ export interface components {
              * @default 0
              */
             join_path_count: number;
+        };
+        /**
+         * MpCardOut
+         * @description 结果卡：结论 + 一张图 + 折叠表格；表格最多 20 行。
+         */
+        MpCardOut: {
+            /** Query Id */
+            query_id: string;
+            /** Question */
+            question: string;
+            /** Headline */
+            headline: string[];
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: string[][];
+            /** Chart */
+            chart: {
+                [key: string]: unknown;
+            } | null;
+            /** Total Rows */
+            total_rows: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * MpLoginIn
+         * @description 登录入参：`channel=wechat` 时带 `code`，`channel=dev` 时带账号口令。
+         */
+        MpLoginIn: {
+            /**
+             * Channel
+             * @default wechat
+             */
+            channel: string;
+            /** Code */
+            code?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
+        };
+        /**
+         * MpLoginOut
+         * @description 登录结果。`refresh_token` 只在小程序侧存储（无 HttpOnly Cookie 可用）。
+         */
+        MpLoginOut: {
+            /** Channel */
+            channel: string;
+            /** Access Token */
+            access_token: string;
+            /** Refresh Token */
+            refresh_token: string;
+            /**
+             * Token Type
+             * @default Bearer
+             */
+            token_type: string;
+            /** Expires In */
+            expires_in: number;
+            /** Sub */
+            sub: string;
+            /** Name */
+            name: string;
+            /** Org Path */
+            org_path: string;
+            /** Scope */
+            scope: string;
+        };
+        /**
+         * MpRefreshIn
+         * @description 刷新入参：refresh_token 只由客户端保管（小程序无 HttpOnly Cookie）。
+         */
+        MpRefreshIn: {
+            /** Refresh Token */
+            refresh_token: string;
         };
         /**
          * MyPermissionsOut
@@ -4967,6 +5096,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyPermissionsOut"];
+                };
+            };
+        };
+    };
+    mp_login_endpoint_api_v1_mp_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MpLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MpLoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mp_refresh_api_v1_mp_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MpRefreshIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MpLoginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_card_api_v1_mp_queries__query_id__card_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MpCardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
