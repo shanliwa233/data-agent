@@ -506,7 +506,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 当前用户灰度桶位 */
+        /**
+         * 当前用户灰度桶位
+         * @description `sub`/`percent` 可显式传，用于解释某用户为何命中；不传则看调用者自己。
+         */
         get: operations["my_bucket_api_v1_admin_releases__code__bucket_get"];
         put?: never;
         post?: never;
@@ -1018,6 +1021,92 @@ export interface paths {
         put?: never;
         /** @description P0 只冻结契约，W2 实现求值；平台不得在业务分支硬编码角色。 */
         post: operations["batchCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/badcases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Badcase 列表：按阶段/责任人/超期筛选 */
+        get: operations["list_cases_api_v1_badcases_get"];
+        put?: never;
+        /** 人工补录 Badcase：同题已存在时原样返回 */
+        post: operations["create_api_v1_badcases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/badcases/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 待办池概览：阶段分布、超期、未分派 */
+        get: operations["stats_api_v1_badcases_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/badcases/{badcase_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Badcase 详情：含 SQL 与链路 */
+        get: operations["detail_api_v1_badcases__badcase_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/badcases/{badcase_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 分派责任人 */
+        post: operations["assign_api_v1_badcases__badcase_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/badcases/{badcase_id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 推进阶段：D0→D1→D2→D3→closed，只允许前进一格 */
+        post: operations["transition_api_v1_badcases__badcase_id__transition_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3611,6 +3700,206 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** BadcaseAssign */
+        BadcaseAssign: {
+            /** Owner Sub */
+            owner_sub: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * BadcaseCreate
+         * @description 人工补录：Guard 重试超限、巡检发现的问题走这里。
+         */
+        BadcaseCreate: {
+            /** Query Id */
+            query_id: number;
+            /** Owner Sub */
+            owner_sub?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * BadcaseDetailOut
+         * @description 详情多带 SQL 与链路：D1 补语义时必须看到模型当时写了什么。
+         */
+        BadcaseDetailOut: {
+            /** Id */
+            id: number;
+            /** Query Id */
+            query_id: number;
+            /** Feedback Id */
+            feedback_id?: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "feedback" | "manual" | "guard";
+            /** Subject Id */
+            subject_id: string;
+            /** Question */
+            question: string;
+            /** Sql Fingerprint */
+            sql_fingerprint?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Attributed To */
+            attributed_to?: string | null;
+            /** Attribution Rule */
+            attribution_rule?: string | null;
+            /** Owner Sub */
+            owner_sub?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "d0" | "d1" | "d2" | "d3" | "closed";
+            /** Note */
+            note?: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history?: components["schemas"]["BadcaseHistoryEntry"][];
+            /** Sql Text */
+            sql_text?: string | null;
+            /** Trace Id */
+            trace_id?: string | null;
+            /** Query Status */
+            query_status?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+        };
+        /** BadcaseHistoryEntry */
+        BadcaseHistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Action */
+            action: string;
+            /** From Status */
+            from_status?: string | null;
+            /** To Status */
+            to_status?: string | null;
+            /** From Owner */
+            from_owner?: string | null;
+            /** To Owner */
+            to_owner?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** BadcaseListOut */
+        BadcaseListOut: {
+            /** Items */
+            items: components["schemas"]["BadcaseOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** BadcaseOut */
+        BadcaseOut: {
+            /** Id */
+            id: number;
+            /** Query Id */
+            query_id: number;
+            /** Feedback Id */
+            feedback_id?: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "feedback" | "manual" | "guard";
+            /** Subject Id */
+            subject_id: string;
+            /** Question */
+            question: string;
+            /** Sql Fingerprint */
+            sql_fingerprint?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Attributed To */
+            attributed_to?: string | null;
+            /** Attribution Rule */
+            attribution_rule?: string | null;
+            /** Owner Sub */
+            owner_sub?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "d0" | "d1" | "d2" | "d3" | "closed";
+            /** Note */
+            note?: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history?: components["schemas"]["BadcaseHistoryEntry"][];
+        };
+        /** BadcaseStatsOut */
+        BadcaseStatsOut: {
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+            /** Overdue */
+            overdue: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Avg Close Days */
+            avg_close_days?: number | null;
+        };
+        /** BadcaseTransition */
+        BadcaseTransition: {
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "d0" | "d1" | "d2" | "d3" | "closed";
+            /** Note */
+            note?: string | null;
+        };
     };
     responses: {
         /** @description 参数不合规 */
@@ -3738,7 +4027,10 @@ export interface operations {
     };
     my_bucket_api_v1_admin_releases__code__bucket_get: {
         parameters: {
-            query?: never;
+            query?: {
+                sub?: string | null;
+                percent?: number;
+            };
             header?: never;
             path: {
                 code: string;
@@ -3981,6 +4273,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchCheckResponse"];
+                };
+            };
+        };
+    };
+    list_cases_api_v1_badcases_get: {
+        parameters: {
+            query?: {
+                status?: ("d0" | "d1" | "d2" | "d3" | "closed") | null;
+                owner?: string | null;
+                overdue?: boolean;
+                keyword?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_badcases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadcaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_api_v1_badcases_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseStatsOut"];
+                };
+            };
+        };
+    };
+    detail_api_v1_badcases__badcase_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badcase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_api_v1_badcases__badcase_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badcase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadcaseAssign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transition_api_v1_badcases__badcase_id__transition_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badcase_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadcaseTransition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadcaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

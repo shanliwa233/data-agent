@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
+from app.api.v1 import badcases as badcases_api
 from app.api.v1 import datasources as datasources_api
 from app.api.v1 import eval as eval_api
 from app.api.v1 import feedback as feedback_api
@@ -50,6 +51,7 @@ from app.retrieval.service import RecallEngine
 from app.retrieval.vector_store import build_vector_store
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
+from app.services.badcase import BadcaseService
 from app.services.datasources import DatasourceService
 from app.services.eval_service import EvalService
 from app.services.feedback import FeedbackService
@@ -93,6 +95,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         app.state.datasource_service = DatasourceService(app.state.sessionmaker, kms)
         app.state.stats_service = StatsService(app.state.sessionmaker)
         app.state.feedback_service = FeedbackService(app.state.sessionmaker)
+        app.state.badcase_service = BadcaseService(app.state.sessionmaker)
         semantic_store = DbSemanticStore(app.state.sessionmaker)
         semantic = SemanticService(semantic_store)
         app.state.semantic_service = semantic
@@ -200,6 +203,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
     app.include_router(feedback_api.router)
+    app.include_router(badcases_api.router)
     app.include_router(eval_api.router)
     app.include_router(releases_api.router)
     app.include_router(webhooks.router)

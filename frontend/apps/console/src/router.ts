@@ -75,6 +75,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "评测中心", nav: true, perm: PERMISSIONS.evalRun },
       },
       {
+        path: "badcases",
+        name: "badcases",
+        component: () => import("./views/BadcaseView.vue"),
+        meta: { title: "待办池", nav: true, perm: PERMISSIONS.evalRun },
+      },
+      {
         path: "gate",
         name: "gate",
         component: () => import("./views/GateView.vue"),

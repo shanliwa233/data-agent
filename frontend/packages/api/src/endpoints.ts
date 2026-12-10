@@ -519,3 +519,61 @@ export function myGrayBucket(
     `/api/v1/admin/releases/${encodeURIComponent(code)}/hit?sub=${encodeURIComponent(sub)}&percent=${percent}`,
   );
 }
+
+/* ---- Badcase 待办池（W10 P2-11） ---- */
+
+export type Badcase = components["schemas"]["BadcaseOut"];
+export type BadcaseDetail = components["schemas"]["BadcaseDetailOut"];
+export type BadcaseStats = components["schemas"]["BadcaseStatsOut"];
+export type BadcaseStatus = NonNullable<Badcase["status"]>;
+
+export type BadcaseFilter = {
+  status?: BadcaseStatus;
+  owner?: string;
+  overdue?: boolean;
+  keyword?: string;
+};
+
+export function listBadcases(filter: BadcaseFilter = {}): Promise<{
+  items: Badcase[];
+  total: number;
+}> {
+  const query = new URLSearchParams({ limit: "100" });
+  if (filter.status) query.set("status", filter.status);
+  if (filter.owner) query.set("owner", filter.owner);
+  if (filter.overdue) query.set("overdue", "true");
+  if (filter.keyword) query.set("keyword", filter.keyword);
+  return apiFetch<{ items: Badcase[]; total: number }>(
+    `/api/v1/badcases?${query.toString()}`,
+  );
+}
+
+export function badcaseStats(): Promise<BadcaseStats> {
+  return apiFetch<BadcaseStats>("/api/v1/badcases/stats");
+}
+
+export function getBadcase(id: number): Promise<BadcaseDetail> {
+  return apiFetch<BadcaseDetail>(`/api/v1/badcases/${id}`);
+}
+
+export function assignBadcase(
+  id: number,
+  ownerSub: string,
+  note?: string,
+): Promise<Badcase> {
+  return apiFetch<Badcase>(`/api/v1/badcases/${id}/assign`, {
+    method: "POST",
+    body: JSON.stringify({ owner_sub: ownerSub, note: note ?? null }),
+  });
+}
+
+export function transitionBadcase(
+  id: number,
+  toStatus: BadcaseStatus,
+  note?: string,
+): Promise<Badcase> {
+  return apiFetch<Badcase>(`/api/v1/badcases/${id}/transition`, {
+    method: "POST",
+    body: JSON.stringify({ to_status: toStatus, note: note ?? null }),
+  });
+}

@@ -2,7 +2,7 @@
 
 > **作用域**：`backend/insightql/`。本文件补充 `../../AGENTS.md`，红线以根文件为准。
 >
-> **对齐依据**：`docs/02-功能详细设计.md` §5（召回）、§6（生成与校验）、§9（模型与提示词）、§3.5（集成约束）、§10.3（审计事件）、§12.2（平台库 `t2sql`，20 张表，含 `audit_outbox`）；`docs/03-系统架构设计.md` §3.1（调用链）、§5（技术栈）、§8（可观测与审计）；`docs/01-需求分析说明书.md` §5.2；原型 `prototype/text2sql-prototype.html` 中 `app/*` 16 页。
+> **对齐依据**：`docs/02-功能详细设计.md` §5（召回）、§6（生成与校验）、§8.4（Badcase 闭环）、§9（模型与提示词）、§3.5（集成约束）、§10.3（审计事件）、§12.2（平台库 `t2sql`，21 张表，含 `audit_outbox`）；`docs/03-系统架构设计.md` §3.1（调用链）、§5（技术栈）、§8（可观测与审计）；`docs/01-需求分析说明书.md` §5.2；原型 `prototype/text2sql-prototype.html` 中 `app/*` 16 页。
 >
 > **服务定位**：Text2SQL 平台侧唯一业务后端。承担会话与 BFF、七步编排（七个 span）、召回、SQL 生成与 Guard、只读执行、洞察、评测、看板订阅。**不承担**身份认证、角色定义、密码校验、数据可见性判定。
 
@@ -177,7 +177,7 @@ Guard 用 `sqlglot` 做 AST 级检查，禁止用正则「大概看一下」：
 
 ## 9. 数据与异步
 
-- 元数据库表名以 `docs/02-功能详细设计.md` §12.2 为准：`datasource`、`ds_table`、`ds_column`、`semantic_model`、`metric`、`join_path`、`term`、`sample_qa`、`prompt_template`、`prompt_version`、`model_config`、`query_log`、`feedback`、`dashboard`、`dashboard_subscription`、`eval_dataset`、`eval_case`、`eval_run`、`eval_case_result`、`audit_outbox`（平台侧审计投递队列，与业务变更同事务）。新增表先改文档。
+- 元数据库表名以 `docs/02-功能详细设计.md` §12.2 为准：`datasource`、`ds_table`、`ds_column`、`semantic_model`、`metric`、`join_path`、`term`、`sample_qa`、`prompt_template`、`prompt_version`、`model_config`、`query_log`、`feedback`、`badcase`、`dashboard`、`dashboard_subscription`、`eval_dataset`、`eval_case`、`eval_run`、`eval_case_result`、`audit_outbox`（平台侧审计投递队列，与业务变更同事务）。新增表先改文档。
 - Redis 键统一 `t2sql:{domain}:{id}`，必须设置 TTL；会话态、结果缓存、权限缓存分开前缀，禁止 `KEYS *` 扫描。
 - Milvus 集合按用途拆：`schema_doc`、`col_value`、`example_qa`（与 `docs/02-功能详细设计.md` §5.2 一致）；写入必须带 `datasource_id` 与 `model_version`，便于重建。
 - Celery 任务必须幂等：评测按 `eval_run_id` 去重，导出按 `query_id` 去重，订阅推送按 `(dashboard_id, period)` 去重。

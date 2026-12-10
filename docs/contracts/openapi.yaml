@@ -298,6 +298,7 @@ paths:
       tags:
       - releases
       summary: 当前用户灰度桶位
+      description: '`sub`/`percent` 可显式传，用于解释某用户为何命中；不传则看调用者自己。'
       operationId: my_bucket_api_v1_admin_releases__code__bucket_get
       parameters:
       - name: code
@@ -306,6 +307,21 @@ paths:
         schema:
           type: string
           title: Code
+      - name: sub
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sub
+      - name: percent
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          title: Percent
       responses:
         '200':
           description: Successful Response
@@ -742,6 +758,209 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BatchCheckResponse'
+  /api/v1/badcases:
+    post:
+      tags:
+      - badcase
+      summary: 人工补录 Badcase：同题已存在时原样返回
+      operationId: create_api_v1_badcases_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadcaseCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - badcase
+      summary: Badcase 列表：按阶段/责任人/超期筛选
+      operationId: list_cases_api_v1_badcases_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - d0
+            - d1
+            - d2
+            - d3
+            - closed
+            type: string
+          - type: 'null'
+          title: Status
+      - name: owner
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Owner
+      - name: overdue
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Overdue
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Keyword
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseListOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/badcases/stats:
+    get:
+      tags:
+      - badcase
+      summary: 待办池概览：阶段分布、超期、未分派
+      operationId: stats_api_v1_badcases_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseStatsOut'
+  /api/v1/badcases/{badcase_id}:
+    get:
+      tags:
+      - badcase
+      summary: Badcase 详情：含 SQL 与链路
+      operationId: detail_api_v1_badcases__badcase_id__get
+      parameters:
+      - name: badcase_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Badcase Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/badcases/{badcase_id}/assign:
+    post:
+      tags:
+      - badcase
+      summary: 分派责任人
+      operationId: assign_api_v1_badcases__badcase_id__assign_post
+      parameters:
+      - name: badcase_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Badcase Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadcaseAssign'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/badcases/{badcase_id}/transition:
+    post:
+      tags:
+      - badcase
+      summary: 推进阶段：D0→D1→D2→D3→closed，只允许前进一格
+      operationId: transition_api_v1_badcases__badcase_id__transition_post
+      parameters:
+      - name: badcase_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Badcase Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadcaseTransition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadcaseOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/clarify/{query_id}:
     post:
       tags:
@@ -5742,4 +5961,388 @@ components:
       - started_at
       - finished_at
       title: RunSummaryOut
+    BadcaseAssign:
+      properties:
+        owner_sub:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Owner Sub
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - owner_sub
+      title: BadcaseAssign
+    BadcaseCreate:
+      properties:
+        query_id:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Query Id
+        owner_sub:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Owner Sub
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - query_id
+      title: BadcaseCreate
+      description: 人工补录：Guard 重试超限、巡检发现的问题走这里。
+    BadcaseDetailOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        query_id:
+          type: integer
+          title: Query Id
+        feedback_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Feedback Id
+        source:
+          type: string
+          enum:
+          - feedback
+          - manual
+          - guard
+          title: Source
+        subject_id:
+          type: string
+          title: Subject Id
+        question:
+          type: string
+          title: Question
+        sql_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Fingerprint
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        attributed_to:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attributed To
+        attribution_rule:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attribution Rule
+        owner_sub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Sub
+        status:
+          type: string
+          enum:
+          - d0
+          - d1
+          - d2
+          - d3
+          - closed
+          title: Status
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        due_at:
+          type: string
+          format: date-time
+          title: Due At
+        overdue:
+          type: boolean
+          title: Overdue
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        history:
+          items:
+            $ref: '#/components/schemas/BadcaseHistoryEntry'
+          type: array
+          title: History
+        sql_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Text
+        trace_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Trace Id
+        query_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Query Status
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+      type: object
+      required:
+      - id
+      - query_id
+      - source
+      - subject_id
+      - question
+      - status
+      - due_at
+      - overdue
+      - created_at
+      - updated_at
+      title: BadcaseDetailOut
+      description: 详情多带 SQL 与链路：D1 补语义时必须看到模型当时写了什么。
+    BadcaseHistoryEntry:
+      properties:
+        at:
+          type: string
+          format: date-time
+          title: At
+        by:
+          type: string
+          title: By
+        action:
+          type: string
+          title: Action
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Status
+        from_owner:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Owner
+        to_owner:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Owner
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - at
+      - by
+      - action
+      title: BadcaseHistoryEntry
+    BadcaseListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/BadcaseOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        limit:
+          type: integer
+          title: Limit
+        offset:
+          type: integer
+          title: Offset
+      type: object
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: BadcaseListOut
+    BadcaseOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        query_id:
+          type: integer
+          title: Query Id
+        feedback_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Feedback Id
+        source:
+          type: string
+          enum:
+          - feedback
+          - manual
+          - guard
+          title: Source
+        subject_id:
+          type: string
+          title: Subject Id
+        question:
+          type: string
+          title: Question
+        sql_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sql Fingerprint
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        attributed_to:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attributed To
+        attribution_rule:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attribution Rule
+        owner_sub:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Sub
+        status:
+          type: string
+          enum:
+          - d0
+          - d1
+          - d2
+          - d3
+          - closed
+          title: Status
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        due_at:
+          type: string
+          format: date-time
+          title: Due At
+        overdue:
+          type: boolean
+          title: Overdue
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        history:
+          items:
+            $ref: '#/components/schemas/BadcaseHistoryEntry'
+          type: array
+          title: History
+      type: object
+      required:
+      - id
+      - query_id
+      - source
+      - subject_id
+      - question
+      - status
+      - due_at
+      - overdue
+      - created_at
+      - updated_at
+      title: BadcaseOut
+    BadcaseStatsOut:
+      properties:
+        by_status:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Status
+        total:
+          type: integer
+          title: Total
+        overdue:
+          type: integer
+          title: Overdue
+        unassigned:
+          type: integer
+          title: Unassigned
+        avg_close_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Close Days
+      type: object
+      required:
+      - by_status
+      - total
+      - overdue
+      - unassigned
+      title: BadcaseStatsOut
+    BadcaseTransition:
+      properties:
+        to_status:
+          type: string
+          enum:
+          - d0
+          - d1
+          - d2
+          - d3
+          - closed
+          title: To Status
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - to_status
+      title: BadcaseTransition
   tags: []

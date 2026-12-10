@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import ApiError
+from app.repositories import badcase as badcase_repo
 from app.repositories import feedback as repo
 from app.repositories import queries as query_repo
 from app.schemas.feedback import FeedbackCreate, FeedbackOut
@@ -100,6 +101,19 @@ class FeedbackService:
                 attribution_rule=rule,
                 created_by=subject_id,
             )
+            # 有归因的负反馈即待办：与反馈同事务入池，避免「踩了但没进池」。
+            if attributed_to is not None:
+                await badcase_repo.insert_from_feedback(
+                    session,
+                    query_id=payload.query_id,
+                    feedback_id=int(row["id"]),
+                    subject_id=subject_id,
+                    question=str(query["question"]),
+                    sql_fingerprint=query["sql_fingerprint"],
+                    error_code=query["error_code"],
+                    attributed_to=attributed_to,
+                    attribution_rule=rule,
+                )
             await session.commit()
         return FeedbackOut(**repo.to_out(row))
 

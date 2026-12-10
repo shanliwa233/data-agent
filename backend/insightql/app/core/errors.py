@@ -9,6 +9,7 @@ ERROR_CODES: Final[frozenset[str]] = frozenset(
         "AUTH_REQUIRED",
         "AUTHZ_DENIED",
         "SEMANTIC_VERSION_CONFLICT",
+        "BADCASE_STATE_CONFLICT",
         "INVALID_ARGUMENT",
         "QUERY_NOT_FOUND",
         "SQL_REJECTED",

@@ -34,7 +34,7 @@
 - 认证中心：JDK 21 + Spring Boot 3.5 + Spring Authorization Server，**Maven**（pom.xml + mvnw），不引入 Gradle。
 - 平台端：Python 3.12 + FastAPI + LangGraph，端口 8080；认证中心 8081；前端 dev 5173。
 - 观测固定 7 个 span，P0 只落 3 个：t2sql.authz、t2sql.generate、t2sql.exec。
-- 平台库共 20 张表（19 张业务表 + audit_outbox），P0 建 9 张；认证库 13 张一次建完。
+- 平台库共 20 张表（19 张业务表 + audit_outbox），P0 建 9 张；认证库 13 张一次建完。（W10 追加 `badcase` 后为 21 张，见 02 §12.2.8）
 - SSE 契约：POST /api/v1/ask 返回 query_id + 流式地址；GET /api/v1/ask/{id}/stream 事件为
   recall / generate / guard / execute / insight / done，失败为 error，帧结构 {event, stage, elapsed_ms, payload}。
 - 强制 LIMIT：缺省取 datasource.max_rows（默认 5000），硬上限 10000。

@@ -1,0 +1,70 @@
+{
+  "started_at": "2026-12-10T02:38:09.210849+00:00",
+  "steps": [
+    {
+      "step": "pick_query",
+      "query_id": 223,
+      "status": "success"
+    },
+    {
+      "step": "auto_ingest",
+      "badcase_id": 10,
+      "source": "feedback",
+      "status": "d0",
+      "attributed_to": "semantic",
+      "attribution_rule": "METRIC_CALIBER"
+    },
+    {
+      "step": "stats_before",
+      "by_status": {
+        "d0": 1,
+        "d1": 4,
+        "d2": 0,
+        "d3": 0,
+        "closed": 0
+      },
+      "total": 5,
+      "overdue": 0,
+      "unassigned": 1,
+      "avg_close_days": null
+    },
+    {
+      "step": "advance",
+      "status": "d1",
+      "history": 3
+    },
+    {
+      "step": "skip_rejected",
+      "status": 422,
+      "body": {
+        "code": "INVALID_ARGUMENT",
+        "message": "Badcase 只能按 D0→D1→D2→D3→已关闭 逐阶段推进",
+        "trace_id": "99fcbdbacadb917208bc2a21e928ee49",
+        "details": {
+          "from": "d1",
+          "to": "d3",
+          "allowed": "d2",
+          "field": "to_status"
+        }
+      }
+    },
+    {
+      "step": "duplicate_manual_reuses",
+      "badcase_id": 10,
+      "status": "d1"
+    },
+    {
+      "step": "detail",
+      "has_sql": true,
+      "trace_id": "23fb9ae671114dcdacb8c7d78e434f55",
+      "duration_ms": 2400
+    },
+    {
+      "step": "analyst_denied",
+      "status": 403,
+      "code": "AUTHZ_DENIED"
+    }
+  ],
+  "finished_at": "2026-12-10T02:38:41.528797+00:00",
+  "result": "pass"
+}
