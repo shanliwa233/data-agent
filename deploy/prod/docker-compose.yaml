@@ -160,39 +160,13 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      # minio 镜像里没有预置 mc alias，`mc ready local` 每次都会失败；
-      # 走 HTTP 探针，curl 缺失时再退回 mc
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || mc ready local"]
+      # minio 镜像里既没有预置 mc alias、也没有 mc 命令，只能走 HTTP 探针
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1"]
       interval: 10s
       timeout: 5s
       retries: 12
     mem_limit: 512m
     cpus: 0.5
-    networks: [edge]
-
-  # 只建桶，跑完即退；桶名与 insightql 的 MINIO_BUCKET 一致。
-  # 放 init 组：`up` 不自动起它（一次性任务会让 --wait 判定为「容器已退出」）
-  minio-init:
-    # 复用 minio 镜像自带的 mc：minio/mc 是独立镜像，国内 registry 常常拉不动
-    image: minio/minio:latest
-    container_name: insightql-prod-minio-init
-    profiles: ["init"]
-    restart: "no"
-    logging: *default-logging
-    environment:
-      # 不写 $HOME/.mc，容器用户未必有可写家目录
-      MC_CONFIG_DIR: /tmp/mc
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >
-        command -v mc >/dev/null || { echo "mc 不在镜像里"; exit 2; };
-        until mc alias set local http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}; do sleep 2; done;
-        mc mb --ignore-existing local/${MINIO_BUCKET};
-        mc anonymous set none local/${MINIO_BUCKET};
-    depends_on:
-      minio:
-        condition: service_healthy
     networks: [edge]
 
   # 直播电商数仓（演示数据源）：21 张表 + 只读账号 t2sql_ro，口径见 docs/05-development/dw-dataset.md
@@ -685,25 +659,8 @@ services:
     cpus: 0.5
     networks: [obs]
 
-  # Langfuse 的事件/媒体上传要求桶已存在，它不会自己建
-  langfuse-minio-init:
-    image: minio/minio:latest
-    container_name: insightql-prod-langfuse-minio-init
-    profiles: ["init"]
-    restart: "no"
-    logging: *default-logging
-    environment:
-      MC_CONFIG_DIR: /tmp/mc
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >
-        until mc alias set lf http://langfuse-minio:9000 minio ${LANGFUSE_MINIO_PASSWORD}; do sleep 2; done;
-        mc mb --ignore-existing lf/langfuse;
-    depends_on:
-      langfuse-minio:
-        condition: service_healthy
-    networks: [obs]
+  # Langfuse 的事件/媒体上传要求桶已存在；建桶由 deploy.sh 用 insightql 镜像里的
+  # minio SDK 完成（minio/minio 镜像已移除 mc，minio/mc 又常拉不动）
 
   # ===========================================================================
   # 一次性工具：造数仓演示数据（profiles=tools，不随 up 起）

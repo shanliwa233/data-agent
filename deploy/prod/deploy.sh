@@ -17,6 +17,9 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${HERE}/../.." && pwd)"
 ENV_FILE="${HERE}/.env"
+# 与 docker-compose.yaml 顶部的 name 一致，网络名由它派生
+PROJECT="${COMPOSE_PROJECT_NAME:-insightql-prod}"
+APP_IMAGE="insightql/insightql:prod"
 
 cd "${HERE}"
 
@@ -261,6 +264,17 @@ ALTER ROLE uniauth_app WITH PASSWORD '${UNIAUTH_APP_DB_PASSWORD}';
 SQL
 }
 
+# minio/minio 新版镜像已经不带 mc，minio/mc 又是独立镜像、国内常拉不动：
+# 用 insightql 镜像里现成的 minio SDK 建桶。两次调用各自只接入一个网络，
+# 业务网与观测网仍然不互通。
+mkbucket() {
+  local network="$1" endpoint="$2" ak="$3" sk="$4" bucket="$5"
+  docker run --rm --network "${network}" --entrypoint /app/.venv/bin/python \
+    "${APP_IMAGE}" -c \
+    'import sys; from minio import Minio; e,a,s,b = sys.argv[1:5]; c = Minio(e, access_key=a, secret_key=s, secure=False); c.bucket_exists(b) or c.make_bucket(b); print("[bucket]", b, "@", e, "ready")' \
+    "${endpoint}" "${ak}" "${sk}" "${bucket}"
+}
+
 cmd_seed() {
   load_env
   log "对齐应用账号口令（init 脚本用固定口令建角色，这里换成 .env 里的）"
@@ -349,9 +363,8 @@ cmd_up() {
   cmd_role
 
   log "建对象存储桶（业务桶 + Langfuse 桶）"
-  # 不吞输出：mc 的报错是这一步唯一的线索
-  docker compose --profile init run -T --rm --no-deps minio-init
-  docker compose --profile init run -T --rm --no-deps langfuse-minio-init
+  mkbucket "${PROJECT}_edge" "minio:9000" "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}" "${MINIO_BUCKET}"
+  mkbucket "${PROJECT}_obs" "langfuse-minio:9000" "minio" "${LANGFUSE_MINIO_PASSWORD}" "langfuse"
 
   log "起认证中心（Flyway 迁移在启动时完成）"
   docker compose up -d uniauth
