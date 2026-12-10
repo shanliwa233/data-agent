@@ -49,9 +49,14 @@ class QueryResultOut(BaseModel):
 
 
 class QueryLogItem(BaseModel):
-    """历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。"""
+    """历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。
+
+    `public_id` 是对外的 query_id（uuid），小程序历史与分享都用它换结果卡；
+    `query_id` 保留为内部自增 ID，兼容既有控制台。
+    """
 
     query_id: int
+    public_id: str | None = None
     question: str
     status: str
     error_code: str | None = None
@@ -70,6 +75,7 @@ class QueryLogListOut(BaseModel):
 class QueryLogDetailOut(QueryResultOut):
     """历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。"""
 
+    public_id: str | None = None
     question: str = ""
     sql_fingerprint: str | None = None
     policy_hash: str | None = None

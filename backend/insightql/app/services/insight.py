@@ -146,14 +146,28 @@ def _format(value: Any) -> str:
     return str(value)
 
 
+def _dimension_index(columns: list[str], row: list[object], measure_index: int) -> int | None:
+    """挑维度列：优先「非 ID 且非纯数字」的列。
+
+    直接取第一个非度量列会挑到 `anchor_id`，结论就成了「最高：20 的 gmv 为 40,879」——
+    手机上这一句就是整个结果页的标题，显示的必须是主播名而不是主键。
+    """
+    candidates = [index for index in range(len(columns)) if index != measure_index]
+    for index in candidates:
+        name = columns[index].lower()
+        if name == "id" or name.endswith("_id"):
+            continue
+        if not _is_number(row[index]):
+            return index
+    return candidates[0] if candidates else None
+
+
 def _pair(
     columns: list[str], row: list[object], measure: str
 ) -> tuple[str, Any]:
     """取一行里的「维度值 + 度量值」；没有维度列时用行号占位。"""
     measure_index = columns.index(measure)
-    dimension_index = next(
-        (index for index in range(len(columns)) if index != measure_index), None
-    )
+    dimension_index = _dimension_index(columns, row, measure_index)
     if dimension_index is None:
         return ("当前值", row[measure_index])
     return (str(row[dimension_index]), row[measure_index])

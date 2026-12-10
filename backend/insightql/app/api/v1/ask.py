@@ -157,6 +157,7 @@ async def query_list(
     items = [
         QueryLogItem(
             query_id=row["id"],
+            public_id=str(row["public_id"]) if row.get("public_id") else None,
             question=row["question"],
             status=row["status"],
             error_code=row["error_code"],

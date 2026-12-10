@@ -19,13 +19,14 @@ from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
 from app.api.v1 import audit as audit_api
 from app.api.v1 import badcases as badcases_api
-from app.api.v1 import datasources as datasources_api
 from app.api.v1 import dashboards as dashboards_api
+from app.api.v1 import datasources as datasources_api
 from app.api.v1 import eval as eval_api
 from app.api.v1 import exports as exports_api
 from app.api.v1 import feedback as feedback_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
+from app.api.v1 import mini as mini_api
 from app.api.v1 import models as models_api
 from app.api.v1 import observability as observability_api
 from app.api.v1 import prompts as prompts_api
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         authz = AuthzClient(resolved)
         app.state.authz = authz
         kms = LocalKms()
+        app.state.kms = kms
         app.state.datasource_service = DatasourceService(app.state.sessionmaker, kms)
         app.state.stats_service = StatsService(app.state.sessionmaker)
         app.state.feedback_service = FeedbackService(app.state.sessionmaker)
@@ -319,6 +321,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(prompts_api.router)
     app.include_router(models_api.router)
     app.include_router(me_api.router)
+    app.include_router(mini_api.router)
     app.include_router(stats_api.router)
     app.include_router(feedback_api.router)
     app.include_router(badcases_api.router)

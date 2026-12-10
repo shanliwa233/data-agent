@@ -17,7 +17,10 @@ from app.core.errors import ApiError, error_response
 from app.core.security import JwtVerifier
 from app.core.telemetry import get_tracer
 
-_PUBLIC_API_PATHS = frozenset({"/api/v1/openapi.json"})
+#: 唯一不需要 Bearer 的业务路径：小程序登录本身就是「换令牌」，还没令牌可带
+_PUBLIC_API_PATHS = frozenset(
+    {"/api/v1/openapi.json", "/api/v1/mp/login", "/api/v1/mp/refresh"}
+)
 
 
 @dataclass(frozen=True)

@@ -33,15 +33,21 @@ async def insert_query_log(
     question: str,
     status: str,
     policy_hash: str | None,
+    public_id: str | None = None,
 ) -> int:
-    """受理即落一行 `received`；终态再回填 SQL、耗时、行数与成本。"""
+    """受理即落一行 `received`；终态再回填 SQL、耗时、行数与成本。
+
+    `public_id` 是 SSE 下发的 `query_id`（uuid），历史与结果卡回看都靠它；
+    自增 `id` 只在内部用，不对外暴露。
+    """
     result = await session.execute(
         text(
             """
             INSERT INTO t2sql.query_log (
-                trace_id, subject_id, datasource_id, question, status, policy_hash
+                trace_id, subject_id, datasource_id, question, status, policy_hash, public_id
             ) VALUES (
-                :trace_id, :subject_id, :datasource_id, :question, :status, :policy_hash
+                :trace_id, :subject_id, :datasource_id, :question, :status, :policy_hash,
+                COALESCE(CAST(:public_id AS uuid), gen_random_uuid())
             )
             RETURNING id
             """
@@ -53,6 +59,7 @@ async def insert_query_log(
             "question": question,
             "status": status,
             "policy_hash": policy_hash,
+            "public_id": public_id,
         },
     )
     return int(result.scalar_one())
@@ -96,7 +103,7 @@ async def list_query_logs(
         await session.execute(
             text(
                 f"""
-                SELECT id, trace_id, question, status, error_code, sql_fingerprint,
+                SELECT id, public_id, trace_id, question, status, error_code, sql_fingerprint,
                        rows_returned, duration_ms, policy_hash, model_code, mdl_version,
                        created_at
                 FROM t2sql.query_log
@@ -119,9 +126,10 @@ async def get_query_log(
         await session.execute(
             text(
                 """
-                SELECT id, trace_id, question, status, error_code, sql_text, sql_fingerprint,
-                       rows_returned, duration_ms, step_ms, policy_hash, prompt_version,
-                       mdl_version, model_code, tokens_in, tokens_out, cost, created_at
+                SELECT id, public_id, trace_id, question, status, error_code, sql_text,
+                       sql_fingerprint, rows_returned, duration_ms, step_ms, policy_hash,
+                       prompt_version, mdl_version, model_code, tokens_in, tokens_out, cost,
+                       created_at
                 FROM t2sql.query_log
                 WHERE id = :query_id AND subject_id = :subject_id
                 """

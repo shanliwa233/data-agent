@@ -37,6 +37,7 @@ from app.pipeline.orchestrator import (
 from app.pipeline.ports import GeneratedSql, RepairRequest
 from app.pipeline.states import SPAN_PROMPT_RENDER, State
 from app.repositories import datasources as ds_repo
+from app.repositories import mini as mini_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
 from app.repositories.semantic import TermRow
@@ -49,6 +50,7 @@ from app.services.guard import check as guard_check
 from app.services.insight import choose_chart
 from app.services.insight import summarize as insight_summarize
 from app.services.model_registry import ModelConfig, ModelRegistry
+from app.services.mp_card import build_card
 from app.services.prompt_service import PromptService
 from app.services.prompt_variables import (
     fix_variables,
@@ -355,6 +357,28 @@ class _AuditAdapter:
                     "occurred_at": datetime.now(UTC).isoformat(),
                 },
             )
+            if status == "success" and ctx.result is not None and ctx.result.rows:
+                # 小程序结果卡要能按 query_id 回看，但全量结果集从不落库：这里只存裁剪快照。
+                card = build_card(
+                    columns=ctx.result.columns,
+                    rows=ctx.result.rows,
+                    chart=ctx.chart,
+                    bullets=ctx.bullets,
+                    total_rows=ctx.result.row_count,
+                    truncated=ctx.result.truncated,
+                )
+                await mini_repo.save_snapshot(
+                    session,
+                    query_id=ctx.query_id,
+                    query_log_id=ctx.query_log_id,
+                    subject_id=ctx.sub,
+                    question=ctx.question,
+                    headline=card.headline,
+                    columns=card.columns,
+                    rows=card.rows,
+                    chart=card.chart,
+                    total_rows=card.total_rows,
+                )
             await session.commit()
             record_ask(status, ctx.datasource_code)
             record_ask_duration(ctx.elapsed_ms() / 1000, status)
@@ -516,6 +540,7 @@ class AskService:
                 question=question,
                 status="received",
                 policy_hash=None,
+                public_id=query_id,
             )
             ctx.datasource_max_rows = datasource.max_rows
             await session.commit()
@@ -755,6 +780,7 @@ class AskService:
                 }
             return {
                 "query_id": query_id,
+                "public_id": query_id,
                 "question": ctx.question,
                 "status": ctx.state.value,
                 "columns": ctx.result.columns if ctx.result else [],
@@ -791,6 +817,7 @@ class AskService:
             }
         return {
             "query_id": str(row["id"]),
+            "public_id": str(row["public_id"]) if row.get("public_id") else None,
             "question": row["question"],
             "status": row["status"],
             "columns": [],

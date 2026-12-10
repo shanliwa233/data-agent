@@ -95,6 +95,14 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
 
+    #: 微信小程序：appid 留空即视为「未接入」，登录直接 503，不假装成功
+    mp_appid: str = ""
+    mp_secret_ref: str = "kms://mp/wechat"
+    #: 本地 / 体验版用「账号密码 → 授权码 + PKCE」换令牌；正式版必须关闭
+    mp_dev_login: bool = False
+    #: 结果卡快照保留天数（超期不再可回看，避免把结果集长期留在库里）
+    mp_card_ttl_days: int = Field(default=7, ge=1, le=30)
+
     console_url: str = "http://localhost:5173"
     oauth_scope: str = "openid profile text2sql.read"
     refresh_cookie_name: str = "insightql_refresh"
@@ -102,7 +110,11 @@ class Settings(BaseSettings):
     state_cookie_name: str = "insightql_state"
     cookie_secure: bool = False
     refresh_ttl_seconds: int = Field(default=8 * 3600, ge=60)
-    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:5175",
+    ]
 
     @field_validator("authz_cache_ttl")
     @classmethod
