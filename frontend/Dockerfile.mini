@@ -1,0 +1,40 @@
+# 小程序端 H5（uni-app 3 + Vue 3.5）静态产物镜像
+# 构建上下文：frontend；产物路径 dist/build/h5（uni-app 的 H5 输出目录）
+#
+# VITE_API_BASE 显式置空：H5 里请求走同源 /api，由 nginx/mp.conf 反代到 insightql。
+# 置空不是「不设」——不设会回落到源码里的 http://127.0.0.1:8080，部署到服务器就打不通。
+# 微信小程序包不走这里：用 pnpm --filter @insightql/mini build:mp-weixin 上传开发者工具。
+
+FROM node:22-slim AS build
+
+WORKDIR /web
+
+RUN corepack enable && corepack prepare pnpm@10.9.0 --activate
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY packages/api/package.json packages/api/
+COPY packages/auth/package.json packages/auth/
+COPY packages/charts/package.json packages/charts/
+COPY packages/ui/package.json packages/ui/
+COPY apps/admin/package.json apps/admin/
+COPY apps/console/package.json apps/console/
+COPY apps/mini/package.json apps/mini/
+
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+
+ENV VITE_API_BASE=""
+
+RUN pnpm --filter @insightql/mini build:h5
+
+FROM nginx:1.28-alpine
+
+COPY --from=build /web/apps/mini/dist/build/h5 /usr/share/nginx/html
+
+# 站点配置由编排挂载（deploy/prod/nginx/mp.conf）
+
+EXPOSE 80
+
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+    CMD ["wget", "-qO-", "http://127.0.0.1/healthz"]

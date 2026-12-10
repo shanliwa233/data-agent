@@ -335,3 +335,5 @@ cython_debug/
 
 # 认证中心签名私钥（运行时生成，KMS 托管前不入库）
 backend/uniauth/data/
+# 仓库根目录运行产物（同上，含 jwks 私钥）
+/data/

@@ -34,6 +34,8 @@ text2sql/
 │  └─ eval/                     # 题库、SQL 规范、口径疑问
 ├─ prototype/
 │  └─ text2sql-prototype.html   # 高保真原型（单文件，29 个页面，可直接双击打开）
+├─ deploy/
+│  └─ prod/                     # 单机生产部署（compose + 5 个站点 + 观测栈），见 deploy/prod/README.md
 ├─ backend/
 │  ├─ insightql/                # 问数服务（Python 3.12 + FastAPI）
 │  └─ uniauth/                  # 认证服务（JDK 21 + Spring Boot 3.5）

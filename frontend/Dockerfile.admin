@@ -1,0 +1,39 @@
+# 认证管理台（Vue 3.5 + Vite 7）静态产物镜像
+# 构建上下文：frontend（与 Dockerfile 一致，复用同一份 pnpm 依赖层）
+# 产物由 nginx/auth.conf 托管，/api、/login、/logout、/oauth、/css 反代到 uniauth 容器。
+# 注意：不能加 --base，管理台必须挂在站点根路径，接口全用相对路径。
+
+FROM node:22-slim AS build
+
+WORKDIR /web
+
+RUN corepack enable && corepack prepare pnpm@10.9.0 --activate
+
+# 先把所有 workspace 的 manifest 复制进来：pnpm 的 lockfile 校验按 importer 逐个比对，
+# 少一个 package.json 就报 lockfile 与依赖树不一致。
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY packages/api/package.json packages/api/
+COPY packages/auth/package.json packages/auth/
+COPY packages/charts/package.json packages/charts/
+COPY packages/ui/package.json packages/ui/
+COPY apps/admin/package.json apps/admin/
+COPY apps/console/package.json apps/console/
+COPY apps/mini/package.json apps/mini/
+
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+
+RUN pnpm --filter @insightql/admin build
+
+FROM nginx:1.28-alpine
+
+COPY --from=build /web/apps/admin/dist /usr/share/nginx/html
+
+# 站点配置由编排挂载（deploy/prod/nginx/auth.conf）：
+# 管理台必须与认证中心同源，反代规则与 uniauth 服务名绑定，属于部署态而不是镜像态。
+
+EXPOSE 80
+
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+    CMD ["wget", "-qO-", "http://127.0.0.1/healthz"]

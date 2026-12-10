@@ -1,0 +1,7 @@
+# 部署脚本与站点配置必须在 Linux 上按 LF 生效：
+# 用 Windows 检出后再拷到服务器，CRLF 会让 `./deploy.sh` 报 bad interpreter，
+# 也会让 nginx 把行尾的 \r 当成指令的一部分。
+*.sh   text eol=lf
+*.conf text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
