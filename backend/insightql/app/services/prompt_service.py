@@ -19,9 +19,12 @@ class PromptService:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def render(self, code: str, variables: dict[str, Any]) -> RenderedPrompt:
+    async def render(
+        self, code: str, variables: dict[str, Any], sub: str | None = None
+    ) -> RenderedPrompt:
+        """渲染本次问数要用的模板；带 `sub` 时按灰度分桶选版本（P2-05）。"""
         async with self._session_factory() as session:
-            published = await load_published(session, code)
+            published = await load_published(session, code, sub)
         if published is None:
             content = builtin_content(code)
             version = f"{code}@v1"

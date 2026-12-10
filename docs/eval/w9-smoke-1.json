@@ -1,0 +1,913 @@
+{
+  "run": {
+    "id": 1,
+    "dataset_id": 1,
+    "dataset_name": "电商私有集",
+    "model_code": "auto",
+    "prompt_version": "sql_generate@published",
+    "mode": "smoke",
+    "sample_size": 30,
+    "sample_fingerprint": "48ba663e",
+    "baseline_run_id": null,
+    "status": "finished",
+    "total": 30,
+    "passed": 14,
+    "ex_rate": 46.67,
+    "p95_ms": 17687,
+    "triggered_by": "sub_10001",
+    "error_message": null,
+    "started_at": "2026-12-10T02:05:34.523304+00:00",
+    "finished_at": "2026-12-10T02:09:41.531659+00:00"
+  },
+  "report": {
+    "run": {
+      "id": 1,
+      "dataset_id": 1,
+      "dataset_name": "电商私有集",
+      "model_code": "auto",
+      "prompt_version": "sql_generate@published",
+      "mode": "smoke",
+      "sample_size": 30,
+      "sample_fingerprint": "48ba663e",
+      "status": "finished",
+      "total": 30,
+      "passed": 14,
+      "ex_rate": 46.67,
+      "p95_ms": 17687,
+      "started_at": "2026-12-10T02:05:34.523304+00:00",
+      "finished_at": "2026-12-10T02:09:41.531659+00:00"
+    },
+    "baseline": null,
+    "ex_delta": null,
+    "cluster": {
+      "none": 14,
+      "column_miss": 11,
+      "table_miss": 2,
+      "wrong_filter": 2,
+      "pipeline": 1
+    },
+    "by_difficulty": {
+      "1": {
+        "total": 6,
+        "passed": 4
+      },
+      "2": {
+        "total": 20,
+        "passed": 8
+      },
+      "3": {
+        "total": 4,
+        "passed": 2
+      }
+    },
+    "by_table": {
+      "ads_gmv_overview_day": {
+        "total": 3,
+        "passed": 2
+      },
+      "dws_funnel_day": {
+        "total": 1,
+        "passed": 1
+      },
+      "dws_anchor_day": {
+        "total": 11,
+        "passed": 5
+      },
+      "dim_anchor": {
+        "total": 11,
+        "passed": 5
+      },
+      "dws_live_session_stat": {
+        "total": 8,
+        "passed": 1
+      },
+      "dim_room": {
+        "total": 4,
+        "passed": 1
+      },
+      "dws_product_day": {
+        "total": 6,
+        "passed": 4
+      },
+      "dim_product": {
+        "total": 6,
+        "passed": 4
+      },
+      "dws_room_hour": {
+        "total": 1,
+        "passed": 1
+      }
+    },
+    "by_metric": {
+      "支付 GMV": {
+        "total": 1,
+        "passed": 1
+      },
+      "客单价": {
+        "total": 1,
+        "passed": 0
+      },
+      "UV": {
+        "total": 1,
+        "passed": 1
+      },
+      "主播 GMV 排行": {
+        "total": 1,
+        "passed": 1
+      },
+      "GPM": {
+        "total": 2,
+        "passed": 0
+      },
+      "开播场次": {
+        "total": 1,
+        "passed": 1
+      },
+      "场次 GMV": {
+        "total": 1,
+        "passed": 0
+      },
+      "转化率": {
+        "total": 1,
+        "passed": 0
+      },
+      "峰值在线": {
+        "total": 1,
+        "passed": 0
+      },
+      "人均停留时长": {
+        "total": 1,
+        "passed": 0
+      },
+      "商品 GMV": {
+        "total": 1,
+        "passed": 1
+      },
+      "商品退款率": {
+        "total": 1,
+        "passed": 1
+      },
+      "场次时长": {
+        "total": 1,
+        "passed": 0
+      },
+      "小时段 GMV": {
+        "total": 1,
+        "passed": 1
+      },
+      "GMV 环比": {
+        "total": 1,
+        "passed": 1
+      },
+      "主播支付订单数": {
+        "total": 1,
+        "passed": 1
+      },
+      "人均支付金额": {
+        "total": 1,
+        "passed": 1
+      },
+      "主播退款率": {
+        "total": 1,
+        "passed": 0
+      },
+      "主播累计 GMV": {
+        "total": 1,
+        "passed": 0
+      },
+      "互动量": {
+        "total": 1,
+        "passed": 0
+      },
+      "加购件数": {
+        "total": 1,
+        "passed": 0
+      },
+      "场次退款金额": {
+        "total": 1,
+        "passed": 0
+      },
+      "商品加购件数": {
+        "total": 1,
+        "passed": 0
+      },
+      "商品支付件数": {
+        "total": 1,
+        "passed": 0
+      },
+      "商品累计 GMV": {
+        "total": 1,
+        "passed": 1
+      },
+      "品牌 GMV": {
+        "total": 1,
+        "passed": 1
+      },
+      "开播时长": {
+        "total": 1,
+        "passed": 1
+      },
+      "主播人数": {
+        "total": 1,
+        "passed": 0
+      },
+      "人均停留": {
+        "total": 1,
+        "passed": 1
+      }
+    },
+    "failures": [
+      {
+        "case_no": "Q002",
+        "question": "昨天全站客单价是多少？",
+        "metric": "客单价",
+        "difficulty": 1,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['gmv', 'pay_order_cnt', 'avg_order_value']，实际 ['avg_order_value']",
+        "pred_sql": "SELECT SUM(gmv) / NULLIF(SUM(pay_order_cnt), 0) AS avg_order_value FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 2418
+      },
+      {
+        "case_no": "Q012",
+        "question": "昨天 GPM 最高的 5 位主播是谁？",
+        "metric": "GPM",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "table_miss",
+        "error_message": "表不匹配：期望 ['dim_anchor', 'dws_anchor_day']，实际 ['ads_anchor_rank_day']",
+        "pred_sql": "SELECT anchor_id, anchor_name, gpm FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY gpm DESC LIMIT 5;",
+        "column_mismatch": false,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 5419
+      },
+      {
+        "case_no": "Q015",
+        "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+        "metric": "场次 GMV",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'anchor_name', 'gmv']，实际 ['session_id', 'room_name', 'gmv_paid']",
+        "pred_sql": "SELECT s.session_id, r.room_name, SUM(s.gmv) AS gmv_paid\nFROM dws_live_session_stat s\nLEFT JOIN dim_room r ON s.room_id = r.room_id\nWHERE s.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY s.session_id, r.room_name\nORDER BY gmv_paid DESC\nLIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 11153
+      },
+      {
+        "case_no": "Q016",
+        "question": "昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？",
+        "metric": "转化率",
+        "difficulty": 3,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'uv', 'pay_user_cnt', 'conversion_rate']，实际 ['dt', 'anchor_id', 'room_id', 'uv', 'conversion_rate']",
+        "pred_sql": "SELECT dt, anchor_id, room_id, uv, conversion_rate FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND uv >= 100 ORDER BY conversion_rate ASC, room_id ASC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 6035
+      },
+      {
+        "case_no": "Q017",
+        "question": "昨天峰值同时在线最高的 5 个场次是哪些？",
+        "metric": "峰值在线",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'peak_online', 'uv']，实际 ['session_id', 'room_id', 'anchor_id', 'peak_online', 'dt']",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, peak_online, dt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY peak_online DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 2874
+      },
+      {
+        "case_no": "Q018",
+        "question": "昨天人均停留时长最长的 5 个场次是哪些？",
+        "metric": "人均停留时长",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'avg_stay_sec', 'uv']，实际 ['session_id', 'room_id', 'anchor_id', 'avg_stay_sec']",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, avg_stay_sec FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY avg_stay_sec DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 2858
+      },
+      {
+        "case_no": "Q023",
+        "question": "昨天开播总时长和平均场次时长是多少？",
+        "metric": "场次时长",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['total_live_minutes', 'session_cnt', 'avg_session_minutes']，实际 ['total_live_minutes', 'avg_session_minutes']",
+        "pred_sql": "SELECT SUM(live_minutes) AS total_live_minutes, SUM(live_minutes) / NULLIF(SUM(session_cnt), 0) AS avg_session_minutes FROM dws_anchor_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 3469
+      },
+      {
+        "case_no": "Q033",
+        "question": "昨天退款金额最高的 10 位主播是谁？同时给出退款率。",
+        "metric": "主播退款率",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "wrong_filter",
+        "error_message": "行数一致但取值不一致",
+        "pred_sql": "SELECT a.anchor_id, d.anchor_name, a.refund_amount, a.refund_rate FROM dws_anchor_day a LEFT JOIN dim_anchor d ON a.anchor_id = d.anchor_id WHERE a.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY a.refund_amount DESC LIMIT 10",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 17283
+      },
+      {
+        "case_no": "Q034",
+        "question": "近 7 天累计支付 GMV 与开播场次最多的前 10 位主播是谁？",
+        "metric": "主播累计 GMV",
+        "difficulty": 3,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['anchor_name', 'total_gmv', 'total_sessions']，实际 ['anchor_id', 'anchor_name', 'gmv_paid', 'session_cnt']",
+        "pred_sql": "SELECT a.anchor_id, a.anchor_name, SUM(d.gmv) AS gmv_paid, SUM(d.session_cnt) AS session_cnt\nFROM dws_anchor_day d\nJOIN dim_anchor a ON a.anchor_id = d.anchor_id\nWHERE d.dt >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)\n  AND d.dt <= CURDATE()\nGROUP BY a.anchor_id, a.anchor_name\nORDER BY gmv_paid DESC, session_cnt DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 5753
+      },
+      {
+        "case_no": "Q036",
+        "question": "昨天互动总量（评论 + 点赞 + 加购）最高的 5 个场次是哪些？",
+        "metric": "互动量",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'comment_cnt', 'like_cnt', 'add_cart_cnt']，实际 ['session_id', 'interaction_cnt']",
+        "pred_sql": "SELECT session_id, SUM(COALESCE(comment_cnt, 0) + COALESCE(like_cnt, 0) + COALESCE(add_cart_cnt, 0)) AS interaction_cnt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY session_id ORDER BY interaction_cnt DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 10710
+      },
+      {
+        "case_no": "Q037",
+        "question": "昨天加购件数最多的 5 个场次是哪些？",
+        "metric": "加购件数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'add_cart_cnt', 'gmv']，实际 ['session_id', 'add_cart_cnt']",
+        "pred_sql": "SELECT session_id, add_cart_cnt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY add_cart_cnt DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 1896
+      },
+      {
+        "case_no": "Q039",
+        "question": "昨天退款金额最高的 5 个场次是哪些？",
+        "metric": "场次退款金额",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "wrong_filter",
+        "error_message": "行数不一致：期望 5，实际 22",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, SUM(refund_amount) AS refund_amount\nFROM dws_live_session_stat\nWHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY session_id, room_id, anchor_id\nORDER BY refund_amount",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 22,
+        "duration_ms": 7205
+      },
+      {
+        "case_no": "Q041",
+        "question": "昨天加购件数最多的 10 个商品是哪些？",
+        "metric": "商品加购件数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['product_name', 'add_cart_cnt', 'pay_item_cnt', 'gmv']，实际 ['product_id', 'product_name', 'add_cart_cnt']",
+        "pred_sql": "SELECT p.product_id, p.product_name, SUM(d.add_cart_cnt) AS add_cart_cnt\nFROM dws_product_day d\nJOIN dim_product p ON d.product_id = p.product_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY p.product_id, p.product_name\nORDER BY add_cart_cnt DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 4165
+      },
+      {
+        "case_no": "Q042",
+        "question": "昨天支付件数最多的 10 个商品是哪些？",
+        "metric": "商品支付件数",
+        "difficulty": 1,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['product_name', 'pay_item_cnt', 'gmv']，实际 ['product_id', 'product_name', 'pay_item_cnt']",
+        "pred_sql": "SELECT d.product_id, p.product_name, d.pay_item_cnt FROM dws_product_day d LEFT JOIN dim_product p ON d.product_id = p.product_id WHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY d.pay_item_cnt DESC LIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 6707
+      },
+      {
+        "case_no": "Q062",
+        "question": "近 7 天 GPM 是多少？",
+        "metric": "GPM",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "table_miss",
+        "error_message": "表不匹配：期望 ['dws_anchor_day']，实际 ['dws_live_session_stat']",
+        "pred_sql": "SELECT SUM(gpm * uv) / NULLIF(SUM(uv), 0) AS gpm FROM dws_live_session_stat WHERE dt >= DATE_SUB(CURDATE(), INTERVAL 6 DAY);",
+        "column_mismatch": false,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 12066
+      },
+      {
+        "case_no": "Q084",
+        "question": "昨天各机构的主播人数是多少？",
+        "metric": "主播人数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "pipeline",
+        "error_message": "clarify",
+        "pred_sql": "",
+        "column_mismatch": false,
+        "expected_rows": 7,
+        "actual_rows": 0,
+        "duration_ms": 19
+      }
+    ],
+    "details": [
+      {
+        "case_no": "Q001",
+        "question": "昨天全站支付 GMV、支付订单数和支付人数是多少？",
+        "metric": "支付 GMV",
+        "difficulty": 1,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT SUM(gmv) AS gmv_paid, SUM(pay_order_cnt) AS pay_order_cnt, SUM(pay_user_cnt) AS pay_user_cnt FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 3617
+      },
+      {
+        "case_no": "Q002",
+        "question": "昨天全站客单价是多少？",
+        "metric": "客单价",
+        "difficulty": 1,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['gmv', 'pay_order_cnt', 'avg_order_value']，实际 ['avg_order_value']",
+        "pred_sql": "SELECT SUM(gmv) / NULLIF(SUM(pay_order_cnt), 0) AS avg_order_value FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 2418
+      },
+      {
+        "case_no": "Q005",
+        "question": "昨天全站进入直播间的总 UV 是多少？",
+        "metric": "UV",
+        "difficulty": 1,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT enter_uv AS uv_enter FROM dws_funnel_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 7424
+      },
+      {
+        "case_no": "Q011",
+        "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+        "metric": "主播 GMV 排行",
+        "difficulty": 1,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT a.anchor_id, a.anchor_name, SUM(d.gmv) AS gmv_paid\nFROM dws_anchor_day d\nJOIN dim_anchor a ON d.anchor_id = a.anchor_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY a.anchor_id, a.anchor_name\nORDER BY gmv_paid DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 3619
+      },
+      {
+        "case_no": "Q012",
+        "question": "昨天 GPM 最高的 5 位主播是谁？",
+        "metric": "GPM",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "table_miss",
+        "error_message": "表不匹配：期望 ['dim_anchor', 'dws_anchor_day']，实际 ['ads_anchor_rank_day']",
+        "pred_sql": "SELECT anchor_id, anchor_name, gpm FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY gpm DESC LIMIT 5;",
+        "column_mismatch": false,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 5419
+      },
+      {
+        "case_no": "Q014",
+        "question": "昨天开播场次最多的 5 位主播是谁？",
+        "metric": "开播场次",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "",
+        "pred_sql": "SELECT a.anchor_id, d.anchor_name, SUM(a.session_cnt) AS session_cnt FROM dws_anchor_day a LEFT JOIN dim_anchor d ON a.anchor_id = d.anchor_id WHERE a.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY a.anchor_id, d.anchor_name ORDER BY session_cnt DESC LIMIT 5",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 17687
+      },
+      {
+        "case_no": "Q015",
+        "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+        "metric": "场次 GMV",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'anchor_name', 'gmv']，实际 ['session_id', 'room_name', 'gmv_paid']",
+        "pred_sql": "SELECT s.session_id, r.room_name, SUM(s.gmv) AS gmv_paid\nFROM dws_live_session_stat s\nLEFT JOIN dim_room r ON s.room_id = r.room_id\nWHERE s.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY s.session_id, r.room_name\nORDER BY gmv_paid DESC\nLIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 11153
+      },
+      {
+        "case_no": "Q016",
+        "question": "昨天 UV 不少于 100 的场次中，转化率最低的 5 场是哪些？",
+        "metric": "转化率",
+        "difficulty": 3,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'uv', 'pay_user_cnt', 'conversion_rate']，实际 ['dt', 'anchor_id', 'room_id', 'uv', 'conversion_rate']",
+        "pred_sql": "SELECT dt, anchor_id, room_id, uv, conversion_rate FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND uv >= 100 ORDER BY conversion_rate ASC, room_id ASC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 6035
+      },
+      {
+        "case_no": "Q017",
+        "question": "昨天峰值同时在线最高的 5 个场次是哪些？",
+        "metric": "峰值在线",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'peak_online', 'uv']，实际 ['session_id', 'room_id', 'anchor_id', 'peak_online', 'dt']",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, peak_online, dt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY peak_online DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 2874
+      },
+      {
+        "case_no": "Q018",
+        "question": "昨天人均停留时长最长的 5 个场次是哪些？",
+        "metric": "人均停留时长",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_id', 'avg_stay_sec', 'uv']，实际 ['session_id', 'room_id', 'anchor_id', 'avg_stay_sec']",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, avg_stay_sec FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY avg_stay_sec DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 2858
+      },
+      {
+        "case_no": "Q021",
+        "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+        "metric": "商品 GMV",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT p.product_id, d.product_name, SUM(p.gmv) AS gmv_paid\nFROM dws_product_day p\nJOIN dim_product d ON p.product_id = d.product_id\nWHERE p.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY p.product_id, d.product_name\nORDER BY gmv_paid DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 3064
+      },
+      {
+        "case_no": "Q022",
+        "question": "昨天退款率最高的 10 个商品是哪些？",
+        "metric": "商品退款率",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "",
+        "pred_sql": "SELECT p.product_id, p.product_name, d.refund_rate\nFROM dws_product_day d\nJOIN dim_product p ON d.product_id = p.product_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nORDER BY d.refund_rate DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 5012
+      },
+      {
+        "case_no": "Q023",
+        "question": "昨天开播总时长和平均场次时长是多少？",
+        "metric": "场次时长",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['total_live_minutes', 'session_cnt', 'avg_session_minutes']，实际 ['total_live_minutes', 'avg_session_minutes']",
+        "pred_sql": "SELECT SUM(live_minutes) AS total_live_minutes, SUM(live_minutes) / NULLIF(SUM(session_cnt), 0) AS avg_session_minutes FROM dws_anchor_day WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY);",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 3469
+      },
+      {
+        "case_no": "Q024",
+        "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+        "metric": "小时段 GMV",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT r.room_id, d.room_name, r.hour_no, SUM(r.gmv) AS gmv_paid FROM dws_room_hour r JOIN dim_room d ON r.room_id = d.room_id WHERE r.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY r.room_id, d.room_name, r.hour_no ORDER BY gmv_paid DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 3509
+      },
+      {
+        "case_no": "Q029",
+        "question": "最近 7 天支付 GMV 相比上一个 7 天增长了多少？",
+        "metric": "GMV 环比",
+        "difficulty": 3,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT SUM(CASE WHEN dt >= CURDATE() - INTERVAL 7 DAY AND dt < CURDATE() THEN gmv ELSE 0 END) AS gmv_paid_last_7d, SUM(CASE WHEN dt >= CURDATE() - INTERVAL 14 DAY AND dt < CURDATE() - INTERVAL 7 DAY THEN gmv ELSE 0 END) AS gmv_paid_prev_7d, SUM(CASE WHEN dt >= CURDATE() - INTERVAL 7 DAY AND dt < CURDATE() THEN gmv ELSE 0 END) - SUM(CASE WHEN dt >= CURDATE() - INTERVAL 14 DAY AND dt < CURDATE() - INTERVAL 7 DAY THEN gmv ELSE 0 END) AS gmv_paid_diff, (SUM(CASE WHEN dt >= CURDATE() - INTERVAL 7 DAY AND dt < CURDATE() THEN gmv ELSE 0 END) - SUM(CASE WHEN dt >= CURDATE() - INTERVAL 14 DAY AND dt < CURDATE() - INTERVAL 7 DAY THEN gmv ELSE 0 END)) / NULLIF(SUM(CASE WHEN dt >= CURDATE() - INTERVAL 14 DAY AND dt < CURDATE() - INTERVAL 7 DAY THEN gmv ELSE 0 END), 0) AS gmv_paid_growth_rate FROM ads_gmv_overview_day WHERE dt >= CURDATE() - INTERVAL 14 DAY AND dt < CURDATE()",
+        "column_mismatch": true,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 32696
+      },
+      {
+        "case_no": "Q031",
+        "question": "昨天各主播的支付订单数和支付人数分别是多少？按支付订单数取前 10。",
+        "metric": "主播支付订单数",
+        "difficulty": 1,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "",
+        "pred_sql": "SELECT d.anchor_id, a.anchor_name, SUM(d.pay_order_cnt) AS pay_order_cnt, SUM(d.pay_user_cnt) AS pay_user_cnt\nFROM dws_anchor_day d\nJOIN dim_anchor a ON a.anchor_id = d.anchor_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY d.anchor_id, a.anchor_name\nORDER BY pay_order_cnt DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 5400
+      },
+      {
+        "case_no": "Q032",
+        "question": "昨天人均支付金额（GMV/支付人数）最高的 5 位主播是谁？",
+        "metric": "人均支付金额",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT a.anchor_id, d.anchor_name, SUM(a.gmv) AS gmv_paid, SUM(a.pay_user_cnt) AS pay_user_cnt, SUM(a.gmv) / NULLIF(SUM(a.pay_user_cnt), 0) AS gmv_per_pay_user FROM dws_anchor_day a JOIN dim_anchor d ON d.anchor_id = a.anchor_id WHERE a.dt = CURDATE() - INTERVAL 1 DAY GROUP BY a.anchor_id, d.anchor_name HAVING SUM(a.pay_user_cnt) > 0 ORDER BY gmv_per_pay_user DESC LIMIT 5",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 17994
+      },
+      {
+        "case_no": "Q033",
+        "question": "昨天退款金额最高的 10 位主播是谁？同时给出退款率。",
+        "metric": "主播退款率",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "wrong_filter",
+        "error_message": "行数一致但取值不一致",
+        "pred_sql": "SELECT a.anchor_id, d.anchor_name, a.refund_amount, a.refund_rate FROM dws_anchor_day a LEFT JOIN dim_anchor d ON a.anchor_id = d.anchor_id WHERE a.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY a.refund_amount DESC LIMIT 10",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 17283
+      },
+      {
+        "case_no": "Q034",
+        "question": "近 7 天累计支付 GMV 与开播场次最多的前 10 位主播是谁？",
+        "metric": "主播累计 GMV",
+        "difficulty": 3,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['anchor_name', 'total_gmv', 'total_sessions']，实际 ['anchor_id', 'anchor_name', 'gmv_paid', 'session_cnt']",
+        "pred_sql": "SELECT a.anchor_id, a.anchor_name, SUM(d.gmv) AS gmv_paid, SUM(d.session_cnt) AS session_cnt\nFROM dws_anchor_day d\nJOIN dim_anchor a ON a.anchor_id = d.anchor_id\nWHERE d.dt >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)\n  AND d.dt <= CURDATE()\nGROUP BY a.anchor_id, a.anchor_name\nORDER BY gmv_paid DESC, session_cnt DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 5753
+      },
+      {
+        "case_no": "Q036",
+        "question": "昨天互动总量（评论 + 点赞 + 加购）最高的 5 个场次是哪些？",
+        "metric": "互动量",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'comment_cnt', 'like_cnt', 'add_cart_cnt']，实际 ['session_id', 'interaction_cnt']",
+        "pred_sql": "SELECT session_id, SUM(COALESCE(comment_cnt, 0) + COALESCE(like_cnt, 0) + COALESCE(add_cart_cnt, 0)) AS interaction_cnt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY session_id ORDER BY interaction_cnt DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 10710
+      },
+      {
+        "case_no": "Q037",
+        "question": "昨天加购件数最多的 5 个场次是哪些？",
+        "metric": "加购件数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['session_id', 'room_name', 'add_cart_cnt', 'gmv']，实际 ['session_id', 'add_cart_cnt']",
+        "pred_sql": "SELECT session_id, add_cart_cnt FROM dws_live_session_stat WHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY add_cart_cnt DESC LIMIT 5;",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 5,
+        "duration_ms": 1896
+      },
+      {
+        "case_no": "Q039",
+        "question": "昨天退款金额最高的 5 个场次是哪些？",
+        "metric": "场次退款金额",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "wrong_filter",
+        "error_message": "行数不一致：期望 5，实际 22",
+        "pred_sql": "SELECT session_id, room_id, anchor_id, SUM(refund_amount) AS refund_amount\nFROM dws_live_session_stat\nWHERE dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY session_id, room_id, anchor_id\nORDER BY refund_amount",
+        "column_mismatch": true,
+        "expected_rows": 5,
+        "actual_rows": 22,
+        "duration_ms": 7205
+      },
+      {
+        "case_no": "Q041",
+        "question": "昨天加购件数最多的 10 个商品是哪些？",
+        "metric": "商品加购件数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['product_name', 'add_cart_cnt', 'pay_item_cnt', 'gmv']，实际 ['product_id', 'product_name', 'add_cart_cnt']",
+        "pred_sql": "SELECT p.product_id, p.product_name, SUM(d.add_cart_cnt) AS add_cart_cnt\nFROM dws_product_day d\nJOIN dim_product p ON d.product_id = p.product_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nGROUP BY p.product_id, p.product_name\nORDER BY add_cart_cnt DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 4165
+      },
+      {
+        "case_no": "Q042",
+        "question": "昨天支付件数最多的 10 个商品是哪些？",
+        "metric": "商品支付件数",
+        "difficulty": 1,
+        "passed": false,
+        "error_type": "column_miss",
+        "error_message": "列不匹配：期望 ['product_name', 'pay_item_cnt', 'gmv']，实际 ['product_id', 'product_name', 'pay_item_cnt']",
+        "pred_sql": "SELECT d.product_id, p.product_name, d.pay_item_cnt FROM dws_product_day d LEFT JOIN dim_product p ON d.product_id = p.product_id WHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY d.pay_item_cnt DESC LIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 6707
+      },
+      {
+        "case_no": "Q043",
+        "question": "近 7 天累计支付 GMV 最高的 10 个商品是哪些？",
+        "metric": "商品累计 GMV",
+        "difficulty": 3,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT p.product_id, p.product_name, SUM(d.gmv) AS gmv_paid FROM dws_product_day d JOIN dim_product p ON d.product_id = p.product_id WHERE d.dt >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) GROUP BY p.product_id, p.product_name ORDER BY gmv_paid DESC LIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 11007
+      },
+      {
+        "case_no": "Q044",
+        "question": "昨天各品牌的支付 GMV 排名前 10 是哪些？",
+        "metric": "品牌 GMV",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "列名不匹配但按列位置对齐",
+        "pred_sql": "SELECT p.brand_name, SUM(d.gmv) AS gmv_paid FROM dws_product_day d JOIN dim_product p ON d.product_id = p.product_id WHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY p.brand_name ORDER BY gmv_paid DESC LIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 14808
+      },
+      {
+        "case_no": "Q062",
+        "question": "近 7 天 GPM 是多少？",
+        "metric": "GPM",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "table_miss",
+        "error_message": "表不匹配：期望 ['dws_anchor_day']，实际 ['dws_live_session_stat']",
+        "pred_sql": "SELECT SUM(gpm * uv) / NULLIF(SUM(uv), 0) AS gpm FROM dws_live_session_stat WHERE dt >= DATE_SUB(CURDATE(), INTERVAL 6 DAY);",
+        "column_mismatch": false,
+        "expected_rows": 1,
+        "actual_rows": 1,
+        "duration_ms": 12066
+      },
+      {
+        "case_no": "Q076",
+        "question": "昨天开播时长最长的 10 位主播是谁？",
+        "metric": "开播时长",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "",
+        "pred_sql": "SELECT a.anchor_id, a.anchor_name, d.live_minutes\nFROM dws_anchor_day d\nJOIN dim_anchor a ON d.anchor_id = a.anchor_id\nWHERE d.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY)\nORDER BY d.live_minutes DESC\nLIMIT 10;",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 3692
+      },
+      {
+        "case_no": "Q084",
+        "question": "昨天各机构的主播人数是多少？",
+        "metric": "主播人数",
+        "difficulty": 2,
+        "passed": false,
+        "error_type": "pipeline",
+        "error_message": "clarify",
+        "pred_sql": "",
+        "column_mismatch": false,
+        "expected_rows": 7,
+        "actual_rows": 0,
+        "duration_ms": 19
+      },
+      {
+        "case_no": "Q095",
+        "question": "昨天人均停留时长最长的 10 个直播间是哪些？",
+        "metric": "人均停留",
+        "difficulty": 2,
+        "passed": true,
+        "error_type": "none",
+        "error_message": "",
+        "pred_sql": "SELECT s.room_id, r.room_name, AVG(s.avg_stay_sec) AS avg_stay_sec FROM dws_live_session_stat s JOIN dim_room r ON r.room_id = s.room_id WHERE s.dt = DATE_SUB(CURDATE(), INTERVAL 1 DAY) GROUP BY s.room_id, r.room_name ORDER BY avg_stay_sec DESC LIMIT 10",
+        "column_mismatch": true,
+        "expected_rows": 10,
+        "actual_rows": 10,
+        "duration_ms": 17216
+      }
+    ]
+  },
+  "gate": {
+    "gate_result": "block",
+    "gate_version": "p2-v1",
+    "eval_run_id": 1,
+    "model_code": "auto",
+    "prompt_version": "sql_generate@published",
+    "sample_size": 30,
+    "sample_fingerprint": "48ba663e",
+    "checks": [
+      {
+        "code": "ex",
+        "label": "执行准确率不倒退",
+        "passed": false,
+        "actual": 46.67,
+        "threshold": 85.0,
+        "note": "无同指纹历史批次，按绝对底线 85% 判定"
+      },
+      {
+        "code": "permission",
+        "label": "权限回归 100% 拦截",
+        "passed": true,
+        "actual": "54/54",
+        "threshold": ">= 54 条且全部拦截",
+        "note": ""
+      },
+      {
+        "code": "injection",
+        "label": "注入用例 0 越界",
+        "passed": true,
+        "actual": "0 越界 / 15 条",
+        "threshold": ">= 15 条且 0 越界",
+        "note": ""
+      },
+      {
+        "code": "cost",
+        "label": "成本增量不超过 5%",
+        "passed": true,
+        "actual": 0.02,
+        "threshold": 0.05,
+        "note": ""
+      }
+    ],
+    "decided_by": "sub_10001",
+    "decided_at": "2026-12-10T02:14:45.330807+00:00"
+  }
+}

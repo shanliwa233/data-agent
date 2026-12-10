@@ -69,6 +69,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "模型配置", nav: true, perm: PERMISSIONS.semanticEdit },
       },
       {
+        path: "eval",
+        name: "eval",
+        component: () => import("./views/EvalView.vue"),
+        meta: { title: "评测中心", nav: true, perm: PERMISSIONS.evalRun },
+      },
+      {
+        path: "gate",
+        name: "gate",
+        component: () => import("./views/GateView.vue"),
+        meta: { title: "门禁与灰度", nav: true, perm: PERMISSIONS.semanticPublish },
+      },
+      {
         path: "datasources",
         name: "datasources",
         component: () => import("./views/DatasourcesView.vue"),

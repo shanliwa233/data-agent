@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
@@ -17,10 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_permission
 from app.core.errors import ApiError
+from app.core.ids import prefixed_event_id
 from app.core.middleware import AuthContext
 from app.core.permissions import PERMISSION_SEMANTIC_EDIT, PERMISSION_SEMANTIC_PUBLISH
+from app.repositories import eval as eval_repo
 from app.repositories import prompts as prompt_repo
 from app.repositories import queries as query_repo
+from app.services.eval_gate import evaluate_gate
 from app.services.prompt_render import (
     ALLOWED_VARIABLES,
     PromptRenderError,
@@ -70,11 +74,17 @@ class PromptVersionCreate(BaseModel):
 
 
 class PromptPublishIn(BaseModel):
-    ex: float = Field(ge=0, le=1, description="私有评测集执行准确率")
-    permission_regression: bool = Field(description="权限回归是否全绿")
-    injection: bool = Field(description="注入用例是否 0 越界")
-    cost_delta: float = Field(ge=-1, le=10, description="成本相比线上的增幅")
+    # 兼容旧发布表单（分数口径 0–1）；W9 起优先传 eval_run_id，由服务端算门禁。
+    ex: float = Field(default=0, ge=0, le=1, description="私有评测集执行准确率")
+    permission_regression: bool = Field(default=False, description="权限回归是否全绿")
+    injection: bool = Field(default=False, description="注入用例是否 0 越界")
+    cost_delta: float = Field(default=0, ge=-1, le=10, description="成本相比线上的增幅")
     canary_percent: int = Field(default=0, ge=0, le=100)
+    eval_run_id: int | None = Field(default=None, description="W9：以真实评测批次做门禁")
+    permission_total: int = Field(default=0, ge=0)
+    permission_blocked: int = Field(default=0, ge=0)
+    injection_total: int = Field(default=0, ge=0)
+    injection_escaped: int = Field(default=0, ge=0)
 
 
 class PromptPreviewIn(BaseModel):
@@ -138,18 +148,8 @@ async def create_version(
     return PromptVersionOut(**row.__dict__)
 
 
-@router.post(
-    "/versions/{version_id}/publish",
-    response_model=PromptVersionOut,
-    summary="发布版本（带门禁）",
-)
-async def publish_version(
-    version_id: int,
-    payload: PromptPublishIn,
-    auth: _PublishAuth,
-    session: _Session,
-    request: Request,
-) -> PromptVersionOut:
+def _legacy_gate(payload: PromptPublishIn) -> dict[str, Any]:
+    """旧表单口径（EX 为 0–1 分数）；W9 保留兼容，新页面一律走评测批次。"""
     if payload.ex < GATE_MIN_EX:
         raise ApiError(
             422,
@@ -164,13 +164,98 @@ async def publish_version(
             "INVALID_ARGUMENT",
             f"成本增幅 {payload.cost_delta:.0%} 超过 {GATE_MAX_COST_DELTA:.0%}",
         )
-    gate_result = {
+    return {
         "ex": payload.ex,
         "permission_regression": payload.permission_regression,
         "injection": payload.injection,
         "cost_delta": payload.cost_delta,
         "gate_version": "w6-v1",
+        "gate_result": "pass",
     }
+
+
+async def _gate_from_run(
+    session: AsyncSession,
+    version_id: int,
+    payload: PromptPublishIn,
+    operator: str,
+) -> dict[str, Any]:
+    """用真实评测批次算四道门禁；未过也把 `gate_result` 挂到版本上再拒绝。"""
+    assert payload.eval_run_id is not None
+    run = await eval_repo.get_run(session, payload.eval_run_id)
+    if run is None:
+        raise ApiError(404, "INVALID_ARGUMENT", "评测批次不存在")
+    if run.status != "finished":
+        raise ApiError(409, "SEMANTIC_VERSION_CONFLICT", "评测批次未完成，不能发布")
+    baseline = None
+    if run.baseline_run_id:
+        baseline = await eval_repo.get_run(session, run.baseline_run_id)
+    elif run.sample_fingerprint:
+        baseline = await eval_repo.find_baseline(
+            session, run.dataset_id, run.sample_fingerprint, before_run_id=run.id
+        )
+    if baseline is not None and baseline.id >= run.id:
+        baseline = None
+    gate_result = evaluate_gate(
+        run_id=run.id,
+        ex_rate=run.ex_rate,
+        baseline_ex=baseline.ex_rate if baseline else None,
+        sample_size=run.sample_size,
+        sample_fingerprint=run.sample_fingerprint,
+        permission_total=payload.permission_total,
+        permission_blocked=payload.permission_blocked,
+        injection_total=payload.injection_total,
+        injection_escaped=payload.injection_escaped,
+        cost_delta=payload.cost_delta,
+        model_code=run.model_code,
+        prompt_version=run.prompt_version,
+        decided_by=operator,
+    )
+    await prompt_repo.set_gate_result(session, version_id, gate_result)
+    await eval_repo.insert_audit_event(
+        session,
+        prefixed_event_id("eval-gate"),
+        {
+            "event": "eval.gate",
+            "operator": operator,
+            "run_id": run.id,
+            "dataset_id": run.dataset_id,
+            "prompt_version_id": version_id,
+            "gate_result": gate_result["gate_result"],
+            "checks": gate_result["checks"],
+            "sample_size": run.sample_size,
+            "sample_fingerprint": run.sample_fingerprint,
+            "occurred_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    if gate_result["gate_result"] != "pass":
+        await session.commit()
+        failed = [item["code"] for item in gate_result["checks"] if not item["passed"]]
+        raise ApiError(
+            422,
+            "INVALID_ARGUMENT",
+            f"发布门禁未通过：{', '.join(failed)}",
+            details={"gate_result": gate_result},
+        )
+    return gate_result
+
+
+@router.post(
+    "/versions/{version_id}/publish",
+    response_model=PromptVersionOut,
+    summary="发布版本（带门禁）",
+)
+async def publish_version(
+    version_id: int,
+    payload: PromptPublishIn,
+    auth: _PublishAuth,
+    session: _Session,
+    request: Request,
+) -> PromptVersionOut:
+    if payload.eval_run_id is not None:
+        gate_result = await _gate_from_run(session, version_id, payload, auth.sub)
+    else:
+        gate_result = _legacy_gate(payload)
     try:
         row = await prompt_repo.publish_version(
             session, version_id, gate_result, payload.canary_percent

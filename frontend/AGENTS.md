@@ -52,7 +52,7 @@ frontend/
 
 ## 3. 页面与路由
 
-控制台 16 页（路由与原型 `app/*` 一一对应）：
+控制台 17 页（原型 16 页 + `/gate` 门禁与灰度，是 `/prompts` 的发布二级页）：
 
 | 路径 | 页面 | `meta.perm`（建议基线） |
 | --- | --- | --- |
@@ -66,6 +66,7 @@ frontend/
 | `/models` | 模型配置 | `text2sql:admin` |
 | `/prompts` | 提示词管理 | `text2sql:admin` |
 | `/eval` | 评测中心 | `text2sql:eval:run` |
+| `/gate` | 门禁与灰度 | `text2sql:semantic:publish` |
 | `/settings` | 成员与权限（只读，跳认证中心） | `text2sql:admin` |
 | `/modules` | 功能模块地图 | — |
 | `/arch` | 系统架构图 | — |

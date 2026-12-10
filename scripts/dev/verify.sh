@@ -71,4 +71,11 @@ fi
 "${PY[@]}" "$ROOT/scripts/check_ddl_comments.py" || fail "COMMENT 自检失败"
 "${PY[@]}" "$ROOT/scripts/check_permission_codes.py" || fail "权限码自检失败"
 
+echo "==> 6. W9 安全回归（权限 54 条应拦 / 注入 15 条 0 越界）"
+if "${PY[@]}" -c "import sqlglot" >/dev/null 2>&1; then
+  "${PY[@]}" "$ROOT/scripts/dev/w9-regression.py" || fail "安全回归未通过（门禁必须拦下）"
+else
+  echo "    跳过：当前解释器缺 sqlglot，装依赖后重跑 scripts/dev/w9-regression.py"
+fi
+
 echo "ALL W1 ACCEPTANCE CHECKS PASSED"

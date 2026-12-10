@@ -196,7 +196,7 @@ class _GeneratorAdapter:
                 history=history,
             )
         with span(SPAN_PROMPT_RENDER, **{"t2sql.prompt_code": code}):
-            rendered = await self._prompts.render(code, variables)
+            rendered = await self._prompts.render(code, variables, ctx.sub)
         completion = await self._complete_with_fallback(model, rendered.text, ctx)
         return GeneratedSql(
             sql=_strip_fence(completion.text),

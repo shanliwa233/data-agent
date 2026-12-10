@@ -18,3 +18,14 @@ def new_event_id() -> str:
     value |= 0b10 << 62
     value |= rand_b
     return str(uuid.UUID(int=value))
+
+
+#: `t2sql.audit_outbox.event_id` 是 varchar(40)，超长会 DataError，整笔审计连带业务回滚。
+EVENT_ID_MAX = 40
+
+
+def prefixed_event_id(prefix: str) -> str:
+    """带业务前缀的事件 ID，长度裁剪到列宽以内（保留足够随机位防碰撞）。"""
+    assert prefix and len(prefix) < EVENT_ID_MAX - 8, f"事件前缀过长：{prefix}"
+    keep = max(8, EVENT_ID_MAX - len(prefix) - 1)
+    return f"{prefix}-{uuid.uuid4().hex[:keep]}"

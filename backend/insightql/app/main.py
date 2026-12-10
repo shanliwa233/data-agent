@@ -17,12 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
 from app.api.v1 import datasources as datasources_api
+from app.api.v1 import eval as eval_api
 from app.api.v1 import feedback as feedback_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
 from app.api.v1 import models as models_api
 from app.api.v1 import prompts as prompts_api
 from app.api.v1 import recall as recall_api
+from app.api.v1 import releases as releases_api
 from app.api.v1 import semantic as semantic_api
 from app.api.v1 import stats as stats_api
 from app.clients.audit_events import AuditEventsClient
@@ -49,6 +51,7 @@ from app.retrieval.vector_store import build_vector_store
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
 from app.services.datasources import DatasourceService
+from app.services.eval_service import EvalService
 from app.services.feedback import FeedbackService
 from app.services.mdl_seed import ensure_semantic_seed
 from app.services.model_registry import ModelConfig, ModelRegistry, default_models
@@ -126,6 +129,9 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         app.state.ask_service = AskService(
             app.state.sessionmaker, authz, kms, llm, registry, semantic, recall_engine
         )
+        app.state.eval_service = EvalService(
+            app.state.sessionmaker, app.state.ask_service, kms
+        )
         audit_client = AuditEventsClient(resolved.authz_api)
         relay = AuditRelay(app.state.sessionmaker, audit_client)
         app.state.audit_relay = relay
@@ -151,6 +157,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
             yield
         finally:
             relay_task.cancel()
+            await app.state.eval_service.close()
             await app.state.ask_service.close()
             await llm.aclose()
             await embedder.aclose()
@@ -193,6 +200,8 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(me_api.router)
     app.include_router(stats_api.router)
     app.include_router(feedback_api.router)
+    app.include_router(eval_api.router)
+    app.include_router(releases_api.router)
     app.include_router(webhooks.router)
 
     @app.exception_handler(ApiError)

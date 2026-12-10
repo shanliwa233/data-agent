@@ -19,6 +19,7 @@ help:
 	@echo "verify   全量静态检查 + 单测 + 迁移自检（CI 本地同款）"
 	@echo "recall-rebuild  重建召回索引（schema_doc / example_qa / col_value）"
 	@echo "recall-eval     跑 100 题召回评测，输出 docs/eval/w6-recall-baseline.*"
+	@echo "regression  W9 安全回归（权限 54 应拦 + 注入 15），ARGS=--gate --run-id N 顺带算门禁"
 
 up:
 	$(COMPOSE) up -d --wait
@@ -62,3 +63,6 @@ recall-rebuild:
 
 recall-eval:
 	$(PY) ../../scripts/dev/w6-recall-eval.py
+
+regression:
+	$(PY) ../../scripts/dev/w9-regression.py $(ARGS)

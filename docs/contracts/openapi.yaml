@@ -263,6 +263,167 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/releases:
+    get:
+      tags:
+      - releases
+      summary: 模板版本与灰度状态
+      operationId: list_releases_api_v1_admin_releases_get
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+          default: sql_generate
+          title: Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReleaseVersionOut'
+                title: Response List Releases Api V1 Admin Releases Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/releases/{code}/bucket:
+    get:
+      tags:
+      - releases
+      summary: 当前用户灰度桶位
+      operationId: my_bucket_api_v1_admin_releases__code__bucket_get
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BucketOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/releases/{code}/canary:
+    put:
+      tags:
+      - releases
+      summary: 调整灰度比例
+      operationId: set_canary_api_v1_admin_releases__code__canary_put
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CanaryIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseVersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/releases/{code}/hit:
+    get:
+      tags:
+      - releases
+      summary: 按 sub 判定灰度命中
+      description: 给演练用：不传真实令牌也能验证同一 sub 始终命中同一侧。
+      operationId: hit_api_v1_admin_releases__code__hit_get
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      - name: sub
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Sub
+      - name: percent
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Percent
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Hit Api V1 Admin Releases  Code  Hit Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/releases/{code}/rollback:
+    post:
+      tags:
+      - releases
+      summary: 回滚到上一版本
+      operationId: rollback_api_v1_admin_releases__code__rollback_post
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseVersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/roles:
     get:
       tags:
@@ -818,6 +979,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConnectionTestResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/datasets:
+    get:
+      tags:
+      - eval
+      summary: 评测集清单
+      operationId: list_datasets_api_v1_eval_datasets_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DatasetOut'
+                type: array
+                title: Response List Datasets Api V1 Eval Datasets Get
+  /api/v1/eval/datasets/{dataset_id}/cases:
+    get:
+      tags:
+      - eval
+      summary: 用例清单
+      operationId: list_cases_api_v1_eval_datasets__dataset_id__cases_get
+      parameters:
+      - name: dataset_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dataset Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CaseOut'
+                title: Response List Cases Api V1 Eval Datasets  Dataset Id  Cases Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/datasets/{dataset_id}/runs:
+    post:
+      tags:
+      - eval
+      summary: 发起跑批（异步，立即返回 run_id）
+      operationId: start_run_api_v1_eval_datasets__dataset_id__runs_post
+      parameters:
+      - name: dataset_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dataset Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunStartIn'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStartOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/gate:
+    post:
+      tags:
+      - eval
+      summary: 四道发布门禁判定
+      operationId: gate_api_v1_eval_gate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/runs:
+    get:
+      tags:
+      - eval
+      summary: 批次列表
+      operationId: list_runs_api_v1_eval_runs_get
+      parameters:
+      - name: dataset_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Dataset Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RunOut'
+                title: Response List Runs Api V1 Eval Runs Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/runs/{run_id}:
+    get:
+      tags:
+      - eval
+      summary: 批次状态
+      operationId: get_run_api_v1_eval_runs__run_id__get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Run Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/eval/runs/{run_id}/report:
+    get:
+      tags:
+      - eval
+      summary: 批次报告与聚类
+      operationId: get_report_api_v1_eval_runs__run_id__report_get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Run Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvalReportOut'
         '422':
           description: Validation Error
           content:
@@ -4720,4 +5073,673 @@ components:
     AdminObject:
       type: object
       additionalProperties: true
+    BucketOut:
+      properties:
+        sub:
+          type: string
+          title: Sub
+        bucket:
+          type: integer
+          title: Bucket
+        percent:
+          type: integer
+          title: Percent
+        hit:
+          type: boolean
+          title: Hit
+        steps:
+          items:
+            type: integer
+          type: array
+          title: Steps
+      type: object
+      required:
+      - sub
+      - bucket
+      - percent
+      - hit
+      - steps
+      title: BucketOut
+    CanaryIn:
+      properties:
+        version_id:
+          type: integer
+          title: Version Id
+        percent:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Percent
+      type: object
+      required:
+      - version_id
+      - percent
+      title: CanaryIn
+    CaseOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        case_no:
+          type: string
+          title: Case No
+        question:
+          type: string
+          title: Question
+        metric:
+          type: string
+          title: Metric
+        difficulty:
+          type: integer
+          title: Difficulty
+        tables:
+          items:
+            type: string
+          type: array
+          title: Tables
+        expected_columns:
+          items:
+            type: string
+          type: array
+          title: Expected Columns
+        gold_sql:
+          type: string
+          title: Gold Sql
+      type: object
+      required:
+      - id
+      - case_no
+      - question
+      - metric
+      - difficulty
+      - tables
+      - expected_columns
+      - gold_sql
+      title: CaseOut
+    DatasetOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        kind:
+          type: string
+          title: Kind
+        datasource_code:
+          type: string
+          title: Datasource Code
+        description:
+          type: string
+          title: Description
+        sample_size:
+          type: integer
+          title: Sample Size
+        sample_case_nos:
+          items:
+            type: string
+          type: array
+          title: Sample Case Nos
+        case_count:
+          type: integer
+          title: Case Count
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - version
+      - kind
+      - datasource_code
+      - description
+      - sample_size
+      - sample_case_nos
+      - case_count
+      - created_at
+      title: DatasetOut
+    GateIn:
+      properties:
+        eval_run_id:
+          type: integer
+          title: Eval Run Id
+        permission_total:
+          type: integer
+          minimum: 0.0
+          title: Permission Total
+          default: 0
+        permission_blocked:
+          type: integer
+          minimum: 0.0
+          title: Permission Blocked
+          default: 0
+        injection_total:
+          type: integer
+          minimum: 0.0
+          title: Injection Total
+          default: 0
+        injection_escaped:
+          type: integer
+          minimum: 0.0
+          title: Injection Escaped
+          default: 0
+        cost_delta:
+          type: number
+          maximum: 10.0
+          minimum: -1.0
+          title: Cost Delta
+          default: 0.0
+        prompt_version_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Prompt Version Id
+      type: object
+      required:
+      - eval_run_id
+      title: GateIn
+    ReleaseVersionOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        code:
+          type: string
+          title: Code
+        version:
+          type: integer
+          title: Version
+        status:
+          type: string
+          title: Status
+        canary_percent:
+          type: integer
+          title: Canary Percent
+        gate_result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Gate Result
+        published_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published At
+      type: object
+      required:
+      - id
+      - code
+      - version
+      - status
+      - canary_percent
+      - gate_result
+      - published_at
+      title: ReleaseVersionOut
+    RollbackIn:
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 2
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: RollbackIn
+    RunOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        dataset_id:
+          type: integer
+          title: Dataset Id
+        dataset_name:
+          type: string
+          title: Dataset Name
+        model_code:
+          type: string
+          title: Model Code
+        prompt_version:
+          type: string
+          title: Prompt Version
+        mode:
+          type: string
+          title: Mode
+        sample_size:
+          type: integer
+          title: Sample Size
+        sample_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sample Fingerprint
+        baseline_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Baseline Run Id
+        status:
+          type: string
+          title: Status
+        total:
+          type: integer
+          title: Total
+        passed:
+          type: integer
+          title: Passed
+        ex_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Ex Rate
+        p95_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Ms
+        triggered_by:
+          type: string
+          title: Triggered By
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        started_at:
+          type: string
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - id
+      - dataset_id
+      - dataset_name
+      - model_code
+      - prompt_version
+      - mode
+      - sample_size
+      - sample_fingerprint
+      - baseline_run_id
+      - status
+      - total
+      - passed
+      - ex_rate
+      - p95_ms
+      - triggered_by
+      - error_message
+      - started_at
+      - finished_at
+      title: RunOut
+    RunStartIn:
+      properties:
+        mode:
+          type: string
+          pattern: ^(smoke|full)$
+          title: Mode
+          default: smoke
+        model_code:
+          type: string
+          maxLength: 48
+          title: Model Code
+          default: auto
+        prompt_version:
+          type: string
+          maxLength: 48
+          title: Prompt Version
+          default: sql_generate@published
+      type: object
+      title: RunStartIn
+    BaselineOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        ex_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Ex Rate
+        sample_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sample Fingerprint
+        started_at:
+          type: string
+          title: Started At
+      type: object
+      required:
+      - id
+      - ex_rate
+      - sample_fingerprint
+      - started_at
+      title: BaselineOut
+    CaseDetailOut:
+      properties:
+        case_no:
+          type: string
+          title: Case No
+        question:
+          type: string
+          title: Question
+        metric:
+          type: string
+          title: Metric
+        difficulty:
+          type: integer
+          title: Difficulty
+        passed:
+          type: boolean
+          title: Passed
+        error_type:
+          type: string
+          title: Error Type
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        pred_sql:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pred Sql
+        column_mismatch:
+          type: boolean
+          title: Column Mismatch
+        expected_rows:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Expected Rows
+        actual_rows:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actual Rows
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+      type: object
+      required:
+      - case_no
+      - question
+      - metric
+      - difficulty
+      - passed
+      - error_type
+      - error_message
+      - pred_sql
+      - column_mismatch
+      - expected_rows
+      - actual_rows
+      - duration_ms
+      title: CaseDetailOut
+    CoverageBucketOut:
+      properties:
+        total:
+          type: integer
+          title: Total
+        passed:
+          type: integer
+          title: Passed
+      type: object
+      required:
+      - total
+      - passed
+      title: CoverageBucketOut
+    EvalReportOut:
+      properties:
+        run:
+          $ref: '#/components/schemas/RunSummaryOut'
+        baseline:
+          anyOf:
+          - $ref: '#/components/schemas/BaselineOut'
+          - type: 'null'
+        ex_delta:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Ex Delta
+        cluster:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Cluster
+        by_difficulty:
+          additionalProperties:
+            $ref: '#/components/schemas/CoverageBucketOut'
+          type: object
+          title: By Difficulty
+        by_table:
+          additionalProperties:
+            $ref: '#/components/schemas/CoverageBucketOut'
+          type: object
+          title: By Table
+        by_metric:
+          additionalProperties:
+            $ref: '#/components/schemas/CoverageBucketOut'
+          type: object
+          title: By Metric
+        failures:
+          items:
+            $ref: '#/components/schemas/CaseDetailOut'
+          type: array
+          title: Failures
+        details:
+          items:
+            $ref: '#/components/schemas/CaseDetailOut'
+          type: array
+          title: Details
+      type: object
+      required:
+      - run
+      - baseline
+      - ex_delta
+      - cluster
+      - by_difficulty
+      - by_table
+      - by_metric
+      - failures
+      - details
+      title: EvalReportOut
+    GateCheckOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        label:
+          type: string
+          title: Label
+        passed:
+          type: boolean
+          title: Passed
+        actual:
+          title: Actual
+        threshold:
+          title: Threshold
+        note:
+          type: string
+          title: Note
+          default: ''
+      type: object
+      required:
+      - code
+      - label
+      - passed
+      - actual
+      - threshold
+      title: GateCheckOut
+    GateOut:
+      properties:
+        gate_result:
+          type: string
+          title: Gate Result
+        gate_version:
+          type: string
+          title: Gate Version
+        eval_run_id:
+          type: integer
+          title: Eval Run Id
+        model_code:
+          type: string
+          title: Model Code
+        prompt_version:
+          type: string
+          title: Prompt Version
+        sample_size:
+          type: integer
+          title: Sample Size
+        sample_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sample Fingerprint
+        checks:
+          items:
+            $ref: '#/components/schemas/GateCheckOut'
+          type: array
+          title: Checks
+        decided_by:
+          type: string
+          title: Decided By
+        decided_at:
+          type: string
+          title: Decided At
+      type: object
+      required:
+      - gate_result
+      - gate_version
+      - eval_run_id
+      - model_code
+      - prompt_version
+      - sample_size
+      - sample_fingerprint
+      - checks
+      - decided_by
+      - decided_at
+      title: GateOut
+    RunStartOut:
+      properties:
+        run_id:
+          type: integer
+          title: Run Id
+        status:
+          type: string
+          title: Status
+        total:
+          type: integer
+          title: Total
+        sample_size:
+          type: integer
+          title: Sample Size
+        sample_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sample Fingerprint
+        baseline_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Baseline Run Id
+        mode:
+          type: string
+          title: Mode
+      type: object
+      required:
+      - run_id
+      - status
+      - total
+      - sample_size
+      - sample_fingerprint
+      - baseline_run_id
+      - mode
+      title: RunStartOut
+    RunSummaryOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        dataset_id:
+          type: integer
+          title: Dataset Id
+        dataset_name:
+          type: string
+          title: Dataset Name
+        model_code:
+          type: string
+          title: Model Code
+        prompt_version:
+          type: string
+          title: Prompt Version
+        mode:
+          type: string
+          title: Mode
+        sample_size:
+          type: integer
+          title: Sample Size
+        sample_fingerprint:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sample Fingerprint
+        status:
+          type: string
+          title: Status
+        total:
+          type: integer
+          title: Total
+        passed:
+          type: integer
+          title: Passed
+        ex_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Ex Rate
+        p95_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Ms
+        started_at:
+          type: string
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - id
+      - dataset_id
+      - dataset_name
+      - model_code
+      - prompt_version
+      - mode
+      - sample_size
+      - sample_fingerprint
+      - status
+      - total
+      - passed
+      - ex_rate
+      - p95_ms
+      - started_at
+      - finished_at
+      title: RunSummaryOut
   tags: []

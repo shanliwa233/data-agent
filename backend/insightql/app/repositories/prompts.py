@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.prompt_render import ALLOWED_VARIABLES, TEMPLATE_CODES
 from app.services.prompt_templates import builtin_content, legacy_content
+from app.services.rollout import pick_version
 
 _TEMPLATE_STAGE: dict[str, str] = {
     "intent": "intent",
@@ -172,29 +173,34 @@ async def _upgrade_untouched_v1(
 
 
 async def load_published(
-    session: AsyncSession, code: str
+    session: AsyncSession, code: str, sub: str | None = None
 ) -> PublishedPrompt | None:
-    """取已发布版本；无记录返回 None，由服务层回退内置正文。"""
+    """取本次请求要用的版本：线上 `published` + 命中灰度时用 `canary`。
+
+    `sub` 为空（脚本/预览）只取 published；灰度分桶在 `services/rollout.py`，
+    同一用户在同一 salt 下稳定命中同一个版本。
+    """
     result = await session.execute(
         text(
             """
-            SELECT v.content, v.version
+            SELECT v.content, v.version, v.status, v.canary_percent
             FROM t2sql.prompt_version v
             JOIN t2sql.prompt_template t ON t.id = v.template_id
-            WHERE t.code = :code AND v.status = 'published'
+            WHERE t.code = :code AND v.status IN ('published', 'canary')
             ORDER BY v.version DESC
-            LIMIT 1
             """
         ),
         {"code": code},
     )
-    row = result.first()
-    if row is None:
+    rows = [dict(row._mapping) for row in result.fetchall()]
+    if not rows:
         return None
-    mapping = cast(dict[str, Any], dict(row._mapping))
+    chosen = pick_version(rows, sub)
+    if chosen is None:
+        return None
     return PublishedPrompt(
-        content=str(mapping["content"]),
-        version=f"{code}@v{int(mapping['version'])}",
+        content=str(chosen["content"]),
+        version=f"{code}@v{int(chosen['version'])}",
     )
 
 
@@ -382,5 +388,99 @@ async def publish_version(
         },
     )
     row = await get_version(session, version_id)
+    assert row is not None
+    return row
+
+
+async def set_gate_result(
+    session: AsyncSession, version_id: int, gate_result: dict[str, Any]
+) -> None:
+    """把门禁结论挂到版本上；门禁未过也留痕，避免「试过但没记录」。"""
+    await session.execute(
+        text(
+            "UPDATE t2sql.prompt_version SET gate_result = CAST(:gate AS jsonb) "
+            "WHERE id = :version_id"
+        ),
+        {"gate": json.dumps(gate_result, ensure_ascii=False), "version_id": version_id},
+    )
+
+
+class CanaryRejected(RuntimeError):
+    """版本状态不允许进入灰度。"""
+
+
+async def set_canary(
+    session: AsyncSession, code: str, version_id: int, percent: int
+) -> PromptVersionRow:
+    """调整灰度比例；0 表示退出灰度，100 表示全量命中但保留 canary 标记。
+
+    灰度是发布的一部分：未通过门禁的草稿不允许绕过 `/publish` 直接进灰度，
+    否则「门禁拦发布」形同虚设。
+    """
+    current = await get_version(session, version_id)
+    if current is None or current.code != code:
+        raise ValueError("版本不存在")
+    if percent < 0 or percent > 100:
+        raise ValueError("灰度比例必须在 0–100 之间")
+    if percent > 0 and current.status != "published":
+        gate = current.gate_result or {}
+        if gate.get("gate_result") != "pass":
+            raise CanaryRejected("版本未通过发布门禁，不能进入灰度")
+    if percent > 0:
+        status = "canary"
+    else:
+        status = "published" if current.status == "published" else "draft"
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.prompt_version
+            SET canary_percent = :percent, status = :status
+            WHERE id = :version_id
+            """
+        ),
+        {"percent": percent, "status": status, "version_id": version_id},
+    )
+    row = await get_version(session, version_id)
+    assert row is not None
+    return row
+
+
+async def rollback_previous(session: AsyncSession, code: str) -> PromptVersionRow:
+    """一键回滚：把当前线上版本归档，恢复版本号最大的历史版本。"""
+    versions = await list_versions(session, code)
+    current = next((v for v in versions if v.status == "published"), None)
+    if current is None:
+        raise ValueError("当前没有线上版本")
+    target = next(
+        (
+            v
+            for v in versions
+            if v.version < current.version and v.status in {"archived", "canary"}
+        ),
+        None,
+    )
+    if target is None:
+        raise ValueError("没有可回滚的历史版本")
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.prompt_version
+            SET status = 'archived', canary_percent = 0
+            WHERE id = :version_id
+            """
+        ),
+        {"version_id": current.id},
+    )
+    await session.execute(
+        text(
+            """
+            UPDATE t2sql.prompt_version
+            SET status = 'published', canary_percent = 0, published_at = now()
+            WHERE id = :version_id
+            """
+        ),
+        {"version_id": target.id},
+    )
+    row = await get_version(session, target.id)
     assert row is not None
     return row

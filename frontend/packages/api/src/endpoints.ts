@@ -429,3 +429,93 @@ export function rebuildRecallIndex(datasource = "live_dw"): Promise<RecallIndex>
     body: JSON.stringify({ datasource }),
   });
 }
+
+/* ---- 评测中心与发布门禁（W9） ---- */
+
+export type EvalDataset = components["schemas"]["DatasetOut"];
+export type EvalCase = components["schemas"]["CaseOut"];
+export type EvalRun = components["schemas"]["RunOut"];
+export type EvalRunStart = components["schemas"]["RunStartOut"];
+export type EvalRunStartIn = components["schemas"]["RunStartIn"];
+export type EvalReport = components["schemas"]["EvalReportOut"];
+export type EvalCaseDetail = components["schemas"]["CaseDetailOut"];
+export type GateIn = components["schemas"]["GateIn"];
+export type GateResult = components["schemas"]["GateOut"];
+export type ReleaseVersion = components["schemas"]["ReleaseVersionOut"];
+export type CanaryIn = components["schemas"]["CanaryIn"];
+export type RollbackIn = components["schemas"]["RollbackIn"];
+export type GrayBucket = components["schemas"]["BucketOut"];
+
+export function listEvalDatasets(): Promise<EvalDataset[]> {
+  return apiFetch<EvalDataset[]>("/api/v1/eval/datasets");
+}
+
+export function listEvalCases(datasetId: number): Promise<EvalCase[]> {
+  return apiFetch<EvalCase[]>(`/api/v1/eval/datasets/${datasetId}/cases`);
+}
+
+export function startEvalRun(
+  datasetId: number,
+  payload: EvalRunStartIn,
+): Promise<EvalRunStart> {
+  return apiFetch<EvalRunStart>(`/api/v1/eval/datasets/${datasetId}/runs`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listEvalRuns(datasetId?: number): Promise<EvalRun[]> {
+  const query = datasetId ? `?dataset_id=${datasetId}` : "";
+  return apiFetch<EvalRun[]>(`/api/v1/eval/runs${query}`);
+}
+
+export function getEvalRun(runId: number): Promise<EvalRun> {
+  return apiFetch<EvalRun>(`/api/v1/eval/runs/${runId}`);
+}
+
+export function getEvalReport(runId: number): Promise<EvalReport> {
+  return apiFetch<EvalReport>(`/api/v1/eval/runs/${runId}/report`);
+}
+
+export function evaluateGate(payload: GateIn): Promise<GateResult> {
+  return apiFetch<GateResult>("/api/v1/eval/gate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listReleases(code = "sql_generate"): Promise<ReleaseVersion[]> {
+  return apiFetch<ReleaseVersion[]>(
+    `/api/v1/admin/releases?code=${encodeURIComponent(code)}`,
+  );
+}
+
+export function setCanary(
+  code: string,
+  payload: CanaryIn,
+): Promise<ReleaseVersion> {
+  return apiFetch<ReleaseVersion>(
+    `/api/v1/admin/releases/${encodeURIComponent(code)}/canary`,
+    { method: "PUT", body: JSON.stringify(payload) },
+  );
+}
+
+export function rollbackRelease(
+  code: string,
+  payload: RollbackIn,
+): Promise<ReleaseVersion> {
+  return apiFetch<ReleaseVersion>(
+    `/api/v1/admin/releases/${encodeURIComponent(code)}/rollback`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function myGrayBucket(
+  code: string,
+  sub: string,
+  percent: number,
+): Promise<GrayBucket> {
+  return apiFetch<GrayBucket>(
+    `/api/v1/admin/releases/${encodeURIComponent(code)}/hit?sub=${encodeURIComponent(sub)}&percent=${percent}`,
+  );
+}
