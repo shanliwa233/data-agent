@@ -37,8 +37,9 @@ public class DefaultSecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/", "/login", "/error", "/css/**", "/favicon.ico",
                                 "/.well-known/**").permitAll()
-                        // data-scope 允许服务身份进入：控制器内校验 X-Service-Token，缺令牌仍 401/403
+                        // data-scope / audit 允许服务身份进入：控制器内校验 X-Service-Token，缺令牌仍 401/403
                         .requestMatchers("/api/v1/data-scope").permitAll()
+                        .requestMatchers("/api/v1/audit/events", "/api/v1/audit/stats").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(formLogin -> formLogin
                         .loginPage("/login")
