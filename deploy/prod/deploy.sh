@@ -349,8 +349,9 @@ cmd_up() {
   cmd_role
 
   log "建对象存储桶（业务桶 + Langfuse 桶）"
-  docker compose --profile init run -T --rm --no-deps minio-init >/dev/null
-  docker compose --profile init run -T --rm --no-deps langfuse-minio-init >/dev/null
+  # 不吞输出：mc 的报错是这一步唯一的线索
+  docker compose --profile init run -T --rm --no-deps minio-init
+  docker compose --profile init run -T --rm --no-deps langfuse-minio-init
 
   log "起认证中心（Flyway 迁移在启动时完成）"
   docker compose up -d uniauth
