@@ -34,15 +34,19 @@ const toneClass = computed(() => `iq-tag iq-tag--${props.tone}`);
 </template>
 
 <style scoped>
+/* 与原型 .tag 一致：5px 圆角、10.5px、浅底 + 同色描边 */
 .iq-tag {
   display: inline-flex;
   align-items: center;
-  gap: var(--iq-space-1);
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-pill);
-  padding: 2px var(--iq-space-2);
-  font-size: var(--iq-font-size-xs);
-  line-height: 20px;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--iq-color-primary-border);
+  border-radius: 5px;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-color-primary-strong);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
 }
 
@@ -54,27 +58,32 @@ const toneClass = computed(() => `iq-tag iq-tag--${props.tone}`);
 }
 
 .iq-tag--success {
-  color: var(--iq-color-success);
+  border-color: var(--iq-color-success-border);
   background: var(--iq-color-success-soft);
+  color: var(--iq-color-success);
 }
 
 .iq-tag--warning {
-  color: var(--iq-color-warning);
+  border-color: var(--iq-color-warning-border);
   background: var(--iq-color-warning-soft);
+  color: var(--iq-color-warning);
 }
 
 .iq-tag--danger {
-  color: var(--iq-color-danger);
+  border-color: var(--iq-color-danger-border);
   background: var(--iq-color-danger-soft);
+  color: var(--iq-color-danger);
 }
 
 .iq-tag--info {
-  color: var(--iq-color-info);
+  border-color: var(--iq-color-info-border);
   background: var(--iq-color-info-soft);
+  color: var(--iq-color-info);
 }
 
 .iq-tag--neutral {
-  color: var(--iq-color-neutral);
+  border-color: var(--iq-color-neutral-border);
   background: var(--iq-color-neutral-soft);
+  color: var(--iq-color-neutral);
 }
 </style>

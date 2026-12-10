@@ -42,35 +42,38 @@ withDefaults(
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--iq-space-2);
-  padding: var(--iq-space-7) var(--iq-space-4);
-  text-align: center;
+  gap: 6px;
+  padding: 32px 16px;
   color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-sm);
+  text-align: center;
 }
 
 .iq-empty__mark {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border: 1px dashed var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-pill);
-  font-size: var(--iq-font-size-xl);
+  border-radius: 50%;
+  color: var(--iq-color-text-faint);
+  font-size: var(--iq-font-size-lg);
 }
 
 .iq-empty__title {
   margin: 0;
   color: var(--iq-color-text);
-  font-size: var(--iq-font-size-md);
+  font-size: var(--iq-font-size-sm);
+  font-weight: 500;
 }
 
 .iq-empty__description {
   margin: 0;
-  max-width: 48ch;
-  font-size: var(--iq-font-size-sm);
+  max-width: 46ch;
+  line-height: 1.6;
 }
 
 .iq-empty__action {
-  margin-top: var(--iq-space-2);
+  margin-top: 4px;
 }
 </style>

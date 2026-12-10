@@ -62,9 +62,9 @@ const emit = defineEmits<{
 .iq-error {
   display: flex;
   align-items: flex-start;
-  gap: var(--iq-space-3);
-  padding: var(--iq-space-4);
-  border: 1px solid #fecaca;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--iq-color-danger-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-danger-soft);
   color: var(--iq-color-danger);
@@ -72,12 +72,14 @@ const emit = defineEmits<{
 
 .iq-error__mark {
   display: grid;
-  flex: 0 0 24px;
+  flex: 0 0 18px;
   place-items: center;
-  height: 24px;
+  height: 18px;
+  margin-top: 1px;
   border-radius: 50%;
   background: #fee2e2;
-  font-weight: 600;
+  font-size: var(--iq-font-size-xs);
+  font-weight: 700;
 }
 
 .iq-error__body {
@@ -88,12 +90,12 @@ const emit = defineEmits<{
 .iq-error__title {
   margin: 0;
   color: var(--iq-color-text);
-  font-size: var(--iq-font-size-md);
+  font-size: var(--iq-font-size-sm);
   font-weight: 600;
 }
 
 .iq-error__code {
-  margin-left: var(--iq-space-2);
+  margin-left: 6px;
   color: var(--iq-color-danger);
   font-family: var(--iq-font-mono);
   font-size: var(--iq-font-size-xs);
@@ -101,20 +103,21 @@ const emit = defineEmits<{
 }
 
 .iq-error__message {
-  margin: var(--iq-space-1) 0 0;
+  margin: 2px 0 0;
   color: var(--iq-color-text-muted);
   font-size: var(--iq-font-size-sm);
-  line-height: var(--iq-line-height);
+  line-height: 1.6;
 }
 
 .iq-error__retry {
   flex: 0 0 auto;
-  border: 1px solid #fecaca;
-  border-radius: var(--iq-radius-sm);
-  padding: 6px 12px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--iq-color-danger-border);
+  border-radius: 6px;
   background: var(--iq-color-surface);
   color: var(--iq-color-danger);
-  font-size: var(--iq-font-size-sm);
+  font-size: var(--iq-font-size-xs);
   cursor: pointer;
 }
 
