@@ -23,7 +23,9 @@ onMounted(async () => {
 
 <template>
   <main class="forbidden">
-    <div class="forbidden__icon">!</div>
+    <div class="forbidden__icon">
+      !
+    </div>
     <h1>没有访问权限</h1>
     <p class="forbidden__sub">
       当前账号未被授予该页面所需的权限点，页面不会渲染任何内容。

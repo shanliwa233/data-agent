@@ -7,6 +7,7 @@ import {
   getBadcase,
   listBadcases,
   transitionBadcase,
+  describeFailureText,
 } from "@insightql/api";
 import type { Badcase, BadcaseDetail, BadcaseStats, BadcaseStatus } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
@@ -61,10 +62,6 @@ const nextStatus = computed<BadcaseStatus | null>(() => {
   return flow[flow.indexOf(current) + 1] ?? null;
 });
 
-function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
-
 function statusTone(status: string): "danger" | "warning" | "neutral" | "success" {
   if (status === "d0") return "danger";
   if (status === "d1" || status === "d3") return "warning";
@@ -96,7 +93,7 @@ async function refresh(): Promise<void> {
       await select(selectedId.value);
     }
   } catch (cause) {
-    failure.value = `待办池加载失败：${describeError(cause)}`;
+    failure.value = `待办池加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -123,7 +120,7 @@ async function assign(): Promise<void> {
     notice.value = `已分派给 ${owner}`;
     await refresh();
   } catch (cause) {
-    failure.value = `分派失败：${describeError(cause)}`;
+    failure.value = `分派失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -142,7 +139,7 @@ async function advance(): Promise<void> {
     notice.value = `已推进到 ${STATUS_LABELS[nextStatus.value]}`;
     await refresh();
   } catch (cause) {
-    failure.value = `阶段推进失败：${describeError(cause)}`;
+    failure.value = `阶段推进失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }

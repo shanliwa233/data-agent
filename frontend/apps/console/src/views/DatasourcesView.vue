@@ -8,6 +8,7 @@ import {
   previewScope,
   syncDatasource,
   testDatasource,
+  describeFailureText,
 } from "@insightql/api";
 import type {
   ConnectionTestResult,
@@ -63,10 +64,6 @@ const diffEmpty = computed(() => {
   );
 });
 
-function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
-
 async function refresh(): Promise<void> {
   failure.value = "";
   await list.refresh();
@@ -82,7 +79,7 @@ async function submitCreate(payload: DatasourceCreate): Promise<void> {
     await list.refresh();
     await runTest(created);
   } catch (cause) {
-    createError.value = describeError(cause);
+    createError.value = describeFailureText(cause);
   } finally {
     createBusy.value = false;
   }
@@ -95,7 +92,7 @@ async function runTest(target: Datasource): Promise<void> {
     const result = await testDatasource(target.id);
     testResults.value = { ...testResults.value, [target.id]: result };
   } catch (cause) {
-    failure.value = `${target.code} 连通性测试失败：${describeError(cause)}`;
+    failure.value = `${target.code} 连通性测试失败：${describeFailureText(cause)}`;
   } finally {
     busyId.value = null;
   }
@@ -110,7 +107,7 @@ async function runSync(target: Datasource): Promise<void> {
     syncDiff.value = diff;
     await list.refresh();
   } catch (cause) {
-    failure.value = `${target.code} 同步失败：${describeError(cause)}`;
+    failure.value = `${target.code} 同步失败：${describeFailureText(cause)}`;
   } finally {
     busyId.value = null;
   }
@@ -124,7 +121,7 @@ async function openScope(target: Datasource): Promise<void> {
   try {
     scopeData.value = await previewScope(target.id);
   } catch (cause) {
-    failure.value = `${target.code} 的数据范围预览失败：${describeError(cause)}`;
+    failure.value = `${target.code} 的数据范围预览失败：${describeFailureText(cause)}`;
     scopeTarget.value = null;
   } finally {
     scopeLoading.value = false;
@@ -145,7 +142,7 @@ async function remove(target: Datasource): Promise<void> {
     notice.value = `已删除 ${target.code}`;
     await list.refresh();
   } catch (cause) {
-    failure.value = `删除 ${target.code} 失败：${describeError(cause)}`;
+    failure.value = `删除 ${target.code} 失败：${describeFailureText(cause)}`;
   } finally {
     busyId.value = null;
   }

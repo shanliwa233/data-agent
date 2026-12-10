@@ -7,6 +7,7 @@ import {
   listEvalDatasets,
   listEvalRuns,
   startEvalRun,
+  describeFailureText,
 } from "@insightql/api";
 import type { EvalDataset, EvalReport, EvalRun, GateIn, GateResult } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
@@ -62,10 +63,6 @@ const selectedRun = computed(
   () => runs.value.find((item) => item.id === selectedRunId.value) ?? null,
 );
 const hasRunning = computed(() => runs.value.some((item) => item.status === "running"));
-
-function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
 
 function modeLabel(mode: string): string {
   return mode === "full" ? "全量" : "30 题冒烟";
@@ -131,7 +128,7 @@ async function refresh(): Promise<void> {
     await loadDatasets();
     await loadRuns();
   } catch (cause) {
-    failure.value = `评测数据加载失败：${describeError(cause)}`;
+    failure.value = `评测数据加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -151,7 +148,7 @@ async function startRun(mode: "smoke" | "full"): Promise<void> {
     notice.value = `批次 #${run.run_id} 已启动：${run.sample_size} 题，样本指纹 ${run.sample_fingerprint ?? "—"}`;
     await loadRuns();
   } catch (cause) {
-    failure.value = `启动跑批失败：${describeError(cause)}`;
+    failure.value = `启动跑批失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -169,7 +166,7 @@ async function runGate(): Promise<void> {
         ? "门禁通过，可进入灰度"
         : "门禁未通过，禁止发布";
   } catch (cause) {
-    failure.value = `门禁计算失败：${describeError(cause)}`;
+    failure.value = `门禁计算失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -334,7 +331,9 @@ onUnmounted(() => {
                 <td class="num">
                   {{ run.p95_ms === null ? "—" : `${run.p95_ms} ms` }}
                 </td>
-                <td class="faint">{{ formatDateTime(run.started_at) }}</td>
+                <td class="faint">
+                  {{ formatDateTime(run.started_at) }}
+                </td>
               </tr>
             </tbody>
           </table>

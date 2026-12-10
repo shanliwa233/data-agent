@@ -1,31 +1,22 @@
+import { ApiError } from "./failures";
+
 export { ERROR_CODES, isErrorCode } from "./error-codes";
 export type { ErrorCode } from "./error-codes";
+export {
+  ApiError,
+  describeFailure,
+  describeFailureText,
+  isAbortError,
+  isNetworkError,
+  serverFailure,
+} from "./failures";
+export type { Failure } from "./failures";
 export * from "./endpoints";
 export * from "./sse";
 export type { components, paths } from "./generated/openapi";
 
 export const API_BASE: string =
   (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8080";
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-  /** 后端 details：403 里带 policy_hash / permission，前端据此展示「申请权限」。 */
-  readonly details: Record<string, unknown>;
-
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    details: Record<string, unknown> = {},
-  ) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
 
 type UnauthorizedHandler = () => void;
 type ForbiddenHandler = (error: ApiError) => void;
@@ -89,7 +80,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       typeof rawDetails === "object" && rawDetails !== null
         ? (rawDetails as Record<string, unknown>)
         : {};
-    const error = new ApiError(response.status, code, message, details);
+    const rawTrace = body["trace_id"];
+    const traceId = typeof rawTrace === "string" ? rawTrace : null;
+    const error = new ApiError(response.status, code, message, details, traceId);
     if (response.status === 401) {
       unauthorizedHandler?.();
     }

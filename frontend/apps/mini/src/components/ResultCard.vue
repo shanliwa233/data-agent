@@ -18,19 +18,37 @@ const restCount = computed(() => Math.max(props.card.total_rows - 3, 0));
 <template>
   <view class="mcard result">
     <view class="result__head">
-      <text class="tag" :class="card.truncated ? 'y' : 'g'">
+      <text
+        class="tag"
+        :class="card.truncated ? 'y' : 'g'"
+      >
         {{ card.truncated ? "已截断" : "完整结果" }}
       </text>
       <view class="spacer" />
-      <text class="xs muted">{{ card.columns.length }} 列 · {{ card.total_rows }} 行</text>
+      <text class="xs muted">
+        {{ card.columns.length }} 列 · {{ card.total_rows }} 行
+      </text>
     </view>
 
-    <text class="result__q">{{ card.question }}</text>
+    <text class="result__q">
+      {{ card.question }}
+    </text>
 
-    <view v-if="card.headline.length" class="headline">
-      <view v-for="(line, index) in card.headline" :key="index" class="headline__row">
-        <text class="headline__dot">·</text>
-        <text class="headline__text">{{ line }}</text>
+    <view
+      v-if="card.headline.length"
+      class="headline"
+    >
+      <view
+        v-for="(line, index) in card.headline"
+        :key="index"
+        class="headline__row"
+      >
+        <text class="headline__dot">
+          ·
+        </text>
+        <text class="headline__text">
+          {{ line }}
+        </text>
       </view>
     </view>
 
@@ -41,31 +59,82 @@ const restCount = computed(() => Math.max(props.card.total_rows - 3, 0));
       :total-rows="card.total_rows"
     />
 
-    <view v-if="!tableOpen && previewRows.length" class="preview">
+    <view
+      v-if="!tableOpen && previewRows.length"
+      class="preview"
+    >
       <view class="preview__row preview__row--head">
-        <text v-for="column in card.columns" :key="column" class="preview__cell">{{ column }}</text>
+        <text
+          v-for="column in card.columns"
+          :key="column"
+          class="preview__cell"
+        >
+          {{ column }}
+        </text>
       </view>
-      <view v-for="(row, rowIndex) in previewRows" :key="rowIndex" class="preview__row">
-        <text v-for="(cell, cellIndex) in row" :key="cellIndex" class="preview__cell">
+      <view
+        v-for="(row, rowIndex) in previewRows"
+        :key="rowIndex"
+        class="preview__row"
+      >
+        <text
+          v-for="(cell, cellIndex) in row"
+          :key="cellIndex"
+          class="preview__cell"
+        >
           {{ cell }}
         </text>
       </view>
-      <text v-if="restCount > 0" class="xs muted preview__note">还有 {{ restCount }} 行未展示</text>
+      <text
+        v-if="restCount > 0"
+        class="xs muted preview__note"
+      >
+        还有 {{ restCount }} 行未展示
+      </text>
     </view>
 
-    <view class="toggle" @tap="tableOpen = !tableOpen">
-      <text class="toggle__label">{{ tableOpen ? "收起明细" : "查看明细" }}</text>
-      <text class="chev">{{ tableOpen ? "⌃" : "⌄" }}</text>
+    <view
+      class="toggle"
+      @tap="tableOpen = !tableOpen"
+    >
+      <text class="toggle__label">
+        {{ tableOpen ? "收起明细" : "查看明细" }}
+      </text>
+      <text class="chev">
+        {{ tableOpen ? "⌃" : "⌄" }}
+      </text>
     </view>
 
-    <view v-if="tableOpen" class="table">
+    <view
+      v-if="tableOpen"
+      class="table"
+    >
       <view class="table__head">
-        <text v-for="column in card.columns" :key="column" class="table__th">{{ column }}</text>
+        <text
+          v-for="column in card.columns"
+          :key="column"
+          class="table__th"
+        >
+          {{ column }}
+        </text>
       </view>
-      <view v-for="(row, rowIndex) in card.rows" :key="rowIndex" class="table__row">
-        <text v-for="(cell, cellIndex) in row" :key="cellIndex" class="table__td">{{ cell }}</text>
+      <view
+        v-for="(row, rowIndex) in card.rows"
+        :key="rowIndex"
+        class="table__row"
+      >
+        <text
+          v-for="(cell, cellIndex) in row"
+          :key="cellIndex"
+          class="table__td"
+        >
+          {{ cell }}
+        </text>
       </view>
-      <text v-if="card.truncated" class="xs muted table__note">
+      <text
+        v-if="card.truncated"
+        class="xs muted table__note"
+      >
         小程序只带前 20 行，完整明细请在电脑端查看
       </text>
     </view>

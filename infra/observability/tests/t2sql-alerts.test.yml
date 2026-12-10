@@ -1,13 +1,18 @@
 # 4 条告警的触发用例（promtool 单测，不依赖真实流量）
 #
 # 用法：
-#   docker exec insightql-prometheus promtool test rules /etc/prometheus/rules/t2sql-alerts.test.yml
+#   docker exec insightql-prometheus promtool test rules /etc/prometheus/tests/t2sql-alerts.test.yml
 #
 # 为什么用单测而不是「把线上打红」：4 条规则的 for 都不小于 5m，
 # 靠造真实流量触发既慢又会污染观测数据；用构造序列证明「阈值到了就会响」，
 # 真实链路的可达性由 `w11-observability-check.py` 的 alerts 检查项证明（health=ok）。
+#
+# 为什么放在 tests/ 而不是 rules/：prometheus.yml 的 rule_files 是 `/etc/prometheus/rules/*.yml`，
+# 本文件的顶层键是 rule_files / evaluation_interval / tests，不是 RuleGroups，放进 rules/ 会让
+# Prometheus 启动直接失败（field rule_files not found in type rulefmt.RuleGroups）。
 rule_files:
-  - t2sql-alerts.yml
+  # 相对本文件所在目录解析
+  - ../rules/t2sql-alerts.yml
 
 evaluation_interval: 1m
 

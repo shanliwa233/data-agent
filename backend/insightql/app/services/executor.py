@@ -158,6 +158,16 @@ class ReadOnlyExecutor:
                 "预估扫描行数过大，请补充时间范围或收敛查询条件",
             )
 
+    async def probe(self, datasource: DatasourceRow, sql: str) -> list[Any] | None:
+        """平台自用的轻量探针（如覆盖区间 `MIN/MAX`）：只取首行，不脱敏、不过 EXPLAIN。
+
+        与 `execute` 的区别是用途：这里跑的是平台写死的元数据查询，不是模型产出的 SQL，
+        所以既不需要扫描行数熔断，也不产生结果集审计。
+        """
+        engine = await to_thread.run_sync(self._engine_for, datasource)
+        _columns, rows, _truncated = await to_thread.run_sync(self._run, engine, sql)
+        return rows[0] if rows else None
+
     @staticmethod
     def _run(engine: Engine, sql: str) -> tuple[list[str], list[list[Any]], bool]:
         """同步驱动调用，放线程池；多取一行判断是否截断。"""

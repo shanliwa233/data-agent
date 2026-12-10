@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onShow, onUnload } from "@dcloudio/uni-app";
+import { describeFailureText, serverFailure } from "@insightql/api";
 import { computed, ref } from "vue";
 
 import { answerClarify, createAsk } from "../../api/ask";
@@ -90,8 +91,14 @@ function handleFrame(frame: AskFrame): void {
   }
 
   if (frame.event === "error") {
-    const payload = frame.payload as { message?: string };
-    errorText.value = payload.message ?? "查询失败，请稍后重试";
+    // SSE 的错误帧带 code 与 trace_id：走统一文案层，别再直接展示后端原话。
+    const payload = frame.payload as { code?: string; message?: string; trace_id?: string };
+    const failure = serverFailure(
+      String(payload.code ?? "UPSTREAM_UNAVAILABLE"),
+      String(payload.message ?? ""),
+      payload.trace_id ?? null,
+    );
+    errorText.value = `${failure.title}：${failure.message}`;
     phase.value = "error";
     stopStream();
     return;
@@ -135,7 +142,7 @@ async function ask(): Promise<void> {
     closeStream = openAskStream(accepted.query_id, token, {
       onFrame: handleFrame,
       onError: (error) => {
-        errorText.value = error.message;
+        errorText.value = describeFailureText(error);
         phase.value = "error";
       },
       onClose: () => {
@@ -145,7 +152,7 @@ async function ask(): Promise<void> {
       },
     });
   } catch (error) {
-    errorText.value = error instanceof Error ? error.message : "问数失败";
+    errorText.value = describeFailureText(error);
     phase.value = "error";
   }
 }
@@ -163,13 +170,13 @@ async function reply(answer: string): Promise<void> {
     closeStream = openAskStream(queryId.value, token, {
       onFrame: handleFrame,
       onError: (error) => {
-        errorText.value = error.message;
+        errorText.value = describeFailureText(error);
         phase.value = "error";
       },
       onClose: () => undefined,
     });
   } catch (error) {
-    errorText.value = error instanceof Error ? error.message : "提交失败";
+    errorText.value = describeFailureText(error);
     phase.value = "error";
   }
 }
@@ -204,21 +211,31 @@ onUnload(stopStream);
           IQ
         </view>
         <view class="mbubble">
-          <text class="xs muted">数据助手</text>
+          <text class="xs muted">
+            数据助手
+          </text>
           <text class="bubble__text">
             你好，我可以帮你查销售、退款、库存等数据。只做只读查询，行级权限在生成前就已注入。
           </text>
-          <text class="xs muted scope">{{ scopeText }}</text>
+          <text class="xs muted scope">
+            {{ scopeText }}
+          </text>
         </view>
       </view>
 
-      <view v-if="askedQuestion" class="mrow mrow--me">
+      <view
+        v-if="askedQuestion"
+        class="mrow mrow--me"
+      >
         <view class="mbubble mbubble--me">
           {{ askedQuestion }}
         </view>
       </view>
 
-      <view v-if="phase === 'asking'" class="mrow">
+      <view
+        v-if="phase === 'asking'"
+        class="mrow"
+      >
         <view class="mavatar">
           IQ
         </view>
@@ -230,29 +247,42 @@ onUnload(stopStream);
               class="step"
               :class="{ 'step--done': index < reached, 'step--on': index === reached }"
             >
-              <text class="step__mark">{{ index < reached ? "✓" : index === reached ? "…" : "·" }}</text>
+              <text class="step__mark">
+                {{ index < reached ? "✓" : index === reached ? "…" : "·" }}
+              </text>
               <text>{{ stage.label }}</text>
             </view>
           </view>
-          <text class="xs muted stage-text">{{ stageText }}</text>
+          <text class="xs muted stage-text">
+            {{ stageText }}
+          </text>
           <view class="running-bar" />
         </view>
       </view>
 
-      <view v-if="phase === 'clarify'" class="mrow">
+      <view
+        v-if="phase === 'clarify'"
+        class="mrow"
+      >
         <view class="mavatar">
           IQ
         </view>
         <view class="mbubble mbubble--warn">
-          <text class="xs warn-title">需要确认口径</text>
-          <text class="bubble__text">{{ stageText }}</text>
+          <text class="xs warn-title">
+            需要确认口径
+          </text>
+          <text class="bubble__text">
+            {{ stageText }}
+          </text>
           <view class="pills">
             <text
               v-for="option in clarifyOptions"
               :key="option"
               class="pill"
               @tap="reply(option)"
-            >{{ option }}</text>
+            >
+              {{ option }}
+            </text>
           </view>
           <input
             v-model="question"
@@ -264,29 +294,54 @@ onUnload(stopStream);
         </view>
       </view>
 
-      <view v-if="phase === 'error'" class="mrow">
+      <view
+        v-if="phase === 'error'"
+        class="mrow"
+      >
         <view class="mavatar mavatar--danger">
           !
         </view>
         <view class="mbubble mbubble--danger">
-          <text class="xs danger-title">查询未完成</text>
-          <text class="bubble__text">{{ errorText }}</text>
-          <view class="iq-ghost retry" @tap="ask">
+          <text class="xs danger-title">
+            查询未完成
+          </text>
+          <text class="bubble__text">
+            {{ errorText }}
+          </text>
+          <view
+            class="iq-ghost retry"
+            @tap="ask"
+          >
             重试
           </view>
         </view>
       </view>
 
-      <view v-if="phase === 'idle'" class="samples">
-        <text class="mtitle">试试这些</text>
+      <view
+        v-if="phase === 'idle'"
+        class="samples"
+      >
+        <text class="mtitle">
+          试试这些
+        </text>
         <view class="pills">
-          <text v-for="item in samples" :key="item" class="pill" @tap="pickSample(item)">{{ item }}</text>
+          <text
+            v-for="item in samples"
+            :key="item"
+            class="pill"
+            @tap="pickSample(item)"
+          >
+            {{ item }}
+          </text>
         </view>
       </view>
     </view>
 
     <view class="composer">
-      <view class="voice" @tap="useVoice">
+      <view
+        class="voice"
+        @tap="useVoice"
+      >
         语音
       </view>
       <textarea
@@ -300,7 +355,11 @@ onUnload(stopStream);
         confirm-type="send"
         @confirm="ask"
       />
-      <view class="send" :class="{ 'send--off': !canSend }" @tap="ask">
+      <view
+        class="send"
+        :class="{ 'send--off': !canSend }"
+        @tap="ask"
+      >
         发送
       </view>
     </view>

@@ -5,6 +5,7 @@ import {
   createSubscription,
   deleteDashboard,
   deleteSubscription,
+  describeFailureText,
   listDashboards,
   listSubscriptions,
   runDashboard,
@@ -189,7 +190,9 @@ async function sendNow(sub: DashboardSubscription): Promise<void> {
 }
 
 function messageOf(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
+  // 统一文案层：网络失败、权限拒绝、业务错各有对应说法，避免把英文原文甩给用户。
+  // `fallback` 留作页面语境（例如「重跑失败」）——拼在统一说明前面，仍不泄漏内部细节。
+  return `${fallback}：${describeFailureText(cause)}`;
 }
 
 function statusTone(status: string | null | undefined): "success" | "danger" | "warning" | "info" {

@@ -132,7 +132,7 @@ onMounted(() => {
       组织架构
       <span
         class="muted"
-        >
+      >
         共 {{ orgs.length }} 个节点，path 决定「含下级」的数据范围
       </span>
     </h2>

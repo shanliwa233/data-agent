@@ -1,15 +1,24 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
+    /** 发生了什么，一句话中文；不要传错误码。 */
     title?: string;
+    /** 具体原因，一句话中文。 */
     message?: string;
+    /** 下一步怎么做；为空时不渲染这一行。 */
+    hint?: string;
+    /** 业务码，作为排查用的角标展示，不做标题。 */
     code?: string;
+    /** 后端追踪号；给用户复制给管理员用。 */
+    traceId?: string | null;
     retryable?: boolean;
   }>(),
   {
     title: "请求失败",
     message: "",
+    hint: "",
     code: "",
+    traceId: null,
     retryable: true,
   },
 );
@@ -17,6 +26,14 @@ withDefaults(
 const emit = defineEmits<{
   retry: [];
 }>();
+
+async function copyTrace(traceId: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(traceId);
+  } catch {
+    // 剪贴板不可用（非 https / 无权限）就算了，文字本身可选中复制
+  }
+}
 </script>
 
 <template>
@@ -43,6 +60,26 @@ const emit = defineEmits<{
         class="iq-error__message"
       >
         {{ message }}
+      </p>
+      <p
+        v-if="hint"
+        class="iq-error__hint"
+      >
+        {{ hint }}
+      </p>
+      <p
+        v-if="traceId"
+        class="iq-error__trace"
+      >
+        追踪号
+        <button
+          type="button"
+          class="iq-error__trace-id"
+          :title="`复制追踪号 ${traceId}`"
+          @click="copyTrace(traceId)"
+        >
+          {{ traceId }}
+        </button>
       </p>
     </div>
     <button
@@ -96,10 +133,14 @@ const emit = defineEmits<{
 
 .iq-error__code {
   margin-left: 6px;
-  color: var(--iq-color-danger);
+  padding: 0 4px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 4px;
+  color: var(--iq-color-text-muted);
   font-family: var(--iq-font-mono);
-  font-size: var(--iq-font-size-xs);
+  font-size: 10px;
   font-weight: 400;
+  vertical-align: 1px;
 }
 
 .iq-error__message {
@@ -107,6 +148,37 @@ const emit = defineEmits<{
   color: var(--iq-color-text-muted);
   font-size: var(--iq-font-size-sm);
   line-height: 1.6;
+}
+
+.iq-error__hint {
+  margin: 2px 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+  line-height: 1.6;
+}
+
+.iq-error__trace {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+}
+
+.iq-error__trace-id {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iq-color-text-muted);
+  font-family: var(--iq-font-mono);
+  font-size: var(--iq-font-size-xs);
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.iq-error__trace-id:hover {
+  color: var(--iq-color-text);
 }
 
 .iq-error__retry {

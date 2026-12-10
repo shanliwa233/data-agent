@@ -69,33 +69,74 @@ function formatValue(value: number): string {
 </script>
 
 <template>
-  <view v-if="chart && points.length" class="chart">
-    <view v-if="chart.type === 'kpi'" class="kpi">
-      <text class="kpi__value">{{ formatValue(points[0]?.value ?? 0) }}</text>
-      <text class="xs muted">{{ points[0]?.label }}</text>
+  <view
+    v-if="chart && points.length"
+    class="chart"
+  >
+    <view
+      v-if="chart.type === 'kpi'"
+      class="kpi"
+    >
+      <text class="kpi__value">
+        {{ formatValue(points[0]?.value ?? 0) }}
+      </text>
+      <text class="xs muted">
+        {{ points[0]?.label }}
+      </text>
     </view>
 
-    <view v-else-if="chart.type === 'pie'" class="rows">
-      <view v-for="point in points" :key="point.label" class="chart-row">
-        <text class="chart-row__label">{{ point.label }}</text>
+    <view
+      v-else-if="chart.type === 'pie'"
+      class="rows"
+    >
+      <view
+        v-for="point in points"
+        :key="point.label"
+        class="chart-row"
+      >
+        <text class="chart-row__label">
+          {{ point.label }}
+        </text>
         <view class="track">
-          <view class="fill fill--solid" :style="{ width: shareRatio(point.value) }" />
+          <view
+            class="fill fill--solid"
+            :style="{ width: shareRatio(point.value) }"
+          />
         </view>
-        <text class="chart-row__value">{{ shareRatio(point.value) }}</text>
+        <text class="chart-row__value">
+          {{ shareRatio(point.value) }}
+        </text>
       </view>
     </view>
 
-    <view v-else class="rows">
-      <view v-for="point in points" :key="point.label" class="chart-row">
-        <text class="chart-row__label">{{ point.label }}</text>
+    <view
+      v-else
+      class="rows"
+    >
+      <view
+        v-for="point in points"
+        :key="point.label"
+        class="chart-row"
+      >
+        <text class="chart-row__label">
+          {{ point.label }}
+        </text>
         <view class="track">
-          <view class="fill" :style="{ width: widthRatio(point.value) }" />
+          <view
+            class="fill"
+            :style="{ width: widthRatio(point.value) }"
+          />
         </view>
-        <text class="chart-row__value">{{ formatValue(point.value) }}</text>
+        <text class="chart-row__value">
+          {{ formatValue(point.value) }}
+        </text>
       </view>
     </view>
 
-    <text v-if="totalRows > points.length" class="xs muted chart__note">
+    <text
+      v-if="totalRows > points.length"
+      class="xs muted chart__note"
+    >
       仅展示前 {{ points.length }} 项，共 {{ totalRows }} 行
     </text>
   </view>

@@ -178,7 +178,7 @@ onMounted(() => {
         角色
         <span
           class="muted"
-          >共 {{ roles.length }} 个</span>
+        >共 {{ roles.length }} 个</span>
       </h2>
 
       <table>

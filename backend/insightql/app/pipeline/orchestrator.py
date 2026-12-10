@@ -30,6 +30,7 @@ from app.pipeline.ports import (
     RecallPort,
     RepairRequest,
     SqlGenPort,
+    WindowPort,
 )
 from app.pipeline.states import (
     SPAN_AUTHZ,
@@ -77,6 +78,8 @@ class Ports:
     executor: ExecPort
     insight: InsightPort
     audit: AuditPort
+    #: 覆盖区间前置校验；测试桩件可以不给，缺省即跳过校验。
+    window: WindowPort | None = None
 
 
 class Orchestrator:
@@ -120,6 +123,8 @@ class Orchestrator:
                     "trace_id": self._ctx.trace_id,
                     "error": str(exc)[:200],
                 },
+                # 只留一句 str(exc) 根本定位不到行；堆栈只进 Loki，不回给用户。
+                exc_info=True,
             )
             await self._fail_unexpected()
         finally:
@@ -161,6 +166,7 @@ class Orchestrator:
         await self._intent_and_recall()
         if self._ctx.state is State.CLARIFY:
             return
+        await self._precheck_window()
         await self._generate()
         if not await self._guard_with_fix():
             return
@@ -265,6 +271,29 @@ class Orchestrator:
         if not self._ctx.clarify_answer:
             return self._ctx.question
         return f"{self._ctx.question}（补充：{self._ctx.clarify_answer}）"
+
+    async def _precheck_window(self) -> None:
+        """生成前校验数据覆盖区间：这段时间数仓没数据就不烧模型、不跑注定 0 行的 SQL。
+
+        与 Guard 拦截的区别在于「原因不在 SQL 本身」：语法、权限、扫描量都合规，
+        只是这段时间没有数据（或没有同比基数）。这类问题必须以可读的 422 收口，
+        否则用户只会看到一张空表，反复改问句也改不对。
+        """
+        port = self._ports.window
+        if port is None:
+            return
+        started = perf_counter()
+        await port.check(self._effective_question(), self._ctx.datasource_code or "")
+        # 不新增 `step_ms` 键：那是固定 5 键的口径（docs/02 §62），校验耗时只进日志，
+        # 真要看看板就按 `ask.window_check` 事件统计，别为了一个探针改动对外口径。
+        logger.debug(
+            "window precheck done",
+            extra={
+                "event": "ask.window_check",
+                "duration_ms": int((perf_counter() - started) * 1000),
+                "trace_id": self._ctx.trace_id,
+            },
+        )
 
     @traced(SPAN_GENERATE)
     async def _generate(self) -> None:
@@ -495,6 +524,10 @@ class Orchestrator:
             )
             self._ctx.bullets = []
         self._ctx.chart = self._choose_chart(result.columns, result.rows)
+        if result.row_count == 0:
+            # 0 行不是错误，但也不能只丢一张空表：说清「大概率是哪一类原因」，
+            # 用户才知道该放宽时间、换口径，还是去申请权限。
+            self._ctx.empty_hint = self._empty_hint()
         self._ctx.events.append(
             "insight", {"bullets": self._ctx.bullets, "chart": self._ctx.chart}
         )
@@ -508,6 +541,7 @@ class Orchestrator:
                 "rows": result.rows,
                 "truncated": result.truncated,
                 "chart": self._ctx.chart,
+                "empty_hint": self._ctx.empty_hint,
             },
         )
         self._transition(State.DONE)
@@ -612,6 +646,20 @@ class Orchestrator:
                 "trace_id": self._ctx.trace_id,
                 "details": details,
             },
+        )
+
+    def _empty_hint(self) -> str:
+        """0 行结果的解释：先给最可能的一类，再给可执行动作，不暴露 SQL 与表名。"""
+        guard = self._ctx.guard
+        if guard is not None and guard.filters_applied:
+            return (
+                "查询能跑通但没有命中任何数据。你的数据范围限制（行级条件）已生效，"
+                "可能是它把数据全部过滤掉了；换个统计范围或找管理员确认可见范围。"
+            )
+        return (
+            "查询能跑通，但这段条件下没有数据。常见原因：筛选条件过窄"
+            "（例如把某个维度字段限定成了空值）、所选维度在这张汇总表里没有记录、"
+            "或这段时间本来就没有数据。可以放宽时间范围或换个口径再问。"
         )
 
     def _transition(self, target: State) -> None:

@@ -6,6 +6,7 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKMatcher;
 import com.nimbusds.jose.jwk.JWKSelector;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jwt.SignedJWT;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -83,6 +84,34 @@ class RotatingJwkSourceTest {
         JwtClaimsSet claims = JwtClaimsSet.builder().subject("sub_10002").build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         assertThat(token).isNotBlank();
+    }
+
+    /**
+     * 轮换重叠期会有两把 RS256 同时发布：签发必须仍能用最新 kid 出令牌。
+     * 回归的是线上事故——两把密钥时 /oauth/token 500，表现为前端一直「登录已过期」。
+     */
+    @Test
+    void encoderSignsWithActiveKidWhileOldKeyIsStillPublished(@TempDir Path dir)
+            throws Exception {
+        Path file = dir.resolve("jwks.json");
+        RotatingJwkSource first = new RotatingJwkSource(
+                file, Duration.ofHours(1), Duration.ofHours(48), at(T0));
+        String oldKid = first.activeKid();
+
+        RotatingJwkSource rotated = new RotatingJwkSource(
+                file, Duration.ofHours(1), Duration.ofHours(48), at(T0.plus(Duration.ofHours(2))));
+        String newKid = rotated.activeKid();
+        assertThat(newKid).isNotEqualTo(oldKid);
+        assertThat(rotated.publicJwkSet().getKeys()).hasSize(2);
+
+        NimbusJwtEncoder encoder = new NimbusJwtEncoder(rotated);
+        String token = encoder
+                .encode(JwtEncoderParameters.from(
+                        JwsHeader.with(SignatureAlgorithm.RS256).build(),
+                        JwtClaimsSet.builder().subject("sub_10002").build()))
+                .getTokenValue();
+
+        assertThat(SignedJWT.parse(token).getHeader().getKeyID()).isEqualTo(newKid);
     }
 
     @Test

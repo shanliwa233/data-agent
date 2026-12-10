@@ -96,6 +96,7 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./rules:/etc/prometheus/rules:ro
+      - ./tests:/etc/prometheus/tests:ro   # promtool 单测文件，刻意不放进 rules/（会被 rule_files 通配符当成规则加载）
       - prometheus_data:/prometheus
     ports:
       - "19091:9090"

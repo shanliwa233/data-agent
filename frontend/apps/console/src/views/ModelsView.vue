@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 
-import { listModels, modelHealth, updateModel } from "@insightql/api";
+import { listModels, modelHealth, updateModel , describeFailureText } from "@insightql/api";
 import type { ModelConfigItem, ModelHealth, ModelList, ModelUpdateIn } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
 
@@ -15,10 +15,6 @@ const forms = reactive<Record<string, ModelUpdateIn>>({});
 
 const items = computed(() => data.value?.items ?? []);
 const chain = computed(() => data.value?.fallback_chain ?? []);
-
-function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
 
 function statusTone(status: string): "success" | "warning" | "neutral" | "danger" {
   if (status === "active") return "success";
@@ -53,7 +49,7 @@ async function load(): Promise<void> {
     data.value = result;
     result.items.forEach(fill);
   } catch (cause) {
-    failure.value = `模型加载失败：${describeError(cause)}`;
+    failure.value = `模型加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -70,7 +66,7 @@ async function save(model: ModelConfigItem): Promise<void> {
     notice.value = `${updated.code} 已保存：权重 ${updated.weight}%，状态 ${updated.status}`;
     await load();
   } catch (cause) {
-    failure.value = describeError(cause);
+    failure.value = describeFailureText(cause);
   } finally {
     busyCode.value = "";
   }
@@ -82,7 +78,7 @@ async function check(model: ModelConfigItem): Promise<void> {
     const result = await modelHealth(model.code);
     health.value = { ...health.value, [model.code]: result };
   } catch (cause) {
-    failure.value = `${model.code} 自检失败：${describeError(cause)}`;
+    failure.value = `${model.code} 自检失败：${describeFailureText(cause)}`;
   } finally {
     busyCode.value = "";
   }

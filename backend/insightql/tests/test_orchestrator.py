@@ -125,12 +125,19 @@ class FakeGuard:
 
 
 class FakeExec:
-    def __init__(self, failures: list[ApiError] | None = None) -> None:
+    def __init__(
+        self, failures: list[ApiError] | None = None, empty: bool = False
+    ) -> None:
         self._failures = list(failures) if failures else []
+        self._empty = empty
 
     async def execute(self, ctx: QueryContext, sql: str) -> ExecResult:
         if self._failures:
             raise self._failures.pop(0)
+        if self._empty:
+            return ExecResult(
+                columns=["gmv"], rows=[], row_count=0, truncated=False, duration_ms=5
+            )
         return ExecResult(
             columns=["gmv"], rows=[[100]], row_count=1, truncated=False, duration_ms=5
         )
@@ -186,6 +193,43 @@ def test_happy_path_emits_frames_in_order() -> None:
     assert ctx.error_code is None
     done = ctx.events.replay_after(0)[-1]
     assert done.payload["chart"]["type"] == "kpi"
+
+
+def test_empty_result_gets_readable_hint() -> None:
+    """0 行不是错误，但 done 帧必须带上可读解释，页面上才不会只留一张空表。"""
+    audit = FakeAudit()
+    orchestrator = Orchestrator(_ctx(), _ports(audit, executor=FakeExec(empty=True)))
+    ctx = asyncio.run(orchestrator.run())
+
+    assert ctx.state is State.DONE
+    assert ctx.result is not None
+    assert ctx.result.row_count == 0
+    assert ctx.empty_hint and "没有数据" in ctx.empty_hint
+    assert ctx.events.replay_after(0)[-1].payload["empty_hint"] == ctx.empty_hint
+
+
+def test_empty_result_with_row_filters_blames_scope() -> None:
+    """行级权限生效时，0 行要先提示「可能是可见范围挡住」，而不是让用户调口径。"""
+    audit = FakeAudit()
+    guard = FakeGuard(
+        GuardResult(passed=True, rule=None, cleaned_sql="SELECT 1", filters_applied=2)
+    )
+    orchestrator = Orchestrator(
+        _ctx(), _ports(audit, executor=FakeExec(empty=True), guard=guard)
+    )
+    ctx = asyncio.run(orchestrator.run())
+
+    assert ctx.state is State.DONE
+    assert ctx.empty_hint and "数据范围" in ctx.empty_hint
+
+
+def test_non_empty_result_has_no_hint() -> None:
+    audit = FakeAudit()
+    orchestrator = Orchestrator(_ctx(), _ports(audit))
+    ctx = asyncio.run(orchestrator.run())
+
+    assert ctx.empty_hint is None
+    assert ctx.events.replay_after(0)[-1].payload["empty_hint"] is None
 
 
 def test_denied_branch_records_deny_and_error_frame() -> None:

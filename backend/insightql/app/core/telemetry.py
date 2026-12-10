@@ -188,6 +188,7 @@ def annotate_llm(
     degraded: bool = False,
     prompt: str | None = None,
     completion: str | None = None,
+    reasoning_tokens: int = 0,
 ) -> None:
     """给当前 span 补 `gen_ai.*` 与 Langfuse 语义字段。
 
@@ -223,6 +224,9 @@ def annotate_llm(
         attributes["langfuse.observation.output"] = json.dumps(completion, ensure_ascii=False)
     if degraded:
         attributes["t2sql.degraded"] = True
+    if reasoning_tokens:
+        # 推理 token 单独记：它算钱但不产出正文，混在 output_tokens 里看不出是哪一类成本。
+        attributes["gen_ai.usage.reasoning_tokens"] = reasoning_tokens
     for key, value in attributes.items():
         current.set_attribute(key, value)
 

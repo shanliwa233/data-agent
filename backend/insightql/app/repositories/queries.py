@@ -43,6 +43,68 @@ def resolve_query_ref(value: str) -> tuple[str, str]:
     raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在")
 
 
+#: 链路页下拉用的列：只要「谁问的、问了什么、对应哪条 trace」，不取 SQL 与结果
+_TRACE_SUMMARY_COLUMNS = """
+                SELECT id, public_id, trace_id, subject_id, question, status, duration_ms,
+                       created_at
+"""
+
+
+def looks_like_trace_id(value: str) -> bool:
+    """32 位十六进制可能是 trace_id，也可能是 `uuid.hex` 形态的 query_id，两者要先都试。"""
+    return bool(_PUBLIC_ID_RE.fullmatch(value.strip().replace("-", "").lower()))
+
+
+async def list_recent_traces(
+    session: AsyncSession, *, limit: int = 20
+) -> list[dict[str, Any]]:
+    """最近一次问数对应的链路：只取有 trace_id 的行，按主键倒序。
+
+    链路页要「点一条就有数据」，所以这里绝不返回 trace_id 为空的历史行。
+    """
+    rows = (
+        await session.execute(
+            text(
+                f"""
+                {_TRACE_SUMMARY_COLUMNS}
+                FROM t2sql.query_log
+                WHERE trace_id IS NOT NULL AND trace_id <> ''
+                ORDER BY id DESC
+                LIMIT :limit
+                """
+            ),
+            {"limit": max(1, min(limit, 100))},
+        )
+    ).mappings().all()
+    return [dict(row) for row in rows]
+
+
+async def find_trace_by_query_ref(
+    session: AsyncSession, ref: str
+) -> dict[str, Any] | None:
+    """按 query_id（数字主键或 `uuid.hex`）找链路摘要；找不到返回 None。"""
+    try:
+        kind, value = resolve_query_ref(ref)
+    except ApiError:
+        return None
+    column = "id = CAST(:value AS bigint)" if kind == "id" else "public_id = CAST(:value AS uuid)"
+    # 数字主键要按 int 绑定：asyncpg 不接受把 str 塞进 bigint，即使外面套了 CAST
+    value_param: Any = int(value) if kind == "id" else value
+    row = (
+        await session.execute(
+            text(
+                f"""
+                {_TRACE_SUMMARY_COLUMNS}
+                FROM t2sql.query_log
+                WHERE {column}
+                """
+            ),
+            {"value": value_param},
+        )
+    ).mappings().one_or_none()
+    return dict(row) if row else None
+
+
 @dataclass(frozen=True)
 class OutboxRow:
     id: int

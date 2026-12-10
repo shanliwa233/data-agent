@@ -203,7 +203,7 @@ onMounted(async () => {
       用户
       <span
         class="muted"
-        >共 {{ total }} 人</span>
+      >共 {{ total }} 人</span>
     </h2>
 
     <div class="toolbar">
@@ -446,7 +446,7 @@ onMounted(async () => {
       角色授权：{{ editingRoles.display_name }}
       <span
         class="muted"
-        >{{ editingRoles.username }}</span>
+      >{{ editingRoles.username }}</span>
     </h2>
     <p
       class="muted"

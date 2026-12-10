@@ -44,6 +44,7 @@ from app.repositories.semantic import TermRow
 from app.retrieval.service import RecallEngine
 from app.schemas.ask import QueryResultOut
 from app.services import intent as intent_service
+from app.services.data_window import DataWindowService
 from app.services.executor import ExecResult, ReadOnlyExecutor
 from app.services.guard import GuardContext, GuardResult
 from app.services.guard import check as guard_check
@@ -228,7 +229,10 @@ class _GeneratorAdapter:
     ) -> Any:
         try:
             completion = await self._llm.complete(model, prompt, ctx.sub, ctx.query_id)
-        except ApiError:
+        except ApiError as exc:
+            # 失败也要记账：模型已经烧掉的推理 token 同样是成本，
+            # 不写回上下文的话 `query_log.tokens_*` 在失败记录上永远是空。
+            self._absorb_usage(ctx, model, exc)
             fallback = self._registry.fallback(model)
             if fallback is None:
                 raise
@@ -245,6 +249,7 @@ class _GeneratorAdapter:
                 degraded=True,
                 prompt=prompt,
                 completion=completion.text,
+                reasoning_tokens=completion.reasoning_tokens,
             )
             return completion
         annotate_llm(
@@ -256,8 +261,24 @@ class _GeneratorAdapter:
             session_id=ctx.query_id,
             prompt=prompt,
             completion=completion.text,
+            reasoning_tokens=completion.reasoning_tokens,
         )
         return completion
+
+    @staticmethod
+    def _absorb_usage(ctx: QueryContext, model: ModelConfig, exc: ApiError) -> None:
+        """把失败调用带回的用量累加到上下文，供 `record_terminal` 与成本看板取用。"""
+        usage = exc.details or {}
+        tokens_in = int(usage.get("tokens_in", 0) or 0)
+        tokens_out = int(usage.get("tokens_out", 0) or 0)
+        if not (tokens_in or tokens_out):
+            return
+        # 失败终态的 `query_log.model_code` 也要有值，否则「谁烧的 token」无从归因。
+        ctx.model_code = ctx.model_code or model.code
+        ctx.tokens_in = (ctx.tokens_in or 0) + tokens_in
+        ctx.tokens_out = (ctx.tokens_out or 0) + tokens_out
+        ctx.cost = round((ctx.cost or 0.0) + _estimate_cost(model, tokens_in, tokens_out), 6)
+        record_tokens(model.code, tokens_in, tokens_out)
 
 
 class _GuardAdapter:
@@ -308,6 +329,16 @@ class _InsightAdapter:
 
     def chart(self, columns: list[str], rows: list[list[Any]]) -> dict[str, Any]:
         return choose_chart(columns, rows).to_dict()
+
+
+class _WindowAdapter:
+    """覆盖区间校验适配器：把纯校验服务包成编排器端口（失败即 422）。"""
+
+    def __init__(self, service: DataWindowService) -> None:
+        self._service = service
+
+    async def check(self, question: str, datasource_code: str) -> None:
+        await self._service.check(question, datasource_code)
 
 
 class _AuditAdapter:
@@ -481,6 +512,7 @@ class AskService:
         self._prompts = PromptService(session_factory)
         self._executor = ReadOnlyExecutor(kms)
         self._result_cache = ResultCache(ttl_seconds=get_settings().result_cache_ttl)
+        self._window = DataWindowService(session_factory, self._executor)
         self._ports = Ports(
             authz=_AuthzAdapter(authz),
             recall=_RecallAdapter(recall_engine),
@@ -490,6 +522,7 @@ class AskService:
             executor=_ExecAdapter(session_factory, self._executor, self._result_cache),
             insight=_InsightAdapter(),
             audit=_AuditAdapter(session_factory),
+            window=_WindowAdapter(self._window),
         )
         self._active: dict[str, ActiveQuery] = {}
         self._active_by_sub: dict[str, int] = {}
@@ -737,6 +770,7 @@ class AskService:
             sql_text=ctx.sql_text,
             error=error,
             cache_hit=ctx.cache_hit,
+            empty_hint=ctx.empty_hint,
         )
 
     async def history_list(

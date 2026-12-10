@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 
-import { createDashboard, createExport, getExport, getQueryDetail, listQueries } from "@insightql/api";
-import type { QueryListFilter, QueryLogDetail, QueryLogItem } from "@insightql/api";
+import { createDashboard, createExport, describeFailure, getExport, getQueryDetail, listQueries, serverFailure } from "@insightql/api";
+import type { Failure, QueryListFilter, QueryLogDetail, QueryLogItem } from "@insightql/api";
 import { PERMISSIONS, useSessionStore } from "@insightql/auth";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
 import type { StatusTone } from "@insightql/ui";
 
 const session = useSessionStore();
+const router = useRouter();
 const items = ref<QueryLogItem[]>([]);
 const loading = ref(false);
 const loadingMore = ref(false);
-const error = ref<{ code: string; message: string } | null>(null);
+const error = ref<Failure | null>(null);
 const hasMore = ref(false);
 
 /** 导出：任务异步生成，成功后拿预签名地址，7 天过期。 */
@@ -43,6 +45,14 @@ const filters = reactive({
 /** 跨人查询需要审计读权限；没有该权限点时不展示"提问人"输入框。 */
 const canAuditRead = computed(() => session.hasPermission(PERMISSIONS.auditRead));
 const canExport = computed(() => session.hasPermission(PERMISSIONS.queryExport));
+/** 链路页要 audit:read；没有权限就不摆一个点进去 403 的按钮。 */
+const canViewTrace = computed(() => session.hasPermission(PERMISSIONS.auditRead));
+
+/** 从历史直接跳到链路页：只带 query_id，由后端换成 trace_id，用户不用抄 id。 */
+function openTrace(): void {
+  if (!detail.value) return;
+  router.push({ name: "tracing", query: { query_id: String(detail.value.query_id) } });
+}
 const activeFilterCount = computed(
   () =>
     filters.statuses.length +
@@ -89,7 +99,7 @@ function resetFilters(): void {
 
 const detail = ref<QueryLogDetail | null>(null);
 const detailLoading = ref(false);
-const detailError = ref<{ code: string; message: string } | null>(null);
+const detailError = ref<Failure | null>(null);
 
 const detailStepMs = computed<Record<string, number>>(
   () => detail.value?.step_ms ?? {},
@@ -102,6 +112,11 @@ const detailErrorMessage = computed(() => {
   const message = detail.value?.error?.message;
   return typeof message === "string" ? message : "";
 });
+
+/** 历史里失败的查询：同样走统一文案，标题不再直接显示错误码。 */
+const detailFailure = computed<Failure>(() =>
+  serverFailure(detailErrorCode.value ?? "INTERNAL_ERROR", detailErrorMessage.value),
+);
 
 const applyOpen = ref(false);
 const applyReason = ref("");
@@ -136,10 +151,7 @@ async function loadList(): Promise<void> {
     items.value = result.items;
     hasMore.value = result.items.length === PAGE_SIZE;
   } catch (cause) {
-    error.value = {
-      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
-      message: cause instanceof Error ? cause.message : "历史记录加载失败，请稍后重试",
-    };
+    error.value = describeFailure(cause);
   } finally {
     loading.value = false;
   }
@@ -156,10 +168,7 @@ async function loadMore(): Promise<void> {
     items.value = [...items.value, ...result.items];
     hasMore.value = result.items.length === PAGE_SIZE;
   } catch (cause) {
-    error.value = {
-      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
-      message: cause instanceof Error ? cause.message : "加载更多失败，请稍后重试",
-    };
+    error.value = describeFailure(cause);
   } finally {
     loadingMore.value = false;
   }
@@ -175,10 +184,7 @@ async function openDetail(item: QueryLogItem): Promise<void> {
   try {
     detail.value = await getQueryDetail(String(item.query_id));
   } catch (cause) {
-    detailError.value = {
-      code: cause instanceof Error && "code" in cause ? String((cause as { code: string }).code) : "UPSTREAM_UNAVAILABLE",
-      message: cause instanceof Error ? cause.message : "详情加载失败",
-    };
+    detailError.value = describeFailure(cause);
   } finally {
     detailLoading.value = false;
   }
@@ -369,8 +375,12 @@ onUnmounted(() => {
 
     <QErrorState
       v-if="error"
-      :title="error.code"
+      :title="error.title"
       :message="error.message"
+      :hint="error.hint"
+      :code="error.code"
+      :trace-id="error.traceId"
+      :retryable="error.retryable"
       @retry="loadList"
     />
 
@@ -473,9 +483,12 @@ onUnmounted(() => {
 
           <QErrorState
             v-else-if="detailError"
-            :title="detailError.code"
+            :title="detailError.title"
             :message="detailError.message"
-            retryable
+            :hint="detailError.hint"
+            :code="detailError.code"
+            :trace-id="detailError.traceId"
+            :retryable="detailError.retryable"
             @retry="retryDetail"
           />
 
@@ -518,6 +531,14 @@ onUnmounted(() => {
             </details>
 
             <div class="board-save">
+              <button
+                v-if="canViewTrace"
+                type="button"
+                class="btn"
+                @click="openTrace"
+              >
+                看这条链路
+              </button>
               <button
                 v-if="!boardOpen"
                 type="button"
@@ -619,8 +640,10 @@ onUnmounted(() => {
 
             <QErrorState
               v-if="detail.error"
-              :title="detailErrorCode ?? '查询失败'"
-              :message="detailErrorMessage"
+              :title="detailFailure.title"
+              :message="detailFailure.message"
+              :hint="detailFailure.hint"
+              :code="detailFailure.code"
               :retryable="false"
             />
 

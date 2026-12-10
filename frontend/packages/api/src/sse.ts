@@ -6,7 +6,8 @@
  * - 解析器纯函数单独导出，便于单测覆盖 event/data 多行与空白块。
  */
 
-import { API_BASE, ApiError, getAccessToken } from "./index";
+import { API_BASE, getAccessToken } from "./index";
+import { ApiError } from "./failures";
 
 export interface SseFrame<T = Record<string, unknown>> {
   event: string;
@@ -24,14 +25,16 @@ export interface StreamHandlers {
 function parseErrorStatus(status: number, text: string): ApiError {
   let code = "INTERNAL_ERROR";
   let message = "请求失败";
+  let traceId: string | null = null;
   try {
     const body: Record<string, unknown> = JSON.parse(text);
     if (typeof body["code"] === "string") code = body["code"];
     if (typeof body["message"] === "string") message = body["message"];
+    if (typeof body["trace_id"] === "string") traceId = body["trace_id"];
   } catch {
     // 非 JSON 错误体：保留通用提示，不回显内部地址
   }
-  return new ApiError(status, code, message);
+  return new ApiError(status, code, message, {}, traceId);
 }
 
 /** 解析单个 SSE 块（`event:` / `data:` 行）；无 data 返回 null。 */

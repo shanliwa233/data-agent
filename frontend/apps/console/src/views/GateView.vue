@@ -8,6 +8,7 @@ import {
   myGrayBucket,
   rollbackRelease,
   setCanary,
+  describeFailureText,
 } from "@insightql/api";
 import type {
   GrayBucket,
@@ -45,10 +46,6 @@ const canaryVersion = computed(
 const selectedVersion = computed(
   () => versions.value.find((item) => item.id === selectedVersionId.value) ?? null,
 );
-
-function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
 
 function tone(status: string): "success" | "warning" | "neutral" | "danger" {
   if (status === "published") return "success";
@@ -119,7 +116,7 @@ async function applyCanary(): Promise<void> {
         : `v${updated.version} 已登记 ${updated.canary_percent}% 灰度；线上版本 ${current.value ? `v${current.value.version}` : "—"} 不变`;
     await loadVersions();
   } catch (cause) {
-    failure.value = `灰度调整失败：${describeError(cause)}`;
+    failure.value = `灰度调整失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -140,7 +137,7 @@ async function doRollback(): Promise<void> {
     rollbackReason.value = "";
     await loadVersions();
   } catch (cause) {
-    failure.value = `回滚失败：${describeError(cause)}`;
+    failure.value = `回滚失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -151,7 +148,7 @@ async function checkBucket(): Promise<void> {
   try {
     bucket.value = await myGrayBucket(code.value, bucketSub.value.trim(), bucketPercent.value);
   } catch (cause) {
-    failure.value = `分桶查询失败：${describeError(cause)}`;
+    failure.value = `分桶查询失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -160,7 +157,7 @@ onMounted(async () => {
     await loadTemplates();
     await loadVersions();
   } catch (cause) {
-    failure.value = `灰度数据加载失败：${describeError(cause)}`;
+    failure.value = `灰度数据加载失败：${describeFailureText(cause)}`;
   }
 });
 </script>

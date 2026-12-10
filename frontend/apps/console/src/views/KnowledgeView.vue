@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import {
-  ApiError,
   createSample,
   deleteTerm,
   listKnowledgeDatasources,
@@ -12,6 +11,7 @@ import {
   recallStatus,
   saveTerm,
   validateSample,
+  describeFailureText,
 } from "@insightql/api";
 import type {
   RecallIndex,
@@ -77,24 +77,13 @@ const targetPlaceholder = computed(() => {
   return "column:dim_user.region";
 });
 
-function describeError(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    const errors = cause.details["errors"];
-    if (Array.isArray(errors) && errors.length) {
-      return errors.map((item) => String(item)).join("；");
-    }
-    return cause.message;
-  }
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
-
 async function loadDatasources(): Promise<void> {
   try {
     datasources.value = await listKnowledgeDatasources();
     datasourceId.value = datasources.value[0]?.id ?? null;
     await loadRecall();
   } catch (cause) {
-    failure.value = `数据源加载失败：${describeError(cause)}`;
+    failure.value = `数据源加载失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -106,7 +95,7 @@ async function loadRecall(): Promise<void> {
   try {
     recall.value = await recallStatus(code);
   } catch (cause) {
-    recallNotice.value = `召回索引状态读取失败：${describeError(cause)}`;
+    recallNotice.value = `召回索引状态读取失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -121,7 +110,7 @@ async function rebuildRecall(): Promise<void> {
     recall.value = await rebuildRecallIndex(code);
     recallNotice.value = `索引已重建：${recall.value.tables} 表 / ${recall.value.columns} 列 / ${recall.value.examples} 样例，耗时 ${recall.value.duration_ms}ms`;
   } catch (cause) {
-    recallNotice.value = `重建失败：${describeError(cause)}`;
+    recallNotice.value = `重建失败：${describeFailureText(cause)}`;
   } finally {
     recallBusy.value = false;
   }
@@ -136,7 +125,7 @@ async function loadTerms(): Promise<void> {
   try {
     terms.value = await listTerms(datasourceId.value, keyword.value.trim() || undefined);
   } catch (cause) {
-    failure.value = `术语加载失败：${describeError(cause)}`;
+    failure.value = `术语加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -154,7 +143,7 @@ async function loadSamples(): Promise<void> {
       tableFilter.value.trim() || undefined,
     );
   } catch (cause) {
-    failure.value = `样例加载失败：${describeError(cause)}`;
+    failure.value = `样例加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -209,7 +198,7 @@ async function submitTerm(): Promise<void> {
     resetTerm();
     await loadTerms();
   } catch (cause) {
-    failure.value = `保存术语失败：${describeError(cause)}`;
+    failure.value = `保存术语失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -228,7 +217,7 @@ async function removeTerm(term: Term): Promise<void> {
     notice.value = `已删除「${term.word}」`;
     await loadTerms();
   } catch (cause) {
-    failure.value = `删除术语失败：${describeError(cause)}`;
+    failure.value = `删除术语失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -262,7 +251,7 @@ async function checkSample(): Promise<void> {
   try {
     validation.value = await validateSample(payload);
   } catch (cause) {
-    failure.value = `校验失败：${describeError(cause)}`;
+    failure.value = `校验失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -283,7 +272,7 @@ async function submitSample(): Promise<void> {
     validation.value = null;
     await loadSamples();
   } catch (cause) {
-    failure.value = `导入失败：${describeError(cause)}`;
+    failure.value = `导入失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }

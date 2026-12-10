@@ -715,14 +715,23 @@ export function getExport(id: number): Promise<ExportJob> {
 export type ObservabilityConfig = components["schemas"]["ObservabilityConfigOut"];
 export type TraceDetail = components["schemas"]["TraceOut"];
 export type TraceSpan = components["schemas"]["SpanOut"];
+export type TraceQuery = components["schemas"]["TraceQueryOut"];
 export type ReconcileReport = components["schemas"]["ReconcileReportOut"];
 
 export function observabilityConfig(): Promise<ObservabilityConfig> {
   return apiFetch<ObservabilityConfig>("/api/v1/observability/config");
 }
 
-export function observabilityTrace(traceId: string): Promise<TraceDetail> {
-  return apiFetch<TraceDetail>(`/api/v1/observability/trace/${encodeURIComponent(traceId)}`);
+/** 链路页默认列表：最近有 trace 的问数，用户点一条即可，不用记任何 id。 */
+export function observabilityQueries(limit = 20): Promise<{ items: TraceQuery[] }> {
+  return apiFetch<{ items: TraceQuery[] }>(
+    `/api/v1/observability/queries?limit=${limit}`,
+  );
+}
+
+/** 后端同时接受 trace_id、query_id（uuid.hex）与 query 主键（数字）。 */
+export function observabilityTrace(ref: string): Promise<TraceDetail> {
+  return apiFetch<TraceDetail>(`/api/v1/observability/trace/${encodeURIComponent(ref)}`);
 }
 
 export function reconcileReports(limit = 14): Promise<ReconcileReport[]> {

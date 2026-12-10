@@ -2,12 +2,12 @@
 import { computed, onMounted, ref } from "vue";
 
 import {
-  ApiError,
   createPromptVersion,
   listPromptTemplates,
   listPromptVersions,
   previewPrompt,
   publishPromptVersion,
+  describeFailureText,
 } from "@insightql/api";
 import type { PromptPublishIn, PromptTemplate, PromptVersion } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
@@ -93,13 +93,6 @@ const templateVariables = [
   "history",
 ];
 
-function describeError(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    return cause.message;
-  }
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
-
 function tone(status: string): "success" | "warning" | "neutral" | "danger" {
   if (status === "published") return "success";
   if (status === "canary") return "warning";
@@ -117,7 +110,7 @@ async function loadTemplates(): Promise<void> {
       await selectTemplate(first.code);
     }
   } catch (cause) {
-    failure.value = `模板加载失败：${describeError(cause)}`;
+    failure.value = `模板加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -134,7 +127,7 @@ async function loadVersions(code: string): Promise<void> {
   try {
     versions.value = await listPromptVersions(code);
   } catch (cause) {
-    failure.value = `版本加载失败：${describeError(cause)}`;
+    failure.value = `版本加载失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -152,7 +145,7 @@ async function saveDraft(): Promise<void> {
     await loadVersions(selectedCode.value);
     await loadTemplates();
   } catch (cause) {
-    failure.value = describeError(cause);
+    failure.value = describeFailureText(cause);
   } finally {
     busy.value = false;
   }
@@ -170,7 +163,7 @@ async function renderPreview(): Promise<void> {
     });
     previewText.value = result.text;
   } catch (cause) {
-    failure.value = `预览失败：${describeError(cause)}`;
+    failure.value = `预览失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -205,7 +198,7 @@ async function publish(version: PromptVersion): Promise<void> {
     await loadVersions(selectedCode.value);
     await loadTemplates();
   } catch (cause) {
-    failure.value = describeError(cause);
+    failure.value = describeFailureText(cause);
   } finally {
     busy.value = false;
   }

@@ -76,6 +76,18 @@ def _clear_cookie(response: Response, settings: Settings, name: str) -> None:
     response.delete_cookie(key=name, path="/oauth", samesite="lax", secure=settings.cookie_secure)
 
 
+def _login_failed(settings: Settings) -> RedirectResponse:
+    """回调是浏览器导航：换令牌失败要回登录页给人话，不能把 401 JSON 甩在地址栏。
+
+    认证中心不可用、授权码过期重放、客户端凭据错配都会走到这里；页面上只留
+    「登录没有完成」，具体原因进日志与审计，不把上游报文透给用户。
+    """
+    response = RedirectResponse(f"{settings.console_url}/?login=failed", status_code=303)
+    _clear_cookie(response, settings, settings.pkce_cookie_name)
+    _clear_cookie(response, settings, settings.state_cookie_name)
+    return response
+
+
 @router.get("/login", summary="跳转认证中心（PKCE S256）")
 def login() -> RedirectResponse:
     settings = get_settings()
@@ -127,20 +139,24 @@ async def callback(
     verifier = request.cookies.get(settings.pkce_cookie_name)
     expected_state = request.cookies.get(settings.state_cookie_name)
     if not code or not verifier or not state or state != expected_state:
-        raise ApiError(400, "INVALID_ARGUMENT", "登录回调参数缺失或已过期")
+        # 参数失效同样回登录页：浏览器地址栏里出现一段 JSON 是最差的提示方式
+        return _login_failed(settings)
 
-    tokens = await _post_token(
-        settings,
-        {
-            "grant_type": "authorization_code",
-            "code": code,
-            "redirect_uri": settings.auth_redirect_uri,
-            "code_verifier": verifier,
-        },
-    )
+    try:
+        tokens = await _post_token(
+            settings,
+            {
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": settings.auth_redirect_uri,
+                "code_verifier": verifier,
+            },
+        )
+    except ApiError:
+        return _login_failed(settings)
     refresh_token = tokens.get("refresh_token")
     if not isinstance(refresh_token, str) or not refresh_token:
-        raise ApiError(401, "AUTH_REQUIRED", "认证中心未返回 refresh_token")
+        return _login_failed(settings)
 
     response = RedirectResponse(f"{settings.console_url}/dashboard?login=ok", status_code=303)
     _set_session_cookie(response, settings, refresh_token)

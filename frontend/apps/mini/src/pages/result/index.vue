@@ -35,18 +35,35 @@ function askAgain(): void {
 
 <template>
   <view class="iq-page">
-    <view v-if="resultState.loading" class="iq-card">
-      <text class="xs muted">正在加载结果…</text>
+    <view
+      v-if="resultState.loading"
+      class="iq-card"
+    >
+      <text class="xs muted">
+        正在加载结果…
+      </text>
     </view>
 
-    <view v-else-if="resultState.error" class="iq-card">
+    <view
+      v-else-if="resultState.error"
+      class="iq-card"
+    >
       <view class="row">
-        <text class="tag r">已过期</text>
+        <text class="tag r">
+          已过期
+        </text>
         <view class="spacer" />
       </view>
-      <text class="err__title">结果已过期</text>
-      <text class="xs muted err__text">{{ resultState.error }}</text>
-      <view class="iq-primary err__cta" @tap="askAgain">
+      <text class="err__title">
+        结果已过期
+      </text>
+      <text class="xs muted err__text">
+        {{ resultState.error }}
+      </text>
+      <view
+        class="iq-primary err__cta"
+        @tap="askAgain"
+      >
         重新提问
       </view>
     </view>
@@ -55,13 +72,23 @@ function askAgain(): void {
       <ResultCard :card="card" />
 
       <view class="row actions">
-        <view class="iq-ghost actions__btn" @tap="askAgain">继续提问</view>
-        <button class="iq-primary actions__btn actions__btn--pri" open-type="share">
+        <view
+          class="iq-ghost actions__btn"
+          @tap="askAgain"
+        >
+          继续提问
+        </view>
+        <button
+          class="iq-primary actions__btn actions__btn--pri"
+          open-type="share"
+        >
           分享给同事
         </button>
       </view>
 
-      <text class="footnote">结果可分享给同事 · 分享只带 query_id，不带数据与 SQL</text>
+      <text class="footnote">
+        结果可分享给同事 · 分享只带 query_id，不带数据与 SQL
+      </text>
     </template>
   </view>
 </template>

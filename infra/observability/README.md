@@ -47,10 +47,10 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:24328
 - `t2sql_audit_outbox_pending > 5000` 或 `t2sql_audit_relay_lag_seconds > 300` → P1
 - `t2sql_audit_reconcile_diff != 0` → P1
 
-**触发验证不进线上**：4 条规则都用 `rules/t2sql-alerts.test.yml` 做单测，构造序列证明「阈值到了就会响」：
+**触发验证不进线上**：4 条规则都用 `tests/t2sql-alerts.test.yml` 做单测，构造序列证明「阈值到了就会响」。单测文件放在 `tests/`、不进 `rules/`——`prometheus.yml` 用 `/etc/prometheus/rules/*.yml` 通配加载规则，测试文件的顶层是 `rule_files`/`tests` 而非 `groups`，放进去会让 Prometheus 启动失败：
 
 ```bash
-docker exec insightql-prometheus promtool test rules /etc/prometheus/rules/t2sql-alerts.test.yml
+docker exec insightql-prometheus promtool test rules /etc/prometheus/tests/t2sql-alerts.test.yml
 # SUCCESS
 ```
 

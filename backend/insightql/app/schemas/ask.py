@@ -46,6 +46,8 @@ class QueryResultOut(BaseModel):
     error: dict[str, Any] | None = None
     #: 结果来自 5 分钟缓存：前端必须显示「缓存结果」标记，不能当实时数据
     cache_hit: bool = False
+    #: 0 行结果的可读解释；非 0 行为 None
+    empty_hint: str | None = None
 
 
 class QueryLogItem(BaseModel):

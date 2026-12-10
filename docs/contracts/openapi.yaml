@@ -2181,19 +2181,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObservabilityConfigOut'
-  /api/v1/observability/trace/{trace_id}:
+  /api/v1/observability/queries:
     get:
       tags:
       - observability
-      summary: 按 trace_id 取链路（代理 Tempo，避免前端跨域）
-      operationId: observability_trace_api_v1_observability_trace__trace_id__get
+      summary: 最近问数对应的链路（链路页默认列表）
+      operationId: recent_trace_queries_api_v1_observability_queries_get
       parameters:
-      - name: trace_id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentTraceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/observability/trace/{ref}:
+    get:
+      tags:
+      - observability
+      summary: 按 trace_id 或 query_id 取链路（代理 Tempo，避免前端跨域）
+      description: '`ref` 三种形态都收：trace_id（32 hex）、query_id（uuid.hex）、query 主键（数字）。
+
+
+        用户是从「查询历史」点进来的，手里只有 query_id；逼他去 Tempo 抄 trace_id
+
+        就是把观测能力锁在工程师手里。数字与 uuid 形态都经 query_log 换成 trace_id，
+
+        32 hex 先当 trace_id 直查，404 再当 query_id 兜一次。'
+      operationId: observability_trace_api_v1_observability_trace__ref__get
+      parameters:
+      - name: ref
         in: path
         required: true
         schema:
           type: string
-          title: Trace Id
+          title: Ref
       responses:
         '200':
           description: Successful Response
@@ -7776,4 +7813,52 @@ components:
         全量结果集从不落库（红线 11、docs/02 §12.2.12），所以只有前 20 行；
 
         `truncated` 与 `total_rows` 让前端明确提示「还有 N 行，重跑才能看全量」。'
+    RecentTraceOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TraceQueryOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: RecentTraceOut
+    TraceQueryOut:
+      properties:
+        query_id:
+          type: string
+          title: Query Id
+        trace_id:
+          type: string
+          title: Trace Id
+        subject_id:
+          type: string
+          title: Subject Id
+        question:
+          type: string
+          title: Question
+        status:
+          type: string
+          title: Status
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - query_id
+      - trace_id
+      - subject_id
+      - question
+      - status
+      - duration_ms
+      - created_at
+      title: TraceQueryOut
+      description: 链路页下拉项：一次问数 + 它对应的那条 trace，用户不用记任何 id。
   tags: []

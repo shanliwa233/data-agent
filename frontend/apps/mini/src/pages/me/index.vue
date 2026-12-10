@@ -77,88 +77,168 @@ onShow(async () => {
           {{ initial }}
         </view>
         <view class="profile__text">
-          <text class="profile__name">{{ session.name }}</text>
-          <text class="xs muted">{{ session.orgPath || "未归属组织" }} · {{ session.sub }}</text>
+          <text class="profile__name">
+            {{ session.name }}
+          </text>
+          <text class="xs muted">
+            {{ session.orgPath || "未归属组织" }} · {{ session.sub }}
+          </text>
         </view>
         <view class="spacer" />
-        <text class="tag g">{{ session.channel === "dev" ? "本地账号" : "微信登录" }}</text>
+        <text class="tag g">
+          {{ session.channel === "dev" ? "本地账号" : "微信登录" }}
+        </text>
       </view>
 
       <view class="iq-card identity">
         <view class="row">
-          <text class="b sm">身份由统一认证中心托管</text>
+          <text class="b sm">
+            身份由统一认证中心托管
+          </text>
           <view class="spacer" />
-          <text class="tag v">UniAuth</text>
+          <text class="tag v">
+            UniAuth
+          </text>
         </view>
         <text class="xs identity__text">
           数据范围：{{ session.orgPath || "按组织下发" }}（行级）<br>
           无权限列不进入模型上下文，越权查询在生成前拦截。
         </text>
-        <text class="xs identity__link" @tap="notReady('授权详情请在电脑端查看')">
+        <text
+          class="xs identity__link"
+          @tap="notReady('授权详情请在电脑端查看')"
+        >
           查看我的授权详情 ›
         </text>
       </view>
 
       <view class="mlist">
-        <view class="mlist__row" @tap="goBoards">
-          <text class="mlist__label">我的看板</text>
+        <view
+          class="mlist__row"
+          @tap="goBoards"
+        >
+          <text class="mlist__label">
+            我的看板
+          </text>
           <view class="spacer" />
-          <text class="chev">›</text>
+          <text class="chev">
+            ›
+          </text>
         </view>
-        <view class="mlist__row" @tap="goChat">
-          <text class="mlist__label">查询历史</text>
+        <view
+          class="mlist__row"
+          @tap="goChat"
+        >
+          <text class="mlist__label">
+            查询历史
+          </text>
           <view class="spacer" />
-          <text class="chev">›</text>
+          <text class="chev">
+            ›
+          </text>
         </view>
-        <view class="mlist__row" @tap="notReady('订阅与推送在「看板」页管理')">
-          <text class="mlist__label">订阅与推送</text>
+        <view
+          class="mlist__row"
+          @tap="notReady('订阅与推送在「看板」页管理')"
+        >
+          <text class="mlist__label">
+            订阅与推送
+          </text>
           <view class="spacer" />
-          <text class="xs muted">每天 08:00</text>
+          <text class="xs muted">
+            每天 08:00
+          </text>
         </view>
-        <view class="mlist__row" @tap="notReady('安全设置在电脑端管理')">
-          <text class="mlist__label">安全设置</text>
+        <view
+          class="mlist__row"
+          @tap="notReady('安全设置在电脑端管理')"
+        >
+          <text class="mlist__label">
+            安全设置
+          </text>
           <view class="spacer" />
-          <text class="xs muted">由认证中心托管</text>
+          <text class="xs muted">
+            由认证中心托管
+          </text>
         </view>
-        <view class="mlist__row mlist__row--danger" @tap="doLogout">
-          <text class="mlist__label">退出登录</text>
+        <view
+          class="mlist__row mlist__row--danger"
+          @tap="doLogout"
+        >
+          <text class="mlist__label">
+            退出登录
+          </text>
           <view class="spacer" />
-          <text class="chev">›</text>
+          <text class="chev">
+            ›
+          </text>
         </view>
       </view>
 
-      <text class="footnote">InsightQL 小程序 v1.0 · 数据仅供内部使用</text>
+      <text class="footnote">
+        InsightQL 小程序 v1.0 · 数据仅供内部使用
+      </text>
     </template>
 
     <template v-else>
       <view class="iq-card login-hero">
-        <text class="iq-title">登录</text>
+        <text class="iq-title">
+          登录
+        </text>
         <text class="xs muted login-hero__text">
           小程序只做问数、结果、看板与订阅；建模与权限管理在电脑端。
         </text>
-        <view class="iq-primary login-hero__cta" :class="{ off: busy }" @tap="doWechatLogin">
+        <view
+          class="iq-primary login-hero__cta"
+          :class="{ off: busy }"
+          @tap="doWechatLogin"
+        >
           微信一键登录
         </view>
       </view>
 
       <view class="iq-card">
         <view class="row">
-          <text class="b sm">账号登录</text>
+          <text class="b sm">
+            账号登录
+          </text>
           <view class="spacer" />
-          <text class="tag n">本地 / 体验版</text>
+          <text class="tag n">
+            本地 / 体验版
+          </text>
         </view>
-        <input v-model="username" class="input" placeholder="账号">
-        <input v-model="password" class="input" password placeholder="口令">
-        <view class="iq-ghost submit" :class="{ off: busy }" @tap="doPasswordLogin">
+        <input
+          v-model="username"
+          class="input"
+          placeholder="账号"
+        >
+        <input
+          v-model="password"
+          class="input"
+          password
+          placeholder="口令"
+        >
+        <view
+          class="iq-ghost submit"
+          :class="{ off: busy }"
+          @tap="doPasswordLogin"
+        >
           {{ busy ? "登录中…" : "登录" }}
         </view>
       </view>
 
-      <text class="footnote">正式版关闭口令通道，仅保留微信授权</text>
+      <text class="footnote">
+        正式版关闭口令通道，仅保留微信授权
+      </text>
     </template>
 
-    <view v-if="notice" class="iq-card notice">
-      <text class="xs muted">{{ notice }}</text>
+    <view
+      v-if="notice"
+      class="iq-card notice"
+    >
+      <text class="xs muted">
+        {{ notice }}
+      </text>
     </view>
   </view>
 </template>

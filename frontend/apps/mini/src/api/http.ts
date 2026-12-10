@@ -20,12 +20,15 @@ let refreshing: Promise<string> | null = null;
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
+  /** 后端追踪号：响应体里的 `trace_id`，反馈问题时用它定位这一次请求。 */
+  readonly traceId: string | null;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, traceId: string | null = null) {
     super(message);
     this.name = "HttpError";
     this.status = status;
     this.code = code;
+    this.traceId = traceId;
   }
 }
 
@@ -112,13 +115,22 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
             resolve(response.data as T);
             return;
           }
-          const body = (response.data ?? {}) as { code?: string; message?: string };
+          const body = (response.data ?? {}) as {
+            code?: string;
+            message?: string;
+            trace_id?: string;
+          };
           reject(
-            new HttpError(status, body.code ?? "INVALID_ARGUMENT", body.message ?? "请求失败"),
+            new HttpError(
+              status,
+              body.code ?? "INVALID_ARGUMENT",
+              body.message ?? "请求失败",
+              body.trace_id ?? null,
+            ),
           );
         },
         fail: () => {
-          reject(new HttpError(0, "UPSTREAM_UNAVAILABLE", "网络不可用，请检查连接"));
+          reject(new HttpError(0, "NETWORK_ERROR", "网络不可用，请检查连接"));
         },
       };
       if (options.data !== undefined) {

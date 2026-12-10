@@ -1,5 +1,6 @@
 /** 结果页共享态：一次问数的卡片。页面之间传递 query_id，不传大对象。 */
 
+import { describeFailureText } from "@insightql/api";
 import { reactive } from "vue";
 
 import { loadCard } from "../api/ask";
@@ -32,7 +33,7 @@ export async function ensureCard(queryId: string): Promise<void> {
     resultState.card = await loadCard(queryId);
   } catch (error) {
     resultState.card = null;
-    resultState.error = error instanceof Error ? error.message : "结果加载失败";
+    resultState.error = describeFailureText(error);
   } finally {
     resultState.loading = false;
   }

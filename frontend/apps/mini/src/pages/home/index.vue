@@ -108,71 +108,157 @@ function goLogin(): void {
         {{ initial }}
       </view>
       <view class="greet__text">
-        <text class="greet__hi">{{ greeting }}，{{ session.name || "朋友" }}</text>
-        <text class="xs muted">{{ session.orgPath || "未归属组织 · 登录后可见自己的问数" }}</text>
+        <text class="greet__hi">
+          {{ greeting }}，{{ session.name || "朋友" }}
+        </text>
+        <text class="xs muted">
+          {{ session.orgPath || "未归属组织 · 登录后可见自己的问数" }}
+        </text>
       </view>
       <view class="spacer" />
-      <text class="tag" :class="session.sub ? 'g' : 'n'">{{ session.sub ? "已登录" : "未登录" }}</text>
+      <text
+        class="tag"
+        :class="session.sub ? 'g' : 'n'"
+      >
+        {{ session.sub ? "已登录" : "未登录" }}
+      </text>
     </view>
 
-    <view class="search" @tap="goAsk">
+    <view
+      class="search"
+      @tap="goAsk"
+    >
       <text class="search__dot" />
-      <text class="search__hint">问点什么…例如“上月华东区各品类销售额同比”</text>
+      <text class="search__hint">
+        问点什么…例如“上月华东区各品类销售额同比”
+      </text>
     </view>
 
-    <text class="mtitle">推荐问题</text>
+    <text class="mtitle">
+      推荐问题
+    </text>
     <view class="pills">
-      <text v-for="item in SAMPLES" :key="item" class="pill" @tap="askWith(item)">{{ item }}</text>
+      <text
+        v-for="item in SAMPLES"
+        :key="item"
+        class="pill"
+        @tap="askWith(item)"
+      >
+        {{ item }}
+      </text>
     </view>
 
-    <text class="mtitle">今日概览</text>
+    <text class="mtitle">
+      今日概览
+    </text>
     <view class="mkt">
       <view class="mkt__cell">
-        <text class="xs muted">最近问数</text>
+        <text class="xs muted">
+          最近问数
+        </text>
         <view class="mkt__val">
-          <b>{{ recent.length }}</b><text class="xs muted">条</text>
+          <b>{{ recent.length }}</b><text class="xs muted">
+            条
+          </text>
         </view>
       </view>
       <view class="mkt__cell">
-        <text class="xs muted">最近一次</text>
+        <text class="xs muted">
+          最近一次
+        </text>
         <view class="mkt__val">
           <b>{{ latestStatus }}</b>
-          <text class="xs muted">{{ latest?.row_count ?? 0 }} 行</text>
+          <text class="xs muted">
+            {{ latest?.row_count ?? 0 }} 行
+          </text>
         </view>
       </view>
     </view>
 
-    <text class="mtitle">最近问数</text>
+    <text class="mtitle">
+      最近问数
+    </text>
 
-    <view v-if="!loaded" class="iq-card">
-      <text class="xs muted">加载中…</text>
+    <view
+      v-if="!loaded"
+      class="iq-card"
+    >
+      <text class="xs muted">
+        加载中…
+      </text>
     </view>
 
-    <view v-else-if="!session.sub" class="iq-card empty">
-      <text class="xs muted">登录后可以看到自己的问数记录</text>
-      <view class="iq-primary empty__cta" @tap="goLogin">去登录</view>
+    <view
+      v-else-if="!session.sub"
+      class="iq-card empty"
+    >
+      <text class="xs muted">
+        登录后可以看到自己的问数记录
+      </text>
+      <view
+        class="iq-primary empty__cta"
+        @tap="goLogin"
+      >
+        去登录
+      </view>
     </view>
 
-    <view v-else-if="!recent.length" class="iq-card empty">
-      <text class="xs muted">还没有问过数，先问一句试试</text>
-      <view class="iq-ghost empty__cta" @tap="goAsk">提一个问题</view>
+    <view
+      v-else-if="!recent.length"
+      class="iq-card empty"
+    >
+      <text class="xs muted">
+        还没有问过数，先问一句试试
+      </text>
+      <view
+        class="iq-ghost empty__cta"
+        @tap="goAsk"
+      >
+        提一个问题
+      </view>
     </view>
 
-    <view v-else class="iq-card mlist">
-      <view v-for="item in recent" :key="item.query_id" class="mlist__row" @tap="askWith(item.question)">
+    <view
+      v-else
+      class="iq-card mlist"
+    >
+      <view
+        v-for="item in recent"
+        :key="item.query_id"
+        class="mlist__row"
+        @tap="askWith(item.question)"
+      >
         <view class="mlist__main">
-          <text class="mlist__q">{{ item.question }}</text>
+          <text class="mlist__q">
+            {{ item.question }}
+          </text>
           <view class="mlist__meta">
-            <text class="tag" :class="statusClass(item.status)">{{ statusLabel(item.status) }}</text>
-            <text class="xs muted">{{ item.row_count ?? 0 }} 行</text>
-            <text v-if="item.elapsed_ms" class="xs muted">{{ (item.elapsed_ms / 1000).toFixed(1) }}s</text>
+            <text
+              class="tag"
+              :class="statusClass(item.status)"
+            >
+              {{ statusLabel(item.status) }}
+            </text>
+            <text class="xs muted">
+              {{ item.row_count ?? 0 }} 行
+            </text>
+            <text
+              v-if="item.elapsed_ms"
+              class="xs muted"
+            >
+              {{ (item.elapsed_ms / 1000).toFixed(1) }}s
+            </text>
           </view>
         </view>
-        <text class="chev">›</text>
+        <text class="chev">
+          ›
+        </text>
       </view>
     </view>
 
-    <text class="footnote">数据仅供内部使用 · 权限由统一认证中心实时下发</text>
+    <text class="footnote">
+      数据仅供内部使用 · 权限由统一认证中心实时下发
+    </text>
   </view>
 </template>
 

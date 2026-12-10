@@ -946,15 +946,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/observability/trace/{trace_id}": {
+    "/api/v1/observability/queries": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 按 trace_id 取链路（代理 Tempo，避免前端跨域） */
-        get: operations["observability_trace_api_v1_observability_trace__trace_id__get"];
+        /** 最近问数对应的链路（链路页默认列表） */
+        get: operations["recent_trace_queries_api_v1_observability_queries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observability/trace/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 按 trace_id 或 query_id 取链路（代理 Tempo，避免前端跨域）
+         * @description `ref` 三种形态都收：trace_id（32 hex）、query_id（uuid.hex）、query 主键（数字）。
+         *
+         *     用户是从「查询历史」点进来的，手里只有 query_id；逼他去 Tempo 抄 trace_id
+         *     就是把观测能力锁在工程师手里。数字与 uuid 形态都经 query_log 换成 trace_id，
+         *     32 hex 先当 trace_id 直查，404 再当 query_id 兜一次。
+         */
+        get: operations["observability_trace_api_v1_observability_trace__ref__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2996,6 +3020,8 @@ export interface components {
              * @default false
              */
             cache_hit: boolean;
+            /** Empty Hint */
+            empty_hint?: string | null;
             /** Public Id */
             public_id?: string | null;
             /**
@@ -3091,6 +3117,11 @@ export interface components {
              * @default live_dw
              */
             datasource: string;
+        };
+        /** RecentTraceOut */
+        RecentTraceOut: {
+            /** Items */
+            items: components["schemas"]["TraceQueryOut"][];
         };
         /** ReconcileOut */
         ReconcileOut: {
@@ -3612,6 +3643,29 @@ export interface components {
             total_ms: number;
             /** Spans */
             spans: components["schemas"]["SpanOut"][];
+        };
+        /**
+         * TraceQueryOut
+         * @description 链路页下拉项：一次问数 + 它对应的那条 trace，用户不用记任何 id。
+         */
+        TraceQueryOut: {
+            /** Query Id */
+            query_id: string;
+            /** Trace Id */
+            trace_id: string;
+            /** Subject Id */
+            subject_id: string;
+            /** Question */
+            question: string;
+            /** Status */
+            status: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -5687,12 +5741,43 @@ export interface operations {
             };
         };
     };
-    observability_trace_api_v1_observability_trace__trace_id__get: {
+    recent_trace_queries_api_v1_observability_queries_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentTraceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observability_trace_api_v1_observability_trace__ref__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                trace_id: string;
+                ref: string;
             };
             cookie?: never;
         };

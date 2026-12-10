@@ -105,37 +105,76 @@ onPullDownRefresh(async () => {
 <template>
   <view class="iq-page">
     <view class="row head">
-      <text class="tag n">全部 {{ boards.length }}</text>
-      <text class="tag g">订阅 {{ subscribedCount }}</text>
+      <text class="tag n">
+        全部 {{ boards.length }}
+      </text>
+      <text class="tag g">
+        订阅 {{ subscribedCount }}
+      </text>
       <view class="spacer" />
-      <text class="xs muted">下拉刷新</text>
+      <text class="xs muted">
+        下拉刷新
+      </text>
     </view>
 
-    <view v-if="loading" class="iq-card">
-      <text class="xs muted">加载中…</text>
+    <view
+      v-if="loading"
+      class="iq-card"
+    >
+      <text class="xs muted">
+        加载中…
+      </text>
     </view>
 
-    <view v-else-if="error" class="iq-card">
-      <text class="tag r">加载失败</text>
-      <text class="xs muted block">{{ error }}</text>
-      <view class="iq-ghost retry" @tap="loadBoards">重试</view>
+    <view
+      v-else-if="error"
+      class="iq-card"
+    >
+      <text class="tag r">
+        加载失败
+      </text>
+      <text class="xs muted block">
+        {{ error }}
+      </text>
+      <view
+        class="iq-ghost retry"
+        @tap="loadBoards"
+      >
+        重试
+      </view>
     </view>
 
-    <view v-else-if="!boards.length" class="iq-card empty">
-      <text class="xs muted">还没有看板。在电脑端把常用问数保存成看板后，这里会出现。</text>
+    <view
+      v-else-if="!boards.length"
+      class="iq-card empty"
+    >
+      <text class="xs muted">
+        还没有看板。在电脑端把常用问数保存成看板后，这里会出现。
+      </text>
     </view>
 
     <template v-else>
-      <view v-for="board in boards" :key="board.id" class="iq-card board">
+      <view
+        v-for="board in boards"
+        :key="board.id"
+        class="iq-card board"
+      >
         <view class="row">
-          <text class="board__name">{{ board.name }}</text>
+          <text class="board__name">
+            {{ board.name }}
+          </text>
           <view class="spacer" />
-          <text class="tag" :class="subscribed(board) ? 'g' : 'n'">
+          <text
+            class="tag"
+            :class="subscribed(board) ? 'g' : 'n'"
+          >
             {{ subscribed(board) ? "已订阅" : "未订阅" }}
           </text>
         </view>
 
-        <text class="xs muted board__sub">{{ board.question || "未绑定问题" }} · {{ channelLabel(board) }}</text>
+        <text class="xs muted board__sub">
+          {{ board.question || "未绑定问题" }} · {{ channelLabel(board) }}
+        </text>
 
         <view class="board__spark">
           <view
@@ -147,7 +186,10 @@ onPullDownRefresh(async () => {
         </view>
 
         <view class="board__actions">
-          <view class="iq-ghost board__btn" @tap="runBoard(board)">
+          <view
+            class="iq-ghost board__btn"
+            @tap="runBoard(board)"
+          >
             {{ runningId === board.id ? "重跑中…" : "立即重跑" }}
           </view>
           <view
@@ -161,7 +203,12 @@ onPullDownRefresh(async () => {
       </view>
     </template>
 
-    <text v-if="boards.length" class="footnote">订阅默认每天 08:00 推送到小程序 · 可在电脑端改口径</text>
+    <text
+      v-if="boards.length"
+      class="footnote"
+    >
+      订阅默认每天 08:00 推送到小程序 · 可在电脑端改口径
+    </text>
   </view>
 </template>
 

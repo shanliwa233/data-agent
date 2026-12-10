@@ -70,6 +70,11 @@ class SqlGenPort(Protocol):
         """把失败原因回灌 `sql_fix` 模板，重生成一版；失败由实现方抛 ApiError。"""
 
 
+class WindowPort(Protocol):
+    async def check(self, question: str, datasource_code: str) -> None:
+        """数据覆盖区间校验：问句时段与数仓区间不相交时抛 422，放行则返回 None。"""
+
+
 class GuardPort(Protocol):
     def check(self, sql: str, ctx: GuardContext) -> GuardResult:
         """AST 校验最小集：语句类型、表列白名单、拒绝列、LIMIT 与 row_filter 注入复核。"""

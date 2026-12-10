@@ -5,17 +5,22 @@ import { RouterLink } from "vue-router";
 import {
   askQuestion,
   createDashboard,
+  describeFailure,
+  describeFailureText,
   getQuery,
   getQueryCard,
   getQueryDetail,
+  isAbortError,
   listFeedback,
   listQueries,
   revokeFeedback,
+  serverFailure,
   streamAsk,
   submitClarify,
   submitFeedback,
 } from "@insightql/api";
 import type {
+  Failure,
   FeedbackAttribution,
   FeedbackOut,
   FeedbackReason,
@@ -68,6 +73,8 @@ interface ResultState {
   chart: ChartSpec | null;
   chartData: ChartData | null;
   chartReason: string;
+  /** 0 行结果的可读解释；空表不该让用户自己猜原因 */
+  emptyHint: string | null;
 }
 
 interface SqlToken {
@@ -141,7 +148,7 @@ const steps = ref<Step[]>([
 
 const clarify = ref<ClarifyState | null>(null);
 const result = ref<ResultState | null>(null);
-const error = ref<{ code: string; message: string } | null>(null);
+const error = ref<Failure | null>(null);
 
 const PAGE_SIZE = 10;
 
@@ -408,7 +415,7 @@ function setDuration(step: Step | undefined, raw: unknown): void {
 }
 
 function describeError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "请求失败，请稍后重试";
+  return describeFailureText(cause);
 }
 
 function scrollToEnd(): void {
@@ -517,6 +524,7 @@ function handleFrame(frame: SseFrame): void {
         chart,
         chartData: built.ok ? built.data : null,
         chartReason: built.ok ? "" : built.reason,
+        emptyHint: (payload["empty_hint"] as string | null) ?? null,
       };
       elapsedMs.value = startedAt > 0 ? Date.now() - startedAt : null;
       // 能画图就先给图表，画不出来（形状不适合）直接进表格，省一次点击
@@ -536,10 +544,12 @@ function handleFrame(frame: SseFrame): void {
     }
     case "error": {
       const details = (payload["details"] as Record<string, unknown>) ?? {};
-      error.value = {
-        code: String(payload["code"] ?? "UPSTREAM_UNAVAILABLE"),
-        message: String(payload["message"] ?? "处理失败"),
-      };
+      const rawTrace = payload["trace_id"];
+      error.value = serverFailure(
+        String(payload["code"] ?? "UPSTREAM_UNAVAILABLE"),
+        String(payload["message"] ?? ""),
+        typeof rawTrace === "string" ? rawTrace : null,
+      );
       applyPolicyHash.value =
         typeof details["policy_hash"] === "string" ? details["policy_hash"] : null;
       applyOpen.value = false;
@@ -805,8 +815,8 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
       question.value = "";
     }
   } catch (cause) {
-    if (!(cause instanceof DOMException && cause.name === "AbortError")) {
-      error.value = { code: "UPSTREAM_UNAVAILABLE", message: describeError(cause) };
+    if (!isAbortError(cause)) {
+      error.value = describeFailure(cause);
     }
   } finally {
     busy.value = false;
@@ -926,6 +936,11 @@ function applyCard(card: QueryCard, detail: QueryLogDetail): void {
     chart,
     chartData: built.ok ? built.data : null,
     chartReason: built.ok ? "" : built.reason,
+    // 回放只存了非空结果快照，0 行没有快照可存；这里给一句通用解释，别让用户看空表
+    emptyHint:
+      (card.total_rows ?? 0) === 0
+        ? "这次查询没有返回数据：可能是筛选条件过窄、所选维度在汇总表里没有记录，或这段时间本来就没有数据。"
+        : null,
   };
   view.value = built.ok ? "chart" : "table";
 }
@@ -954,14 +969,12 @@ async function openHistory(item: QueryLogItem): Promise<void> {
     replaySql.value = detail.sql_text ?? null;
     restoreSteps(detail, failed);
     if (failed) {
-      error.value = {
-        code: detail.error?.code
-          ? String(detail.error.code)
-          : item.error_code ?? "UPSTREAM_UNAVAILABLE",
-        message: detail.error?.message
+      error.value = serverFailure(
+        detail.error?.code ? String(detail.error.code) : item.error_code ?? "UPSTREAM_UNAVAILABLE",
+        detail.error?.message
           ? String(detail.error.message)
           : "这次问数没有成功完成，可回到输入框按原问题重试",
-      };
+      );
       replay.value = {
         createdAt: item.created_at,
         policyHash: detail.policy_hash ?? null,
@@ -995,7 +1008,8 @@ async function openHistory(item: QueryLogItem): Promise<void> {
       };
     }
   } catch (cause) {
-    error.value = { code: "QUERY_NOT_FOUND", message: describeError(cause) };
+    // 不再把任何失败都标成 QUERY_NOT_FOUND：断网、后端没起来是完全不同的原因。
+    error.value = describeFailure(cause);
   } finally {
     replayBusy.value = false;
     scrollToTop();
@@ -1205,9 +1219,12 @@ function nextPage(): void {
             <QErrorState
               v-if="error"
               class="blk"
-              :title="error.code"
+              :title="error.title"
               :message="error.message"
-              :retryable="!denied"
+              :hint="error.hint"
+              :code="error.code"
+              :trace-id="error.traceId"
+              :retryable="error.retryable"
               @retry="submit()"
             />
 
@@ -1478,6 +1495,13 @@ function nextPage(): void {
                 class="chart-fallback"
               >
                 快照只保留前 {{ result.rows.length }} 行，这次问数共 {{ result.rowCount }} 行；要看全量请按原问题重跑。
+              </p>
+
+              <p
+                v-if="result.emptyHint"
+                class="chart-fallback empty-hint"
+              >
+                {{ result.emptyHint }}
               </p>
 
               <p
@@ -2273,6 +2297,14 @@ pre.code .c {
   padding: 8px 14px 0;
   color: var(--iq-color-text-faint);
   font-size: var(--iq-font-size-xs);
+}
+
+/* 0 行的解释要能看见，不能跟「图表降级」一样弱化成灰字 */
+.empty-hint {
+  padding: 10px 14px 12px;
+  color: var(--iq-color-text-weak);
+  font-size: var(--iq-font-size-sm);
+  line-height: 1.6;
 }
 
 .result :deep(.iq-table-shell),

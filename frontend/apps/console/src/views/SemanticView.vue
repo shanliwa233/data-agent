@@ -11,6 +11,7 @@ import {
   publishSemanticModel,
   rollbackSemanticModel,
   updateSemanticDraft,
+  describeFailureText,
 } from "@insightql/api";
 import type {
   MdlDiff,
@@ -77,17 +78,6 @@ function diffFields(entry: MdlDiffEntry): string[] {
   return entry.fields ?? [];
 }
 
-function describeError(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    const errors = cause.details["errors"];
-    if (Array.isArray(errors) && errors.length) {
-      return errors.map((item) => String(item)).join("；");
-    }
-    return cause.message;
-  }
-  return cause instanceof Error ? cause.message : "操作失败，请稍后重试";
-}
-
 function kindLabel(kind: MdlDiffEntry["kind"]): string {
   return kind === "added" ? "新增" : kind === "removed" ? "删除" : "改动";
 }
@@ -104,7 +94,7 @@ async function loadDatasources(): Promise<void> {
       failure.value = "还没有启用的数据源，先接入并同步元数据";
     }
   } catch (cause) {
-    failure.value = `数据源加载失败：${describeError(cause)}`;
+    failure.value = `数据源加载失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -127,7 +117,7 @@ async function loadVersions(): Promise<void> {
       editor.value = "";
     }
   } catch (cause) {
-    failure.value = `版本列表加载失败：${describeError(cause)}`;
+    failure.value = `版本列表加载失败：${describeFailureText(cause)}`;
   } finally {
     loading.value = false;
   }
@@ -140,7 +130,7 @@ async function openVersion(modelId: number): Promise<void> {
     editor.value = JSON.stringify(loaded.mdl, null, 2);
     editorError.value = "";
   } catch (cause) {
-    failure.value = `版本详情加载失败：${describeError(cause)}`;
+    failure.value = `版本详情加载失败：${describeFailureText(cause)}`;
   }
 }
 
@@ -160,7 +150,7 @@ async function createDraft(): Promise<void> {
     await loadVersions();
     await openVersion(created.id);
   } catch (cause) {
-    failure.value = `创建草稿失败：${describeError(cause)}`;
+    failure.value = `创建草稿失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -195,7 +185,7 @@ async function saveDraft(): Promise<void> {
     notice.value = "草稿已保存；发布后新口径才对问数生效";
     await refreshVersionsOnly();
   } catch (cause) {
-    failure.value = `保存失败：${describeError(cause)}`;
+    failure.value = `保存失败：${describeFailureText(cause)}`;
     if (cause instanceof ApiError && cause.code === "SEMANTIC_VERSION_CONFLICT") {
       await loadVersions();
     }
@@ -241,7 +231,7 @@ async function confirmPublish(): Promise<void> {
     await loadVersions();
     await openVersion(result.version.id);
   } catch (cause) {
-    publishError.value = describeError(cause);
+    publishError.value = describeFailureText(cause);
   } finally {
     busy.value = false;
   }
@@ -272,7 +262,7 @@ async function rollback(): Promise<void> {
     await loadVersions();
     await openVersion(result.version.id);
   } catch (cause) {
-    failure.value = `回滚失败：${describeError(cause)}`;
+    failure.value = `回滚失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }
@@ -291,7 +281,7 @@ async function discardDraft(): Promise<void> {
     notice.value = "草稿已删除";
     await loadVersions();
   } catch (cause) {
-    failure.value = `删除草稿失败：${describeError(cause)}`;
+    failure.value = `删除草稿失败：${describeFailureText(cause)}`;
   } finally {
     busy.value = false;
   }

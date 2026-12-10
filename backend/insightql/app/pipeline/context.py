@@ -57,6 +57,8 @@ class QueryContext:
     #: 命中结果缓存（同 SQL + 同 policy_hash，5 分钟内）；响应里必须标注「缓存」
     cache_hit: bool = False
     bullets: list[str] = field(default_factory=list)
+    #: 0 行结果的可读解释：空表格不该让用户自己猜是口径错还是确实没数据
+    empty_hint: str | None = None
     chart: dict[str, Any] | None = None
 
     error_code: str | None = None

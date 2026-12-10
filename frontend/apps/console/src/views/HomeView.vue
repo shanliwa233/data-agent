@@ -21,6 +21,9 @@ onMounted(async () => {
   if (login === "required") {
     notice.value = "登录状态已失效，请重新登录";
   }
+  if (login === "failed") {
+    notice.value = "登录没有完成：认证中心没能签发会话，请再试一次；连续失败请联系管理员";
+  }
   const ok = await session.refreshSession();
   checking.value = false;
   if (ok) {

@@ -78,7 +78,21 @@ public class RotatingJwkSource implements JWKSource<SecurityContext> {
     public List<com.nimbusds.jose.jwk.JWK> get(
             com.nimbusds.jose.jwk.JWKSelector selector, SecurityContext context) {
         maybeRotate();
-        return selector.select(new JWKSet(keys.stream().map(key -> (JWK) key).toList()));
+        List<JWK> published = keys.stream().map(key -> (JWK) key).toList();
+        List<JWK> selected = selector.select(new JWKSet(published));
+        if (selected.size() <= 1 || keys.isEmpty()) {
+            return selected;
+        }
+        // 轮换重叠期会有多把同算法（RS256）密钥同时发布：签发只能认最新一把，
+        // 否则 NimbusJwtEncoder 无法在多把密钥里选，直接抛
+        // JwtEncodingException（Failed to select a key since there are multiple…），
+        // 表现就是 /oauth/token 500、前端统一看到「登录已过期」。
+        // 验签侧按 kid 精确匹配，命中一把时不会走到这里。
+        String active = keys.getFirst().getKeyID();
+        List<JWK> narrowed = selected.stream()
+                .filter(key -> active.equals(key.getKeyID()))
+                .toList();
+        return narrowed.isEmpty() ? selected : narrowed;
     }
 
     /** 当前对外发布的公钥集合，按新到旧排列。 */

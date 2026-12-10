@@ -15,6 +15,11 @@ ERROR_CODES: Final[frozenset[str]] = frozenset(
         "SQL_REJECTED",
         "RATE_LIMITED",
         "UPSTREAM_UNAVAILABLE",
+        # 模型把输出预算全用在推理上，正文为空：与「上游坏了」分开，前端给不同的建议
+        "MODEL_TOKEN_EXHAUSTED",
+        # 问句时段与数仓覆盖区间不相交 / 同比缺上一年的基数：生成前就该拦住
+        "DATA_WINDOW_EMPTY",
+        "DATA_WINDOW_NO_BASELINE",
     }
 )
 

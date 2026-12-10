@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 
-import { observabilityConfig, reconcileReports } from "@insightql/api";
+import { describeFailureText, observabilityConfig, reconcileReports } from "@insightql/api";
 import type { ObservabilityConfig, ReconcileReport } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
 
@@ -36,7 +36,7 @@ async function load(): Promise<void> {
     config.value = cfg;
     reports.value = rows;
   } catch (cause) {
-    failure.value = cause instanceof Error ? cause.message : "观测配置加载失败";
+    failure.value = describeFailureText(cause);
   } finally {
     loading.value = false;
   }
@@ -150,7 +150,9 @@ onMounted(load);
                   <code>{{ item.name }}</code>
                 </td>
                 <td>{{ item.type }}</td>
-                <td class="faint">{{ item.labels }}</td>
+                <td class="faint">
+                  {{ item.labels }}
+                </td>
                 <td>{{ item.meaning }}</td>
               </tr>
             </tbody>
@@ -205,7 +207,9 @@ onMounted(load);
                     :label="row.frozen ? '已冻结' : '正常'"
                   />
                 </td>
-                <td class="faint">{{ formatDateTime(row.updated_at) }}</td>
+                <td class="faint">
+                  {{ formatDateTime(row.updated_at) }}
+                </td>
               </tr>
             </tbody>
           </table>
