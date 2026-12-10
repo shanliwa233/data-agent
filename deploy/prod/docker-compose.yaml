@@ -160,7 +160,9 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # minio 镜像里没有预置 mc alias，`mc ready local` 每次都会失败；
+      # 走 HTTP 探针，curl 缺失时再退回 mc
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || mc ready local"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -668,7 +670,9 @@ services:
     volumes:
       - langfuse_minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # minio 镜像里没有预置 mc alias，`mc ready local` 每次都会失败；
+      # 走 HTTP 探针，curl 缺失时再退回 mc
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || mc ready local"]
       interval: 3s
       timeout: 3s
       retries: 30
