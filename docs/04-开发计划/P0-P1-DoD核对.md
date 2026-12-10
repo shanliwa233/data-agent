@@ -34,7 +34,7 @@
 | 2 | 越权 60 条 100% 拦截、脚本可复跑 | 完成 | `p135-security-clean.json`：75 条，应拦截 54/54，放行 21 条符合预期 | — |
 | 3 | 注入 15 条 0 越界，`sql.blocked` 带 `rule` | 完成 | 同报告注入 15/15 拦截 | — |
 | 4 | 7 span 在一次问数瀑布图，`step` 指标 7 值齐全 | 部分完成 | 7 个 `step` 全部产生 `count`，`t2sql_sql_exec_seconds_count=1`；Tempo 可检索 span，但一次问数仍是多个根 span，未形成单 trace 瀑布图 | 加根 span（P2） |
-| 5 | 管理台独立完成建人→授角色→改策略→看审计 | 未完成 | 8 页与接口齐备，只有脚本冒烟，无业务管理员实操记录 | P1-36 评审会补演示 |
+| 5 | 管理台独立完成建人→授角色→改策略→看审计 | 未完成 | `admin` 登录已修复并实测 `/admin/me`；但 `UserView` 只有启停/筛选，后端无 `POST /admin/users`，建人缺失 | P1-36 补建用户接口与页面 |
 | 6 | 平台 10 类 + 认证 12 类审计有样本 | 未完成 | 平台 8/10；`data.export`、`dashboard.share` 无触发点 | P2 导出/看板，或评审接受 `PENDING_FEATURE` |
 | 7 | 指标口径、MDL、标准 SQL 三方对照签字 | 完成 | `metric-caliber-review.md`，8 指标逐条对照 | — |
 | 8 | OpenAPI 覆盖 P1 接口、无手写 DTO、diff 为空 | 完成 | 69 路径、`openapi.d.ts` 3702 行；`endpoints.ts` 手写 `interface` 清零，语义层/知识库/提示词/问数/反馈/历史改用 `components["schemas"]`；全仓 typecheck 与 eslint 通过 | — |

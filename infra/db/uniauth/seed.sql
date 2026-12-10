@@ -73,7 +73,7 @@ VALUES ('sub_10001', 'admin', '王管理员', 'admin@text2sql.local', 'E10001', 
 ON CONFLICT (sub) DO NOTHING;
 
 INSERT INTO uniauth.credential (user_id, password_hash)
-SELECT user_row.id, '$2b$10$ZxPd9yUucskSACK2ZNw4ZukPeJQOiYdVB1yX8PRsSgcj0LnibGHvG'
+SELECT user_row.id, '$2a$10$N..xMUzkh71ql85O2fPZz.gcXWoDHHePuZiYSlhH035j2zRXmpok2'
 FROM uniauth."user" user_row
 WHERE user_row.sub = 'sub_10001'
 ON CONFLICT (user_id) DO NOTHING;
