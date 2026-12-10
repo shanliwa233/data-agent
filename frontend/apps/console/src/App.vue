@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { RouterView } from "vue-router";
 
-import { useSessionStore } from "@insightql/auth";
+import { siblingOrigin, useSessionStore } from "@insightql/auth";
 import { QStatusTag } from "@insightql/ui";
 
 const session = useSessionStore();
@@ -10,7 +10,7 @@ const drawerOpen = ref(false);
 
 /** 认证中心控制台地址：只用于「去哪儿申请」，不参与任何权限判定。 */
 const AUTH_CONSOLE_URL: string =
-  (import.meta.env.VITE_AUTH_CONSOLE_URL as string | undefined) ?? "http://localhost:8081";
+  (import.meta.env.VITE_AUTH_CONSOLE_URL as string | undefined) ?? siblingOrigin(1);
 
 const denied = computed(() => session.permissionChecks.filter((item) => !item.allowed));
 

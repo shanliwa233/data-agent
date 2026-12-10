@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { API_BASE } from "@insightql/api";
-import { useSessionStore } from "@insightql/auth";
+import { siblingOrigin, useSessionStore } from "@insightql/auth";
 
 const router = useRouter();
 const session = useSessionStore();
@@ -13,26 +13,19 @@ const notice = ref("");
 const loginHref = `${API_BASE}/oauth/login`;
 
 /**
- * 同机其他端的快捷入口：三段服务分别跑在不同端口，用当前页面的 host 拼出来，
- * 换机器 / 换域名都不用改代码；部署到统一域名时可用环境变量覆盖。
+ * 同机其他端的快捷入口：按「问数 8080 / 认证 8081 / 小程序 8082」的端口顺序，
+ * 用当前 host 加偏移推导，换机器不用改代码；统一域名部署时用环境变量覆盖。
  */
-function siblingUrl(port: number, override?: string): string {
-  if (override) {
-    return override;
-  }
-  return `${window.location.protocol}//${window.location.hostname}:${port}`;
-}
-
 const entries = [
   {
     label: "小程序端",
     desc: "移动端问数（H5 / 微信小程序）",
-    href: siblingUrl(5175, import.meta.env.VITE_MINI_URL),
+    href: (import.meta.env.VITE_MINI_URL as string | undefined) ?? siblingOrigin(2),
   },
   {
     label: "统一认证",
     desc: "账号、角色与数据范围管理台",
-    href: siblingUrl(5174, import.meta.env.VITE_AUTH_ADMIN_URL),
+    href: (import.meta.env.VITE_AUTH_ADMIN_URL as string | undefined) ?? siblingOrigin(1),
   },
 ];
 

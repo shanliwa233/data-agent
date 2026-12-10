@@ -5,11 +5,27 @@ import type { PermissionItem } from "@insightql/api";
 
 import { PERMISSION_REFRESH_MS } from "./permissions";
 
+/**
+ * 同机其他端口的绝对地址：三段服务按「问数 8080 / 认证 8081 / 小程序 8082」
+ * 顺序部署，用当前页面的 host 加端口偏移推导。
+ *
+ * 不能写死 localhost:8081 或 5174 —— 构建产物是给服务器用的，localhost 会指回
+ * 访问者自己的电脑（表现为页面去请求本机 8081，500 或拒绝连接）。
+ */
+export function siblingOrigin(offset: number): string {
+  const { protocol, hostname, port } = window.location;
+  if (!hostname) {
+    return "";
+  }
+  const current = Number(port) || (protocol === "https:" ? 443 : 80);
+  return `${protocol}//${hostname}:${current + offset}`;
+}
+
 /** 认证中心地址：只用于登出后的整页跳转，不参与任何权限判定。 */
 const AUTH_CENTER_URL: string =
   (
     import.meta as ImportMeta & { env?: Record<string, string | undefined> }
-  ).env?.VITE_AUTH_CONSOLE_URL ?? "http://localhost:8081";
+  ).env?.VITE_AUTH_CONSOLE_URL ?? siblingOrigin(1);
 
 /**
  * 浏览器登出地址。

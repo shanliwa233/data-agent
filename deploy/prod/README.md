@@ -153,7 +153,7 @@ docker compose exec -T pg-uniauth pg_dump -U uniauth_owner -d uniauth | gzip > u
 - **`PUBLIC_HOST` 用 IP 还是域名**：容器内会把 `PUBLIC_HOST` 解析到宿主机网关（`extra_hosts`），所以公网 IP、内网 IP、域名都成立。前提是这台机器就是 `PUBLIC_HOST` 指向的那台；如果前面还有一层负载均衡，需要把 `extra_hosts` 换掉。`init` 默认问外部服务要出口 IP，云主机 NAT 场景下这就是浏览器该访问的地址；探测不准时用 `./deploy.sh rehost` 覆盖。
 - **Grafana 匿名 Viewer**：控制台的 Loki / Tempo 深链要能直接点开，默认 `GRAFANA_ANONYMOUS=true`。站点要暴露到不可信网络时改 `false`，用 `admin` + `.env` 里的口令登录。
 - **数仓是演示数据**：`t2sql_ro` / `dw_writer` 的口令由 `infra/db/dw/*.sql` 固定，只授权 14 张 dim/dws/ads 表。接真实数仓时把 `KMS_DS_LIVE_DW_RO` 换成真实只读账号，并在数据源页面改 host。
-- **小程序**：`MP_APPID` 为空时 `/api/v1/mp/login` 返回 503，H5 页面能打开但登录不了；微信小程序包用 `pnpm --filter @insightql/mini build:mp-weixin` 单独上传，不走这套容器。
+- **小程序**：`MP_APPID` 为空时 `/api/v1/mp/login` 的微信渠道不可用，H5 页面能打开但只能走账号口令登录，且需要 `MP_DEV_LOGIN=true`（否则返回 403 `AUTHZ_DENIED`，这是默认值）。微信小程序包用 `pnpm --filter @insightql/mini build:mp-weixin` 单独上传，不走这套容器。
 - **单点**：所有中间件单实例，没有主备。适合 POC、内部上线与客户演示；要 HA 按 docs/03 §6.3 拆机部署。
 
 ## 8. 本目录文件
