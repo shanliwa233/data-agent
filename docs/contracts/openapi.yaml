@@ -412,6 +412,50 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - admin
+      summary: 建用户并绑定主组织与初始角色
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/users/{id}/roles:
+    put:
+      tags:
+      - admin
+      summary: 覆盖式更新用户角色
+      description: 管理台与认证中心同源，使用 Spring Session + CSRF，不使用 Bearer Token。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/admin/users/{id}/status:
     patch:
       tags:

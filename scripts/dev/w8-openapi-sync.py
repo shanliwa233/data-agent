@@ -3,7 +3,7 @@
 - 平台路径：直接取 `app.openapi()`，覆盖 yaml 里的同名路径；
 - 认证中心路径（/oauth/*、/webhooks、/api/v1/authz/*、/api/v1/data-scope、/api/v1/audit/events）
   保留人工维护的定义，不自动生成；
-- 管理台 18 条：Spring 侧没有 springdoc，按 Controller 映射补最小契约
+- 管理台 20 条：Spring 侧没有 springdoc，按 Controller 映射补最小契约
   （路径、方法、参数、通用对象响应）。
 
 用法：
@@ -35,7 +35,9 @@ AUTH_PREFIXES = ("/oauth/", "/webhooks", "/api/v1/authz/", "/api/v1/data-scope",
 ADMIN_ENDPOINTS: list[tuple[str, str, str]] = [
     ("get", "/api/v1/admin/me", "当前登录人、权限点与 CSRF 头名"),
     ("get", "/api/v1/admin/users", "用户分页"),
+    ("post", "/api/v1/admin/users", "建用户并绑定主组织与初始角色"),
     ("patch", "/api/v1/admin/users/{id}/status", "停用/启用用户并吊销会话"),
+    ("put", "/api/v1/admin/users/{id}/roles", "覆盖式更新用户角色"),
     ("get", "/api/v1/admin/orgs", "组织树"),
     ("post", "/api/v1/admin/orgs", "新建组织"),
     ("patch", "/api/v1/admin/orgs/{id}", "改名/移动/停用组织"),

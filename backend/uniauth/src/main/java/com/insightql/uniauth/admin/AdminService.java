@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,15 +43,18 @@ public class AdminService {
     private final AuthzService authzService;
     private final PolicyChangedNotifier notifier;
     private final AuditEventWriter auditWriter;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminService(AdminRepository repository,
                         AuthzService authzService,
                         PolicyChangedNotifier notifier,
-                        AuditEventWriter auditWriter) {
+                        AuditEventWriter auditWriter,
+                        PasswordEncoder passwordEncoder) {
         this.repository = repository;
         this.authzService = authzService;
         this.notifier = notifier;
         this.auditWriter = auditWriter;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public void requireAdmin(String actor) {
@@ -99,6 +103,83 @@ public class AdminService {
                     "吊销 " + revoked + " 个会话", null);
         }
         return repository.findUser(userId);
+    }
+
+    /**
+     * 建用户：身份、密码、主组织、初始角色一次事务完成，失败不留半个人。
+     * sub 由主键生成（sub_ + 10000 + id），与种子账号保持同一命名空间。
+     */
+    @Transactional
+    public UserRow createUser(String actor, String username, String displayName, String email,
+                              String password, Long orgId, List<Long> roleIds) {
+        requireAdmin(actor);
+        String login = requireText(username, "登录名", 64);
+        String name = requireText(displayName, "姓名", 64);
+        String mail = email == null || email.isBlank() ? null : requireText(email, "邮箱", 128);
+        String secret = requireText(password, "初始密码", 128);
+        if (secret.length() < 8) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "初始密码至少 8 位");
+        }
+        if (orgId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "必须选择主组织");
+        }
+        List<Long> roles = distinctIds(roleIds);
+        if (repository.countActiveRoles(roles) != roles.size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "角色不存在或已停用");
+        }
+        if (repository.findOrg(orgId) == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "组织不存在");
+        }
+        long id = repository.nextUserId();
+        String sub = "sub_" + (10000 + id);
+        try {
+            repository.insertUser(id, sub, login, name, mail);
+        } catch (DuplicateKeyException exception) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE", "登录名或主体 ID 已存在");
+        }
+        repository.insertCredential(id, passwordEncoder.encode(secret));
+        repository.bindPrimaryOrg(id, orgId);
+        repository.grantRoles(id, orgId, roles, actor);
+        auditWriter.write(actor, APP, "user.created", sub, "success",
+                "初始角色 " + roles.size() + " 个", null);
+        return repository.findUser(id);
+    }
+
+    /** 覆盖式授角色：先删后插，空的 roleIds 表示收回全部角色。 */
+    @Transactional
+    public UserRow updateUserRoles(String actor, long userId, List<Long> roleIds) {
+        requireAdmin(actor);
+        UserRow user = repository.findUser(userId);
+        if (user == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "用户不存在");
+        }
+        Long orgId = repository.findPrimaryOrgId(userId);
+        if (orgId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "用户没有主组织，无法授角色");
+        }
+        List<Long> roles = distinctIds(roleIds);
+        if (repository.countActiveRoles(roles) != roles.size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "角色不存在或已停用");
+        }
+        repository.deleteUserRoles(userId);
+        repository.grantRoles(userId, orgId, roles, actor);
+        auditWriter.write(actor, APP, "role.changed", user.sub(), "success",
+                "角色 " + roles.size() + " 个", null);
+        notifier.notifyPolicyChanged(APP, null);
+        return repository.findUser(userId);
+    }
+
+    private static List<Long> distinctIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> distinct = new LinkedHashSet<>();
+        for (Long id : ids) {
+            if (id != null) {
+                distinct.add(id);
+            }
+        }
+        return new ArrayList<>(distinct);
     }
 
     // ---------------------------------------------------------------- 组织

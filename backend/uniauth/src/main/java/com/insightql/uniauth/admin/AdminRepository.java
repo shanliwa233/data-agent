@@ -25,7 +25,8 @@ public class AdminRepository {
                    to_char(u.last_login_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS last_login,
                    o.name AS org_name,
                    o.path AS org_path,
-                   COALESCE(string_agg(DISTINCT r.name, '、'), '') AS role_names
+                   COALESCE(string_agg(DISTINCT r.name, '、'), '') AS role_names,
+                   COALESCE(string_agg(DISTINCT r.id::text, ','), '') AS role_ids
             FROM uniauth."user" u
             LEFT JOIN uniauth.user_org uo ON uo.user_id = u.id AND uo.is_primary
             LEFT JOIN uniauth.org o ON o.id = uo.org_id
@@ -74,6 +75,64 @@ public class AdminRepository {
                 userId);
     }
 
+    /** 预取主键生成 sub，避免先插入占位值再回写。 */
+    public long nextUserId() {
+        Long id = jdbc.queryForObject("SELECT nextval('uniauth.user_id_seq')", Long.class);
+        return id == null ? 0 : id;
+    }
+
+    public void insertUser(long id, String sub, String username, String displayName, String email) {
+        jdbc.update("""
+                INSERT INTO uniauth."user" (id, sub, username, display_name, email, status, mfa_enabled)
+                VALUES (?, ?, ?, ?, ?, 1, false)
+                """, id, sub, username, displayName, email);
+    }
+
+    public void insertCredential(long userId, String passwordHash) {
+        jdbc.update("INSERT INTO uniauth.credential (user_id, password_hash) VALUES (?, ?)",
+                userId, passwordHash);
+    }
+
+    public void bindPrimaryOrg(long userId, long orgId) {
+        jdbc.update("INSERT INTO uniauth.user_org (user_id, org_id, is_primary) VALUES (?, ?, true)",
+                userId, orgId);
+    }
+
+    public Long findPrimaryOrgId(long userId) {
+        List<Long> rows = jdbc.queryForList(
+                "SELECT org_id FROM uniauth.user_org WHERE user_id = ? AND is_primary LIMIT 1",
+                Long.class, userId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    public int countActiveRoles(List<Long> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            return 0;
+        }
+        String placeholders = String.join(",", java.util.Collections.nCopies(roleIds.size(), "?"));
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM uniauth.role WHERE status = 1 AND id IN (" + placeholders + ")",
+                Integer.class, roleIds.toArray());
+        return count == null ? 0 : count;
+    }
+
+    public void deleteUserRoles(long userId) {
+        jdbc.update("DELETE FROM uniauth.user_role WHERE user_id = ?", userId);
+    }
+
+    public void grantRoles(long userId, long orgId, List<Long> roleIds, String grantedBy) {
+        if (roleIds == null) {
+            return;
+        }
+        for (Long roleId : roleIds) {
+            jdbc.update("""
+                    INSERT INTO uniauth.user_role (user_id, role_id, org_id, granted_by)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT DO NOTHING
+                    """, userId, roleId, orgId, grantedBy);
+        }
+    }
+
     private static void appendUserFilters(StringBuilder where, List<Object> args,
                                           String keyword, Integer status) {
         if (keyword != null && !keyword.isBlank()) {
@@ -100,7 +159,21 @@ public class AdminRepository {
             rs.getString("last_login"),
             rs.getString("org_name"),
             rs.getString("org_path"),
-            splitRoleNames(rs.getString("role_names")));
+            splitRoleNames(rs.getString("role_names")),
+            splitRoleIds(rs.getString("role_ids")));
+
+    private static List<Long> splitRoleIds(String joined) {
+        if (joined == null || joined.isBlank()) {
+            return List.of();
+        }
+        List<Long> ids = new ArrayList<>();
+        for (String part : joined.split(",")) {
+            if (!part.isBlank()) {
+                ids.add(Long.parseLong(part.trim()));
+            }
+        }
+        return ids;
+    }
 
     private static List<String> splitRoleNames(String joined) {
         if (joined == null || joined.isBlank()) {
@@ -605,7 +678,7 @@ public class AdminRepository {
 
     public record UserRow(long id, String sub, String username, String displayName, String email,
                           int status, boolean mfaEnabled, String lastLoginAt, String orgName,
-                          String orgPath, List<String> roleNames) {
+                          String orgPath, List<String> roleNames, List<Long> roleIds) {
     }
 
     public record OrgRow(long id, Long parentId, String code, String name, String path, int level,

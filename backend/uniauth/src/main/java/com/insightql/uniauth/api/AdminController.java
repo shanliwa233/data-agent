@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -90,6 +91,27 @@ public class AdminController {
         return adminService.updateUserStatus(authentication.getName(), id,
                 request == null ? null : request.status(),
                 request == null ? null : request.reason());
+    }
+
+    /** 建用户：身份 + 初始密码 + 主组织 + 初始角色，事务内完成。 */
+    @PostMapping("/users")
+    public UserRow createUser(@RequestBody UserCreateRequest request, Authentication authentication) {
+        return adminService.createUser(authentication.getName(),
+                request == null ? null : request.username(),
+                request == null ? null : request.displayName(),
+                request == null ? null : request.email(),
+                request == null ? null : request.password(),
+                request == null ? null : request.orgId(),
+                request == null ? List.of() : request.roleIds());
+    }
+
+    /** 覆盖式授角色；空数组表示收回全部角色。 */
+    @PutMapping("/users/{id}/roles")
+    public UserRow updateUserRoles(@PathVariable long id,
+                                   @RequestBody UserRolesRequest request,
+                                   Authentication authentication) {
+        return adminService.updateUserRoles(authentication.getName(), id,
+                request == null ? List.of() : request.roleIds());
     }
 
     @GetMapping("/orgs")
@@ -237,6 +259,13 @@ public class AdminController {
     }
 
     public record UserStatusRequest(Integer status, String reason) {
+    }
+
+    public record UserCreateRequest(String username, String displayName, String email,
+                                    String password, Long orgId, List<Long> roleIds) {
+    }
+
+    public record UserRolesRequest(List<Long> roleIds) {
     }
 
     public record OrgCreateRequest(String code, String name, Long parentId, Integer sort) {

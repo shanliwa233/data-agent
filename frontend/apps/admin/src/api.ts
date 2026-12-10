@@ -90,6 +90,7 @@ export interface UserRow {
   org_name?: string;
   org_path?: string;
   role_names: string[];
+  role_ids: number[];
 }
 
 export interface UserPage {
@@ -155,6 +156,27 @@ export function setUserStatus(id: number, status: 0 | 1, reason: string): Promis
   return request<UserRow>(`/api/v1/admin/users/${id}/status`, {
     method: "PATCH",
     body: JSON.stringify({ status, reason }),
+  });
+}
+
+export function createUser(payload: {
+  username: string;
+  display_name: string;
+  email: string;
+  password: string;
+  org_id: number;
+  role_ids: number[];
+}): Promise<UserRow> {
+  return request<UserRow>("/api/v1/admin/users", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function setUserRoles(id: number, roleIds: number[]): Promise<UserRow> {
+  return request<UserRow>(`/api/v1/admin/users/${id}/roles`, {
+    method: "PUT",
+    body: JSON.stringify({ role_ids: roleIds }),
   });
 }
 

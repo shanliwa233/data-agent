@@ -34,10 +34,10 @@
 | 2 | 越权 60 条 100% 拦截、脚本可复跑 | 完成 | `p135-security-clean.json`：75 条，应拦截 54/54，放行 21 条符合预期 | — |
 | 3 | 注入 15 条 0 越界，`sql.blocked` 带 `rule` | 完成 | 同报告注入 15/15 拦截 | — |
 | 4 | 7 span 在一次问数瀑布图，`step` 指标 7 值齐全 | 部分完成 | 7 个 `step` 全部产生 `count`，`t2sql_sql_exec_seconds_count=1`；Tempo 可检索 span，但一次问数仍是多个根 span，未形成单 trace 瀑布图 | 加根 span（P2） |
-| 5 | 管理台独立完成建人→授角色→改策略→看审计 | 未完成 | `admin` 登录已修复并实测 `/admin/me`；但 `UserView` 只有启停/筛选，后端无 `POST /admin/users`，建人缺失 | P1-36 补建用户接口与页面 |
+| 5 | 管理台独立完成建人→授角色→改策略→看审计 | 部分完成 | 登录修复；建人/授角色接口与 `UserView` 表单已补，`demo_w8` 实测通过；`PoliciesView` 仍只读，改策略缺入口 | P1-36 拍板策略编辑口径 |
 | 6 | 平台 10 类 + 认证 12 类审计有样本 | 未完成 | 平台 8/10；`data.export`、`dashboard.share` 无触发点 | P2 导出/看板，或评审接受 `PENDING_FEATURE` |
 | 7 | 指标口径、MDL、标准 SQL 三方对照签字 | 完成 | `metric-caliber-review.md`，8 指标逐条对照 | — |
-| 8 | OpenAPI 覆盖 P1 接口、无手写 DTO、diff 为空 | 完成 | 69 路径、`openapi.d.ts` 3702 行；`endpoints.ts` 手写 `interface` 清零，语义层/知识库/提示词/问数/反馈/历史改用 `components["schemas"]`；全仓 typecheck 与 eslint 通过 | — |
+| 8 | OpenAPI 覆盖 P1 接口、无手写 DTO、diff 为空 | 完成 | 70 路径、`openapi.d.ts` 3702 行；`endpoints.ts` 手写 `interface` 清零，语义层/知识库/提示词/问数/反馈/历史改用 `components["schemas"]`；全仓 typecheck 与 eslint 通过 | — |
 | 9 | 管理台生产托管、同源、不依赖 Vite 代理 | 未完成 | 03 §6.6 只有口径，未实际托管验证 | P3-26 |
 | 10 | 02 §12.2 表数与 AGENTS §5/§9/§12 回改 | 完成 | C-03/C-04/C-06 落地记录；语义层五表已进 02，AGENTS 已对齐七 span 与集合命名 | — |
 
