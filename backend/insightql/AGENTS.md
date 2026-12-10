@@ -2,7 +2,7 @@
 
 > **作用域**：`backend/insightql/`。本文件补充 `../../AGENTS.md`，红线以根文件为准。
 >
-> **对齐依据**：`docs/02-功能详细设计.md` §5（召回）、§6（生成与校验）、§8.4（Badcase 闭环）、§9（模型与提示词）、§3.5（集成约束）、§10.3（审计事件）、§12.2（平台库 `t2sql`，21 张表，含 `audit_outbox`）；`docs/03-系统架构设计.md` §3.1（调用链）、§5（技术栈）、§8（可观测与审计）；`docs/01-需求分析说明书.md` §5.2；原型 `prototype/text2sql-prototype.html` 中 `app/*` 16 页。
+> **对齐依据**：`docs/02-功能详细设计.md` §5（召回）、§6（生成与校验）、§8.4（Badcase 闭环）、§9（模型与提示词）、§3.5（集成约束）、§10.3（审计事件）、§12.2（平台库 `t2sql`，22 张表，含 `audit_outbox` 与 `export_job`）；`docs/03-系统架构设计.md` §3.1（调用链）、§5（技术栈）、§8（可观测与审计）；`docs/01-需求分析说明书.md` §5.2；原型 `prototype/text2sql-prototype.html` 中 `app/*` 16 页。
 >
 > **服务定位**：Text2SQL 平台侧唯一业务后端。承担会话与 BFF、七步编排（七个 span）、召回、SQL 生成与 Guard、只读执行、洞察、评测、看板订阅。**不承担**身份认证、角色定义、密码校验、数据可见性判定。
 
@@ -45,13 +45,17 @@ backend/insightql/
 │  │  ├─ models.py            # 模型注册表与路由
 │  │  ├─ prompts.py           # 模板与版本、门禁
 │  │  ├─ eval.py              # 评测集、评测运行、报告
-│  │  └─ dashboards.py        # 看板与订阅
+│  │  ├─ badcases.py          # Badcase 待办池：列表、详情、认领、状态推进
+│  │  ├─ dashboards.py        # 看板、订阅（含立即试跑）
+│  │  ├─ exports.py           # 导出任务：创建、查询、下载地址
+│  │  └─ audit.py             # 审计对账 /api/v1/audit/reconcile
 │  ├─ pipeline/               # LangGraph：状态、节点、条件边、回退
-│  ├─ services/               # 领域服务：linking / prompt / generate / guard / execute / insight / audit
+│  ├─ services/               # 领域服务：linking / prompt / generate / guard / execute / insight / audit /
+│  │                          #   badcase / dashboard / export / channels / cron / scope_runner / reconcile
 │  ├─ clients/                # uniauth、llm、milvus、redis、kafka、minio
 │  ├─ repositories/           # SQLAlchemy 2.0 仓储，只此层写 SQL
 │  ├─ schemas/                # Pydantic 模型（请求/响应/内部 DTO 分开）
-│  ├─ core/                   # 配置、日志、OTel、异常、权限码常量、指纹算法
+│  ├─ core/                   # 配置、日志（JSON + 脱敏）、OTel、异常、权限码常量、指纹算法
 │  ├─ workers/                # Celery：eval_run、export、dashboard_refresh、subscribe_push
 │  └─ prompts/                # 6 个 Jinja2 模板的代码内骨架（线上以 DB 版本为准）
 ├─ migrations/                # Alembic，平台库 t2sql 的唯一 DDL 来源
@@ -82,6 +86,12 @@ REDIS_URL=redis://...
 MILVUS_URI=...
 LLM_BASE_URL=https://<在线厂商域名>/compatible-mode/v1
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+INTERNAL_SERVICE_TOKEN=<服务身份令牌：后台订阅/导出取 data-scope 时带 X-Service-Token>
+MINIO_ENDPOINT=localhost:9000 / MINIO_ACCESS_KEY / MINIO_SECRET_KEY / MINIO_BUCKET / MINIO_SECURE
+EXPORT_TTL_DAYS=7 / EXPORT_ROW_LIMIT=100000
+DASHBOARD_SCHEDULER_INTERVAL=30 / DASHBOARD_SCHEDULER_BATCH=10
+FEISHU_SIGN_SECRET=**** / SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / SMTP_FROM
+OTEL_TRACE_SAMPLE_RATIO=1.0
 ```
 
 - 配置用 `pydantic-settings` 定义 `Settings`，启动时校验必填项，缺配置**启动失败**而不是运行到一半报错。
@@ -177,18 +187,22 @@ Guard 用 `sqlglot` 做 AST 级检查，禁止用正则「大概看一下」：
 
 ## 9. 数据与异步
 
-- 元数据库表名以 `docs/02-功能详细设计.md` §12.2 为准：`datasource`、`ds_table`、`ds_column`、`semantic_model`、`metric`、`join_path`、`term`、`sample_qa`、`prompt_template`、`prompt_version`、`model_config`、`query_log`、`feedback`、`badcase`、`dashboard`、`dashboard_subscription`、`eval_dataset`、`eval_case`、`eval_run`、`eval_case_result`、`audit_outbox`（平台侧审计投递队列，与业务变更同事务）。新增表先改文档。
+- 元数据库表名以 `docs/02-功能详细设计.md` §12.2 为准：`datasource`、`ds_table`、`ds_column`、`semantic_model`、`metric`、`join_path`、`term`、`sample_qa`、`prompt_template`、`prompt_version`、`model_config`、`query_log`、`feedback`、`badcase`、`dashboard`、`dashboard_subscription`、`eval_dataset`、`eval_case`、`eval_run`、`eval_case_result`、`export_job`、`audit_outbox`（平台侧审计投递队列，与业务变更同事务）。新增表先改文档。
 - Redis 键统一 `t2sql:{domain}:{id}`，必须设置 TTL；会话态、结果缓存、权限缓存分开前缀，禁止 `KEYS *` 扫描。
 - Milvus 集合按用途拆：`schema_doc`、`col_value`、`example_qa`（与 `docs/02-功能详细设计.md` §5.2 一致）；写入必须带 `datasource_id` 与 `model_version`，便于重建。
 - Celery 任务必须幂等：评测按 `eval_run_id` 去重，导出按 `query_id` 去重，订阅推送按 `(dashboard_id, period)` 去重。
 - 长任务不占 HTTP 连接：导出、评测、看板刷新一律异步，接口只返回任务 ID。
+- **后台任务取数一律走 `scope_runner.run_scoped()`**：先取 data-scope（服务身份 `sub` + `X-Service-Token`）→ 快照列白名单 → Guard → 只读执行。禁止在后台任务里绕开 Guard 直连数据源，也禁止「取不到范围就降级为全量」。
+- 看板订阅按 `dashboard_subscription.created_by` 执行，导出按 `export_job.subject_id` 执行；不得用服务账号身份查业务数据（否则行级过滤失效，等价越权）。
+- 通道推送失败：订阅连续 3 次置 `dead` 并停用并告警，导出写 `error_code` 不回显内部错误；`target` 以 `dry://` 开头或凭据缺失时走 dry-run，只在本地与演练使用。
+- 看板 `sql_text` 原样执行，不做占位符替换；需要按时间刷新就在查询里写死口径，改口径即改 SQL 并留版本。
 
 ---
 
 ## 10. 审计（transactional outbox）
 
 - 审计事件与业务变更**同事务**写入 `t2sql` 的 outbox 表，再由 relay 批量投递认证中心 `/api/v1/audit/events`；禁止直接 `producer.send()` 或后台线程随手发。
-- 平台侧 10 个事件：`data.query`、`data.deny`、`data.export`、`sql.blocked`、`semantic.publish`、`prompt.publish`、`model.config.change`、`datasource.create`、`datasource.delete`、`dashboard.share`。
+- 平台侧 11 个事件：`data.query`、`data.deny`、`data.export`、`sql.blocked`、`semantic.publish`、`prompt.publish`、`model.config.change`、`datasource.create`、`datasource.delete`、`dashboard.share`（未启用）、`dashboard.push`。
 - `data.query` 必填：`subject`、`datasource`、`tables`、`sql_fingerprint`、`rows_returned`、`policy_hash`、`trace_id`。审计里只放指纹，不放完整 SQL；完整 SQL 留在 `query_log.sql_text`，用 `trace_id` 关联。
 - 事件必须带稳定 `event_id`（UUIDv7）用于幂等；relay 失败指数退避，最多重试 24h。
 - 新增事件 → 同步更新文档 10.6 节与对账口径，否则等于没写。

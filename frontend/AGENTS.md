@@ -52,14 +52,15 @@ frontend/
 
 ## 3. 页面与路由
 
-控制台 18 页（原型 16 页 + `/gate` 门禁与灰度 + `/badcases` Badcase 待办池，后者与 `/eval` 同权限）：
+控制台 19 页（原型 16 页 + `/gate` 门禁与灰度 + `/badcases` Badcase 待办池 + `/boards` 看板订阅看板，后者复用 `chatAsk` 权限）：
 
 | 路径 | 页面 | `meta.perm`（建议基线） |
 | --- | --- | --- |
 | `/dashboard` | 工作台 | — |
 | `/chat` | 对话式问数 | `text2sql:chat:ask` |
 | `/dashboards` | 看板与订阅 | — |
-| `/history` | 查询历史 | — |
+| `/boards` | 看板订阅看板（重跑、订阅增删启停、立即试跑） | `text2sql:chat:ask` |
+| `/history` | 查询历史（含导出 CSV/XLSX、保存为看板） | — |
 | `/datasources` | 数据源 | `text2sql:datasource:manage` |
 | `/semantic` | 语义模型 | `text2sql:semantic:edit` |
 | `/knowledge` | 术语与样例 | `text2sql:knowledge:manage` |
@@ -74,6 +75,8 @@ frontend/
 | `/deploy` | 技术栈与部署 | — |
 | `/observability` | 观测大盘（只读） | `text2sql:admin` |
 | `/tracing` | 链路与日志（只读） | `text2sql:admin` |
+
+导出按钮不做页面级权限判定，用 `v-perm="'text2sql:query:export'"` 控制；无该权限的账号（如 `analyst01`）看不到导出入口，后端同样 403，两层都在。
 
 管理台 8 页：`/login`、`/users`、`/orgs`、`/roles`、`/apps`、`/policies`、`/sessions`、`/audit`。
 小程序 5 屏：`/home`、`/chat`、`/result`、`/boards`、`/me`。
@@ -119,6 +122,8 @@ frontend/
 - `packages/api` 的类型由 `pnpm gen:api` 从 `/api/v1/openapi.json` 生成，**不手写**请求/响应 DTO；字段改名先改后端再重生成。
 - 统一走 `packages/api` 的 `apiFetch`（原生 `fetch`，`API_BASE` 取 `VITE_API_BASE`，默认 `http://localhost:8080`）：`credentials: 'include'`、有 body 时带 `Content-Type`、由 `setAccessTokenProvider` 注入 `Authorization: Bearer`，错误归一化成 `ApiError{status, code, message, details}`，403 的 `details` 带 `permission` / `policy_hash`。
 - 只对幂等 GET 做一次重试；`POST /ask`、导出、发布类接口**不自动重试**。
+- 导出是异步任务：`POST /api/v1/exports` 拿 `job_id`，再轮询 `GET /api/v1/exports/{id}`（最多 20 次 × 800ms，超时提示「稍后到查询历史重试」），`status='succeeded'` 后用返回的 `download_url` 触发下载；不要在页面里拼对象存储地址。
+- 看板/订阅的 12 个封装函数在 `packages/api/src/endpoints.ts` 末尾（看板 CRUD、重跑、订阅 CRUD、立即试跑、导出创建/查询）；`openapi.d.ts` 由 `docs/contracts/openapi.yaml` 重新生成，不要直接改生成的类型文件。
 - SSE 用 `fetch` + `ReadableStream` 解析（`EventSource` 不能带 Authorization 头），提交走 `POST /api/v1/ask` 拿 `query_id`，订阅 `GET /api/v1/ask/{id}/stream`；事件类型只有 `recall`、`generate`、`guard`、`execute`、`insight`、`done` 与 `error`，`meta` / `sql` / `table` / `chart` 是事件 `payload` 字段而非事件类型；组件卸载必须 `AbortController.abort()`。
 - 所有列表用游标分页；表格「加载更多」不重置已加载数据。
 - 请求取消、重复提交、并发竞态（快速切换会话）必须有处理，禁止后到的旧响应覆盖新状态。
