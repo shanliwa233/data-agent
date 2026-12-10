@@ -12,6 +12,30 @@ const notice = ref("");
 
 const loginHref = `${API_BASE}/oauth/login`;
 
+/**
+ * 同机其他端的快捷入口：三段服务分别跑在不同端口，用当前页面的 host 拼出来，
+ * 换机器 / 换域名都不用改代码；部署到统一域名时可用环境变量覆盖。
+ */
+function siblingUrl(port: number, override?: string): string {
+  if (override) {
+    return override;
+  }
+  return `${window.location.protocol}//${window.location.hostname}:${port}`;
+}
+
+const entries = [
+  {
+    label: "小程序端",
+    desc: "移动端问数（H5 / 微信小程序）",
+    href: siblingUrl(5175, import.meta.env.VITE_MINI_URL),
+  },
+  {
+    label: "统一认证",
+    desc: "账号、角色与数据范围管理台",
+    href: siblingUrl(5174, import.meta.env.VITE_AUTH_ADMIN_URL),
+  },
+];
+
 onMounted(async () => {
   const params = new URLSearchParams(window.location.search);
   const login = params.get("login");
@@ -98,6 +122,23 @@ onMounted(async () => {
           登录由认证中心（Spring Authorization Server）完成，本站不提供账号密码表单，也不保存密码。
           连续 5 次失败将锁定 30 分钟。
         </p>
+
+        <div class="auth__entries">
+          <p class="auth__entries-title">
+            其他入口
+          </p>
+          <a
+            v-for="entry in entries"
+            :key="entry.href"
+            class="auth__entry"
+            :href="entry.href"
+            target="_blank"
+            rel="noopener"
+          >
+            <span class="auth__entry-name">{{ entry.label }}<span class="auth__entry-arrow">↗</span></span>
+            <span class="auth__entry-desc">{{ entry.desc }}</span>
+          </a>
+        </div>
       </div>
     </main>
   </div>
@@ -274,6 +315,60 @@ onMounted(async () => {
   color: var(--iq-color-text-faint);
   font-size: 10.5px;
   line-height: 1.75;
+}
+
+.auth__entries {
+  margin-top: 16px;
+}
+
+.auth__entries-title {
+  margin: 0 0 8px;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.auth__entry {
+  display: block;
+  padding: 9px 11px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: var(--iq-radius-sm);
+  color: var(--iq-color-text);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.auth__entry + .auth__entry {
+  margin-top: 8px;
+}
+
+.auth__entry:hover {
+  border-color: #c7d2fe;
+  background: #f8fafc;
+}
+
+.auth__entry-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.auth__entry-arrow {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.auth__entry-desc {
+  display: block;
+  margin-top: 2px;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 
 @media (max-width: 900px) {
