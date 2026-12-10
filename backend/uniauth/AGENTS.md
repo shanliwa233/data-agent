@@ -85,6 +85,7 @@ backend/uniauth/
 | `POST /oauth/introspect` | 只对已注册 client 开放；返回 `sub`、`scope`、`exp`、`app` |
 | `GET /oauth/userinfo` | 只返回 `openid`、`name`、`org_path`；不返回邮箱以外的敏感字段 |
 | `POST /oauth/logout` | 吊销该会话的全部令牌，并写 `session.kick` 或 `token.revoke` 审计 |
+| `GET /oauth/end-session` | 浏览器登出：清 HttpSession + 吊销该主体全部授权，写 `session.logout` 审计；`post_logout_redirect_uri` 只认白名单 origin，匿名可达 |
 | `GET /.well-known/jwks.json` | 公钥轮换期间同时保留新旧 kid，至少重叠 24h |
 
 ### 4.2 鉴权与管理 API
@@ -154,7 +155,7 @@ backend/uniauth/
 - 哈希链：`hash = sha256(prev_hash || canonical_json(payload))`，`prev_hash` 取上一条（按 `id` 升序）；链的起点用全零字节。任何补写、改时间戳都会断链。
 - 分区：按月 `CREATE TABLE ... PARTITION OF`；满 180 天 `DETACH PARTITION` → 校验和 → 写 MinIO WORM → 删除分区本体。**禁止 `DELETE` 历史**（锁表且破坏链）。
 - 对账：每日按 `app + event` 比对「业务侧应产生」与「审计侧入库」，差异非 0 即 P1；对账 SQL 与阈值见 `docs/02-功能详细设计.md` §10.4。
-- 审计事件 12 个：`login.success` / `login.failed`、`mfa.verify`、`token.issue` / `token.revoke`、`session.kick`、`role.grant` / `role.revoke`、`policy.create` / `policy.update`、`app.scope.change`、`user.disable`。新增事件必须同步文档与对账口径。
+- 审计事件 13 个：`login.success` / `login.failed`、`mfa.verify`、`token.issue` / `token.revoke`、`session.kick` / `session.logout`、`role.grant` / `role.revoke`、`policy.create` / `policy.update`、`app.scope.change`、`user.disable`。新增事件必须同步文档与对账口径。
 
 ---
 

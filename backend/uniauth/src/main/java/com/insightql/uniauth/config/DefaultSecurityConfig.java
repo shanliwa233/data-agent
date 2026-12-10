@@ -37,6 +37,8 @@ public class DefaultSecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/", "/login", "/error", "/css/**", "/favicon.ico",
                                 "/.well-known/**").permitAll()
+                        // 浏览器登出：会话可能已过期，必须匿名可达，否则用户会被卡在 401 JSON 上
+                        .requestMatchers("/oauth/end-session").permitAll()
                         // data-scope / audit 允许服务身份进入：控制器内校验 X-Service-Token，缺令牌仍 401/403
                         .requestMatchers("/api/v1/data-scope").permitAll()
                         .requestMatchers("/api/v1/audit/events", "/api/v1/audit/stats").permitAll()
