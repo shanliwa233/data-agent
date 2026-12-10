@@ -827,8 +827,10 @@ class AskService:
             "status": row["status"],
             "columns": [],
             "rows": [],
-            "row_count": row["rows_returned"],
-            "elapsed_ms": row["duration_ms"],
+            # 失败/取消的记录没有结果集，rows_returned 为 NULL；这里必须落成 0，
+            # 否则 int 型响应字段会在校验阶段抛错，把「一条失败历史」变成 503。
+            "row_count": row["rows_returned"] or 0,
+            "elapsed_ms": row["duration_ms"] or 0,
             "sql_text": row["sql_text"],
             "sql_fingerprint": row["sql_fingerprint"],
             "policy_hash": row["policy_hash"],
