@@ -16,7 +16,7 @@ interface Point {
   value: number;
 }
 
-const MAX_POINTS = 12;
+const MAX_POINTS = 8;
 
 const measureIndex = computed(() => {
   const y = props.chart?.y;
@@ -53,7 +53,7 @@ const maxValue = computed(() => Math.max(...points.value.map((point) => Math.abs
 const total = computed(() => points.value.reduce((sum, point) => sum + Math.abs(point.value), 0));
 
 function widthRatio(value: number): string {
-  return `${Math.max((Math.abs(value) / maxValue.value) * 100, 2)}%`;
+  return `${Math.max((Math.abs(value) / maxValue.value) * 100, 3)}%`;
 }
 
 function shareRatio(value: number): string {
@@ -71,31 +71,31 @@ function formatValue(value: number): string {
 <template>
   <view v-if="chart && points.length" class="chart">
     <view v-if="chart.type === 'kpi'" class="kpi">
-      <text class="kpi-value">{{ formatValue(points[0]?.value ?? 0) }}</text>
-      <text class="kpi-label">{{ points[0]?.label }}</text>
+      <text class="kpi__value">{{ formatValue(points[0]?.value ?? 0) }}</text>
+      <text class="xs muted">{{ points[0]?.label }}</text>
     </view>
 
-    <view v-else-if="chart.type === 'pie'" class="pie">
-      <view v-for="point in points" :key="point.label" class="pie-row">
-        <text class="pie-label">{{ point.label }}</text>
-        <view class="pie-bar">
-          <view class="pie-fill" :style="{ width: shareRatio(point.value) }" />
+    <view v-else-if="chart.type === 'pie'" class="rows">
+      <view v-for="point in points" :key="point.label" class="chart-row">
+        <text class="chart-row__label">{{ point.label }}</text>
+        <view class="track">
+          <view class="fill fill--solid" :style="{ width: shareRatio(point.value) }" />
         </view>
-        <text class="pie-value">{{ shareRatio(point.value) }}</text>
+        <text class="chart-row__value">{{ shareRatio(point.value) }}</text>
       </view>
     </view>
 
-    <view v-else class="bars">
-      <view v-for="point in points" :key="point.label" class="bar-row">
-        <text class="bar-label">{{ point.label }}</text>
-        <view class="bar-track">
-          <view class="bar-fill" :style="{ width: widthRatio(point.value) }" />
+    <view v-else class="rows">
+      <view v-for="point in points" :key="point.label" class="chart-row">
+        <text class="chart-row__label">{{ point.label }}</text>
+        <view class="track">
+          <view class="fill" :style="{ width: widthRatio(point.value) }" />
         </view>
-        <text class="bar-value">{{ formatValue(point.value) }}</text>
+        <text class="chart-row__value">{{ formatValue(point.value) }}</text>
       </view>
     </view>
 
-    <text v-if="totalRows > points.length" class="chart-note">
+    <text v-if="totalRows > points.length" class="xs muted chart__note">
       仅展示前 {{ points.length }} 项，共 {{ totalRows }} 行
     </text>
   </view>
@@ -104,74 +104,72 @@ function formatValue(value: number): string {
 <style scoped>
 .chart {
   margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #eef1f6;
+  border-radius: 10px;
+  background: #fafbfd;
 }
 
 .kpi {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 1px;
 }
 
-.kpi-value {
-  font-size: 26px;
-  font-weight: 600;
+.kpi__value {
   color: #4f46e5;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
-.kpi-label {
-  color: #64748b;
-  font-size: 12px;
-}
-
-.bar-row,
-.pie-row {
+.chart-row {
   display: flex;
   align-items: center;
   margin-bottom: 6px;
 }
 
-.bar-label,
-.pie-label {
-  width: 84px;
-  font-size: 12px;
-  color: #0f172a;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.chart-row:last-child {
+  margin-bottom: 0;
 }
 
-.bar-track,
-.pie-bar {
+.chart-row__label {
+  width: 72px;
+  overflow: hidden;
+  color: #1e293b;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
   flex: 1;
-  height: 10px;
-  background: #f1f5f9;
-  border-radius: 5px;
+  height: 8px;
   margin: 0 8px;
   overflow: hidden;
+  border-radius: 4px;
+  background: #eef1f6;
 }
 
-.bar-fill {
-  height: 10px;
-  border-radius: 5px;
+.fill {
+  height: 8px;
+  border-radius: 4px;
   background: linear-gradient(90deg, #6366f1, #22d3ee);
 }
 
-.pie-fill {
-  height: 10px;
-  border-radius: 5px;
+.fill--solid {
   background: #4f46e5;
 }
 
-.bar-value,
-.pie-value {
-  width: 56px;
-  text-align: right;
-  font-size: 11px;
+.chart-row__value {
+  width: 54px;
   color: #64748b;
+  font-size: 10px;
+  text-align: right;
 }
 
-.chart-note {
-  font-size: 11px;
-  color: #64748b;
+.chart__note {
+  display: block;
+  margin-top: 6px;
 }
 </style>

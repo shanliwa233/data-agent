@@ -20,6 +20,13 @@ export default tseslint.config(
     },
   },
   {
+    // uni-app 运行时全局由编译器注入，不是 import 进来的模块
+    files: ["apps/mini/**/*.{ts,vue}"],
+    languageOptions: {
+      globals: { uni: "readonly", getApp: "readonly", getCurrentPages: "readonly" },
+    },
+  },
+  {
     rules: {
       "vue/multi-word-component-names": "off",
       "@typescript-eslint/consistent-type-imports": "error",

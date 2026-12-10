@@ -2,7 +2,11 @@
   "pages": [
     {
       "path": "pages/home/index",
-      "style": { "navigationBarTitleText": "InsightQL" }
+      "style": {
+        "navigationBarTitleText": "InsightQL",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
     },
     {
       "path": "pages/chat/index",
@@ -10,11 +14,15 @@
     },
     {
       "path": "pages/result/index",
-      "style": { "navigationBarTitleText": "结果" }
+      "style": { "navigationBarTitleText": "查询结果" }
     },
     {
       "path": "pages/boards/index",
-      "style": { "navigationBarTitleText": "看板" }
+      "style": {
+        "navigationBarTitleText": "我的看板",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
     },
     {
       "path": "pages/me/index",
@@ -22,10 +30,10 @@
     }
   ],
   "tabBar": {
-    "color": "#64748b",
+    "color": "#94a3b8",
     "selectedColor": "#4f46e5",
     "backgroundColor": "#ffffff",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
       { "pagePath": "pages/home/index", "text": "首页" },
       { "pagePath": "pages/chat/index", "text": "问数" },
@@ -37,6 +45,6 @@
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "InsightQL",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f4f6f8"
+    "backgroundColor": "#f5f6f8"
   }
 }

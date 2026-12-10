@@ -5,7 +5,7 @@ import { computed, ref } from "vue";
 import { answerClarify, createAsk } from "../../api/ask";
 import { currentAccessToken } from "../../api/http";
 import type { AskFrame, DonePayload, MpCardOut } from "../../api/types";
-import { ensureSession, restoreSession } from "../../stores/session";
+import { ensureSession, restoreSession, session } from "../../stores/session";
 import { setResult } from "../../stores/result";
 import { openAskStream } from "../../utils/sse";
 
@@ -15,18 +15,26 @@ import { openAskStream } from "../../utils/sse";
  */
 
 const question = ref("");
+const askedQuestion = ref("");
 const phase = ref<"idle" | "asking" | "clarify" | "done" | "error">("idle");
 const stageText = ref("");
 const errorText = ref("");
 const clarifyOptions = ref<string[]>([]);
 const queryId = ref("");
 const bullets = ref<string[]>([]);
+const reached = ref(0);
 let closeStream: (() => void) | null = null;
 
 const samples = ["近7天各主播的GMV前5", "本周退款率最高的3个品类", "昨天的支付订单量"];
 
-const busy = computed(() => phase.value === "asking");
-const canSend = computed(() => question.value.trim().length > 0 && !busy.value);
+const STAGES: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "recall", label: "召回" },
+  { key: "generate", label: "生成 SQL" },
+  { key: "guard", label: "安全校验" },
+  { key: "execute", label: "执行" },
+  { key: "insight", label: "结论" },
+  { key: "done", label: "完成" },
+];
 
 const STAGE_LABEL: Record<string, string> = {
   recall: "召回表与指标…",
@@ -37,10 +45,23 @@ const STAGE_LABEL: Record<string, string> = {
   done: "完成",
 };
 
+const busy = computed(() => phase.value === "asking");
+const canSend = computed(() => question.value.trim().length > 0 && !busy.value);
+const scopeText = computed(() =>
+  session.orgPath ? `当前可见范围：${session.orgPath}` : "权限由统一认证中心实时下发",
+);
+
 function stopStream(): void {
   if (closeStream) {
     closeStream();
     closeStream = null;
+  }
+}
+
+function advanceTo(event: string): void {
+  const index = STAGES.findIndex((stage) => stage.key === event);
+  if (index >= 0) {
+    reached.value = index;
   }
 }
 
@@ -51,8 +72,11 @@ function handleFrame(frame: AskFrame): void {
   if (frame.event === "insight") {
     const payload = frame.payload as { bullets?: string[] };
     bullets.value = payload.bullets ?? [];
+    advanceTo("insight");
     return;
   }
+
+  advanceTo(frame.event);
 
   if (frame.event === "clarify") {
     const payload = frame.payload as { question?: string; options?: { label?: string }[] };
@@ -77,7 +101,7 @@ function handleFrame(frame: AskFrame): void {
     const payload = frame.payload as unknown as DonePayload;
     const card: MpCardOut = {
       query_id: String(payload.query_id ?? queryId.value),
-      question: question.value.trim(),
+      question: askedQuestion.value || question.value.trim(),
       headline: bullets.value,
       columns: payload.columns ?? [],
       rows: (payload.rows ?? []) as string[][],
@@ -86,7 +110,7 @@ function handleFrame(frame: AskFrame): void {
       truncated: Boolean(payload.truncated),
       created_at: "",
     };
-    setResult(card.query_id, question.value.trim(), card);
+    setResult(card.query_id, card.question, card);
     phase.value = "done";
     stopStream();
     uni.navigateTo({ url: `/pages/result/index?queryId=${card.query_id}` });
@@ -97,12 +121,15 @@ async function ask(): Promise<void> {
   if (!ensureSession() || !canSend.value) {
     return;
   }
+  askedQuestion.value = question.value.trim();
   phase.value = "asking";
   stageText.value = "正在受理…";
+  reached.value = 0;
+  bullets.value = [];
   errorText.value = "";
   clarifyOptions.value = [];
   try {
-    const accepted = await createAsk(question.value.trim());
+    const accepted = await createAsk(askedQuestion.value);
     queryId.value = accepted.query_id;
     const token = currentAccessToken();
     closeStream = openAskStream(accepted.query_id, token, {
@@ -129,6 +156,7 @@ async function reply(answer: string): Promise<void> {
   }
   phase.value = "asking";
   stageText.value = "按补充口径重跑…";
+  reached.value = 0;
   try {
     await answerClarify(queryId.value, answer);
     const token = currentAccessToken();
@@ -157,98 +185,251 @@ function useVoice(): void {
 onShow(async () => {
   await restoreSession();
   ensureSession();
+  // 首页「推荐问题」用一次性缓存交接，读完即清，避免下次进页面又自动带上。
+  const pending = uni.getStorageSync("iq.pendingQuestion");
+  if (typeof pending === "string" && pending.length > 0) {
+    question.value = pending;
+    uni.removeStorageSync("iq.pendingQuestion");
+  }
 });
 
 onUnload(stopStream);
 </script>
 
 <template>
-  <view class="iq-page">
-    <view class="iq-card">
+  <view class="chat">
+    <view class="stream">
+      <view class="mrow">
+        <view class="mavatar">
+          IQ
+        </view>
+        <view class="mbubble">
+          <text class="xs muted">数据助手</text>
+          <text class="bubble__text">
+            你好，我可以帮你查销售、退款、库存等数据。只做只读查询，行级权限在生成前就已注入。
+          </text>
+          <text class="xs muted scope">{{ scopeText }}</text>
+        </view>
+      </view>
+
+      <view v-if="askedQuestion" class="mrow mrow--me">
+        <view class="mbubble mbubble--me">
+          {{ askedQuestion }}
+        </view>
+      </view>
+
+      <view v-if="phase === 'asking'" class="mrow">
+        <view class="mavatar">
+          IQ
+        </view>
+        <view class="mbubble">
+          <view class="steps">
+            <view
+              v-for="(stage, index) in STAGES"
+              :key="stage.key"
+              class="step"
+              :class="{ 'step--done': index < reached, 'step--on': index === reached }"
+            >
+              <text class="step__mark">{{ index < reached ? "✓" : index === reached ? "…" : "·" }}</text>
+              <text>{{ stage.label }}</text>
+            </view>
+          </view>
+          <text class="xs muted stage-text">{{ stageText }}</text>
+          <view class="running-bar" />
+        </view>
+      </view>
+
+      <view v-if="phase === 'clarify'" class="mrow">
+        <view class="mavatar">
+          IQ
+        </view>
+        <view class="mbubble mbubble--warn">
+          <text class="xs warn-title">需要确认口径</text>
+          <text class="bubble__text">{{ stageText }}</text>
+          <view class="pills">
+            <text
+              v-for="option in clarifyOptions"
+              :key="option"
+              class="pill"
+              @tap="reply(option)"
+            >{{ option }}</text>
+          </view>
+          <input
+            v-model="question"
+            class="clarify-input"
+            placeholder="或直接输入一句补充"
+            confirm-type="send"
+            @confirm="reply(question)"
+          >
+        </view>
+      </view>
+
+      <view v-if="phase === 'error'" class="mrow">
+        <view class="mavatar mavatar--danger">
+          !
+        </view>
+        <view class="mbubble mbubble--danger">
+          <text class="xs danger-title">查询未完成</text>
+          <text class="bubble__text">{{ errorText }}</text>
+          <view class="iq-ghost retry" @tap="ask">
+            重试
+          </view>
+        </view>
+      </view>
+
+      <view v-if="phase === 'idle'" class="samples">
+        <text class="mtitle">试试这些</text>
+        <view class="pills">
+          <text v-for="item in samples" :key="item" class="pill" @tap="pickSample(item)">{{ item }}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="composer">
+      <view class="voice" @tap="useVoice">
+        语音
+      </view>
       <textarea
         v-model="question"
-        class="input"
-        placeholder="例如：近7天各主播的GMV前5"
+        class="composer__input"
+        placeholder="继续追问，例如“下钻家电三级类目”"
         :disabled="busy"
         maxlength="200"
         auto-height
+        :show-confirm-bar="false"
+        confirm-type="send"
+        @confirm="ask"
       />
-      <view class="actions">
-        <view class="voice" @tap="useVoice">语音</view>
-        <view class="iq-primary send" :class="{ disabled: !canSend }" @tap="ask">提问</view>
+      <view class="send" :class="{ 'send--off': !canSend }" @tap="ask">
+        发送
       </view>
-      <view class="samples">
-        <text v-for="item in samples" :key="item" class="sample" @tap="pickSample(item)">
-          {{ item }}
-        </text>
-      </view>
-    </view>
-
-    <view v-if="phase === 'asking'" class="iq-card">
-      <text class="iq-sub">{{ stageText }}</text>
-      <view class="running-bar" />
-    </view>
-
-    <view v-if="phase === 'clarify'" class="iq-card">
-      <text class="stage-title">需要确认口径</text>
-      <text class="iq-sub clarify-question">{{ stageText }}</text>
-      <view class="options">
-        <view v-for="option in clarifyOptions" :key="option" class="iq-ghost option" @tap="reply(option)">
-          {{ option }}
-        </view>
-      </view>
-      <input class="input clarify-input" placeholder="或直接输入一句补充" @confirm="reply(question)" />
-    </view>
-
-    <view v-if="phase === 'error'" class="iq-card error-card">
-      <text class="stage-title">查询未完成</text>
-      <text class="iq-sub">{{ errorText }}</text>
-      <view class="iq-ghost retry" @tap="ask">重试</view>
     </view>
   </view>
 </template>
 
 <style scoped>
-.input {
-  width: 100%;
-  min-height: 64px;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.actions {
+.chat {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 12px 12px 0;
+  box-sizing: border-box;
+  background: #f5f6f8;
 }
 
-.voice {
-  color: #64748b;
-  font-size: 13px;
+.stream {
+  flex: 1;
 }
 
-.send {
-  width: 110px;
+.mrow {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-.disabled {
-  opacity: 0.45;
+.mrow--me {
+  justify-content: flex-end;
 }
 
-.samples {
+.mbubble {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #eef1f6;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.mbubble--me {
+  flex: 0 1 auto;
+  max-width: 76%;
+  margin-left: 52px;
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.mbubble--warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.mbubble--danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.mavatar {
+  background: #4f46e5;
+}
+
+.mavatar--danger {
+  background: #b91c1c;
+  font-size: 12px;
+}
+
+.bubble__text {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.65;
+}
+
+.scope {
+  display: block;
+  margin-top: 6px;
+}
+
+.warn-title {
+  color: #b45309;
+  font-size: 10.5px;
+}
+
+.danger-title {
+  color: #b91c1c;
+  font-size: 10.5px;
+}
+
+.steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 5px;
 }
 
-.sample {
-  font-size: 12px;
-  color: #4f46e5;
+.step {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid #eef1f6;
+  border-radius: 5px;
+  background: #f8fafc;
+  color: #94a3b8;
+  font-size: 9.5px;
+}
+
+.step__mark {
+  font-size: 9px;
+}
+
+.step--done {
+  border-color: #d1fae5;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.step--on {
+  border-color: #e0e7ff;
   background: #eef2ff;
-  border-radius: 12px;
-  padding: 4px 10px;
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.stage-text {
+  display: block;
+  margin-top: 8px;
 }
 
 .running-bar {
@@ -258,30 +439,76 @@ onUnload(stopStream);
   background: linear-gradient(90deg, #6366f1, #22d3ee);
 }
 
-.stage-title {
-  font-size: 14px;
-  font-weight: 600;
+.pills {
+  margin-top: 8px;
 }
 
-.clarify-question {
-  display: block;
-  margin: 6px 0 10px;
-  line-height: 1.6;
-}
-
-.option {
-  margin-bottom: 8px;
+.pill {
+  margin: 0 6px 6px 0;
 }
 
 .clarify-input {
+  height: 32px;
   margin-top: 4px;
+  padding: 0 10px;
   border: 1px solid #e6e9ef;
-  border-radius: 7px;
-  padding: 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 12px;
 }
 
-.error-card .retry {
-  margin-top: 10px;
-  width: 120px;
+.retry {
+  width: 110px;
+  height: 32px;
+  margin-top: 8px;
+  line-height: 32px;
+}
+
+.samples {
+  padding: 2px 2px 8px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 8px 10px;
+  border-top: 1px solid #eef1f6;
+  background: #ffffff;
+}
+
+.voice {
+  flex: 0 0 auto;
+  padding-bottom: 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.composer__input {
+  flex: 1;
+  min-height: 34px;
+  max-height: 88px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: #f4f6f9;
+  color: #0f172a;
+  font-size: 11.5px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.send {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.send--off {
+  opacity: 0.4;
 }
 </style>

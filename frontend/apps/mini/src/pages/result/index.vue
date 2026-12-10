@@ -36,34 +36,91 @@ function askAgain(): void {
 <template>
   <view class="iq-page">
     <view v-if="resultState.loading" class="iq-card">
-      <text class="iq-sub">正在加载结果…</text>
+      <text class="xs muted">正在加载结果…</text>
     </view>
 
     <view v-else-if="resultState.error" class="iq-card">
-      <text class="iq-title">结果已过期</text>
-      <text class="iq-sub block">{{ resultState.error }}</text>
-      <view class="iq-primary retry" @tap="askAgain">重新提问</view>
+      <view class="row">
+        <text class="tag r">已过期</text>
+        <view class="spacer" />
+      </view>
+      <text class="err__title">结果已过期</text>
+      <text class="xs muted err__text">{{ resultState.error }}</text>
+      <view class="iq-primary err__cta" @tap="askAgain">
+        重新提问
+      </view>
     </view>
 
     <template v-else-if="card">
       <ResultCard :card="card" />
-      <view class="iq-ghost bottom" @tap="askAgain">继续提问</view>
+
+      <view class="row actions">
+        <view class="iq-ghost actions__btn" @tap="askAgain">继续提问</view>
+        <button class="iq-primary actions__btn actions__btn--pri" open-type="share">
+          分享给同事
+        </button>
+      </view>
+
+      <text class="footnote">结果可分享给同事 · 分享只带 query_id，不带数据与 SQL</text>
     </template>
   </view>
 </template>
 
 <style scoped>
-.block {
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.err__title {
   display: block;
-  margin: 8px 0 12px;
-  line-height: 1.6;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.retry {
-  width: 140px;
-}
-
-.bottom {
+.err__text {
+  display: block;
   margin-top: 4px;
+}
+
+.err__cta {
+  width: 132px;
+  margin-top: 12px;
+}
+
+.actions {
+  gap: 8px;
+}
+
+.actions__btn {
+  flex: 1;
+  margin: 0;
+}
+
+.actions__btn--pri {
+  border: 1px solid #4f46e5;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 36px;
+}
+
+.actions__btn--pri::after {
+  border: none;
+}
+
+.footnote {
+  display: block;
+  margin-top: 12px;
+  color: #94a3b8;
+  font-size: 10px;
+  text-align: center;
 }
 </style>
