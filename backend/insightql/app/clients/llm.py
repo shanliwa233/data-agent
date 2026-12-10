@@ -78,26 +78,29 @@ class LlmClient:
             "top_p": model.params.get("top_p", 0.9),
             "max_tokens": model.params.get("max_tokens", 1024),
         }
-        try:
-            response = await self._client.post(
-                f"{base}/chat/completions",
-                json=payload,
-                headers=self._headers(model),
-            )
-        except httpx.HTTPError as exc:
-            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型服务暂不可用") from exc
-        if response.status_code not in {200, 201}:
-            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型服务返回异常")
-        body = response.json()
-        try:
-            text = str(body["choices"][0]["message"]["content"])
-            usage = body.get("usage", {})
-            tokens_in = int(usage.get("prompt_tokens", 0))
-            tokens_out = int(usage.get("completion_tokens", 0))
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型返回结构不正确") from exc
-        if not text.strip():
-            raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型返回为空")
+        for attempt in range(2):
+            try:
+                response = await self._client.post(
+                    f"{base}/chat/completions",
+                    json=payload,
+                    headers=self._headers(model),
+                )
+            except httpx.HTTPError as exc:
+                raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型服务暂不可用") from exc
+            if response.status_code not in {200, 201}:
+                raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型服务返回异常")
+            body = response.json()
+            try:
+                text = str(body["choices"][0]["message"]["content"])
+                usage = body.get("usage", {})
+                tokens_in = int(usage.get("prompt_tokens", 0))
+                tokens_out = int(usage.get("completion_tokens", 0))
+            except (KeyError, IndexError, TypeError, ValueError) as exc:
+                raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型返回结构不正确") from exc
+            if text.strip():
+                break
+            if attempt == 1:
+                raise ApiError(503, "UPSTREAM_UNAVAILABLE", "模型返回为空")
         return LlmCompletion(
             text=text.strip(),
             model_code=model.code,

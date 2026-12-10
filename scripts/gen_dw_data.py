@@ -167,6 +167,7 @@ COLUMNS: dict[str, list[str]] = {
         "anchor_id",
         "anchor_name",
         "anchor_level",
+        "region",
         "agency_id",
         "agency_name",
         "follow_cnt",
@@ -288,6 +289,7 @@ COLUMNS: dict[str, list[str]] = {
         "session_id",
         "room_id",
         "anchor_id",
+        "region",
         "dt",
         "uv",
         "enter_cnt",
@@ -307,6 +309,7 @@ COLUMNS: dict[str, list[str]] = {
     ],
     "dws_anchor_day": [
         "anchor_id",
+        "region",
         "dt",
         "session_cnt",
         "live_minutes",
@@ -332,6 +335,7 @@ COLUMNS: dict[str, list[str]] = {
     ],
     "dws_room_hour": [
         "room_id",
+        "region",
         "dt",
         "hour_no",
         "uv",
@@ -352,6 +356,7 @@ COLUMNS: dict[str, list[str]] = {
     ],
     "ads_gmv_overview_day": [
         "dt",
+        "region",
         "gmv",
         "pay_order_cnt",
         "pay_user_cnt",
@@ -365,6 +370,7 @@ COLUMNS: dict[str, list[str]] = {
     ],
     "ads_anchor_rank_day": [
         "dt",
+        "region",
         "rank_no",
         "anchor_id",
         "anchor_name",
@@ -475,6 +481,7 @@ def build_dims(
                 "anchor_id": index,
                 "anchor_name": name,
                 "anchor_level": level,
+                "region": weighted_pick(rng, REGIONS, [0.38, 0.27, 0.23, 0.12]),
                 "follow_cnt": int(
                     rng.uniform(50_000, 6_000_000) * (1.6 if level == "S" else 1.0)
                 ),
@@ -487,6 +494,7 @@ def build_dims(
                 index,
                 name,
                 level,
+                anchors[-1]["region"],
                 None if is_self else rng.randint(1, 8),
                 "" if is_self else f"星耀机构{rng.randint(1, 8)}",
                 anchors[-1]["follow_cnt"],
@@ -596,7 +604,10 @@ def build_dims(
                     ),
                 )
 
+    user_regions: dict[int, str] = {}
     for user_id in range(1, args.users + 1):
+        region = weighted_pick(rng, REGIONS, [0.38, 0.27, 0.23, 0.12])
+        user_regions[user_id] = region
         bulk.add(
             "dim_user",
             (
@@ -605,7 +616,7 @@ def build_dims(
                 weighted_pick(rng, [1, 2, 0], [0.45, 0.5, 0.05]),
                 rng.choice(AGE_RANGES),
                 weighted_pick(rng, CITY_LEVELS, [0.25, 0.4, 0.35]),
-                weighted_pick(rng, REGIONS, [0.38, 0.27, 0.23, 0.12]),
+                region,
                 days[0]
                 - dt.timedelta(days=rng.randint(0, 1000), minutes=rng.randint(0, 1440)),
                 None,
@@ -616,7 +627,13 @@ def build_dims(
             ),
         )
 
-    return {"anchors": anchors, "rooms": rooms, "products": products, "skus": skus}
+    return {
+        "anchors": anchors,
+        "rooms": rooms,
+        "products": products,
+        "skus": skus,
+        "user_regions": user_regions,
+    }
 
 
 def build_sessions(
@@ -1023,6 +1040,7 @@ def build_orders(
             refunds.append(
                 {
                     "order_id": order_id,
+                    "user_id": user_id,
                     "amount": refund_amount,
                     "applied_at": applied_at,
                     "dt": applied_at.date(),
@@ -1069,6 +1087,13 @@ def build_aggregates(
     rng: random.Random,
 ) -> None:
     """由明细聚合 DWS / ADS，保证各层口径自洽。"""
+
+    anchor_region = {
+        anchor["anchor_id"]: anchor["region"] for anchor in dims["anchors"]
+    }
+    room_region = {
+        room["room_id"]: anchor_region[room["anchor_id"]] for room in dims["rooms"]
+    }
 
     empty_anchor_slot = {
         "pay_order_cnt": 0,
@@ -1120,6 +1145,18 @@ def build_aggregates(
             "order_users": set(),
         }
     )
+    user_regions = dims["user_regions"]
+    per_day_region: dict[tuple[dt.date, str], dict] = defaultdict(
+        lambda: {
+            "gmv": 0.0,
+            "pay_order_cnt": 0,
+            "pay_users": set(),
+            "refund": 0.0,
+            "live_gmv": 0.0,
+            "shelf_gmv": 0.0,
+            "order_users": set(),
+        }
+    )
 
     # ---------- 订单侧
     for order in orders:
@@ -1134,6 +1171,10 @@ def build_aggregates(
             ] += 1
 
         per_day[order["created_at"].date()]["order_users"].add(order["user_id"])
+        region = user_regions[order["user_id"]]
+        per_day_region[(order["created_at"].date(), region)]["order_users"].add(
+            order["user_id"]
+        )
         if order["paid_at"] is None:
             continue
 
@@ -1143,10 +1184,16 @@ def build_aggregates(
         bucket["gmv"] = money(bucket["gmv"] + amount)
         bucket["pay_order_cnt"] += 1
         bucket["pay_users"].add(order["user_id"])
+        region_bucket = per_day_region[(paid_day, region)]
+        region_bucket["gmv"] = money(region_bucket["gmv"] + amount)
+        region_bucket["pay_order_cnt"] += 1
+        region_bucket["pay_users"].add(order["user_id"])
         if order["channel"] == "live":
             bucket["live_gmv"] = money(bucket["live_gmv"] + amount)
+            region_bucket["live_gmv"] = money(region_bucket["live_gmv"] + amount)
         else:
             bucket["shelf_gmv"] = money(bucket["shelf_gmv"] + amount)
+            region_bucket["shelf_gmv"] = money(region_bucket["shelf_gmv"] + amount)
 
         if session_id and session_id in per_session:
             stat = per_session[session_id]
@@ -1179,6 +1226,10 @@ def build_aggregates(
             continue
         day = refund["dt"]
         per_day[day]["refund"] = money(per_day[day]["refund"] + refund["amount"])
+        refund_region = user_regions[refund["user_id"]]
+        per_day_region[(day, refund_region)]["refund"] = money(
+            per_day_region[(day, refund_region)]["refund"] + refund["amount"]
+        )
         if refund["anchor_id"]:
             slot = per_anchor_day[(refund["anchor_id"], day)]
             slot["refund"] = money(slot["refund"] + refund["amount"])
@@ -1212,6 +1263,7 @@ def build_aggregates(
                 session["session_id"],
                 session["room_id"],
                 session["anchor_id"],
+                anchor_region[session["anchor_id"]],
                 session["dt"],
                 uv,
                 traffic["enter_cnt"],
@@ -1250,6 +1302,7 @@ def build_aggregates(
             "dws_anchor_day",
             (
                 anchor_id,
+                anchor_region[anchor_id],
                 day,
                 slot["session_cnt"],
                 slot["live_minutes"],
@@ -1288,6 +1341,7 @@ def build_aggregates(
             "dws_room_hour",
             (
                 room_id,
+                room_region[room_id],
                 day,
                 hour,
                 len(slot["uv"]),
@@ -1323,18 +1377,20 @@ def build_aggregates(
             ),
         )
 
-    # ---------- 大盘日
-    for day in days:
-        bucket = per_day.get(day)
-        if not bucket or bucket["gmv"] == 0:
+    # ---------- 大盘日（按买家大区分行）
+    for (day, region), bucket in per_day_region.items():
+        if bucket["gmv"] == 0:
             continue
         gmv = bucket["gmv"]
         refund = bucket["refund"]
-        dau = len(bucket["order_users"] | day_sets.get(day, {}).get("enter", set()))
+        enter_users = day_sets.get(day, {}).get("enter", set())
+        region_enter = {u for u in enter_users if user_regions.get(u) == region}
+        dau = len(bucket["order_users"] | region_enter)
         bulk.add(
             "ads_gmv_overview_day",
             (
                 day,
+                region,
                 gmv,
                 bucket["pay_order_cnt"],
                 len(bucket["pay_users"]),
@@ -1350,16 +1406,16 @@ def build_aggregates(
             ),
         )
 
-    # ---------- 主播日排行（每日 Top 20）
+    # ---------- 主播日排行（每日每大区 Top 20）
     anchor_names = {
         anchor["anchor_id"]: anchor["anchor_name"] for anchor in dims["anchors"]
     }
-    rank_rows: dict[dt.date, list[tuple]] = defaultdict(list)
+    rank_rows: dict[tuple[dt.date, str], list[tuple]] = defaultdict(list)
     for (anchor_id, day), slot in per_anchor_day.items():
         if slot["session_cnt"] == 0 or slot["gmv"] <= 0:
             continue
         uv = anchor_day_uv.get((anchor_id, day), 0)
-        rank_rows[day].append(
+        rank_rows[(day, anchor_region[anchor_id])].append(
             (
                 anchor_id,
                 slot["gmv"],
@@ -1368,7 +1424,7 @@ def build_aggregates(
                 money(slot["gmv"] / uv * 1000) if uv else None,
             )
         )
-    for day, rows in rank_rows.items():
+    for (day, region), rows in rank_rows.items():
         rows.sort(key=lambda row: row[1], reverse=True)
         for position, (anchor_id, gmv, pay_cnt, uv, gpm) in enumerate(
             rows[:20], start=1
@@ -1377,6 +1433,7 @@ def build_aggregates(
                 "ads_anchor_rank_day",
                 (
                     day,
+                    region,
                     position,
                     anchor_id,
                     anchor_names[anchor_id],

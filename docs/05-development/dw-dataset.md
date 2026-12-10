@@ -54,22 +54,24 @@ kms://ds/live_dw_ro  →  .env 的 KMS_DS_LIVE_DW_RO
 | DIM | `dim_product` | 商品维，120 行（L1/L2 类目、品牌、店铺） |
 | DIM | `dim_sku` | SKU 维，241 行 |
 | DWD | `dwd_order` | 订单主表，3000 行（支付/未支付/取消） |
-| DWD | `dwd_order_item` | 订单明细，4455 行 |
-| DWD | `dwd_pay_flow` | 支付流水，2598 行 |
-| DWD | `dwd_refund` | 退款单，231 行（含已拒绝） |
-| DWD | `dwd_live_session` | 直播场次，598 行 |
-| DWD | `dwd_live_view_log` | 观看日志，486212 行（最大表） |
-| DWD | `dwd_live_interact` | 互动日志（点赞/评论/加购），77941 行 |
-| DWS | `dws_live_session_stat` | 场次级汇总，598 行 |
-| DWS | `dws_anchor_day` | 主播日汇总，444 行 |
-| DWS | `dws_product_day` | 商品日汇总，2125 行 |
-| DWS | `dws_room_hour` | 直播间小时级流量，1978 行 |
+| DWD | `dwd_order_item` | 订单明细，4410 行 |
+| DWD | `dwd_pay_flow` | 支付流水，2584 行 |
+| DWD | `dwd_refund` | 退款单，234 行（含已拒绝） |
+| DWD | `dwd_live_session` | 直播场次，581 行 |
+| DWD | `dwd_live_view_log` | 观看日志，542648 行（最大表） |
+| DWD | `dwd_live_interact` | 互动日志（点赞/评论/加购），85574 行 |
+| DWS | `dws_live_session_stat` | 场次级汇总，581 行 |
+| DWS | `dws_anchor_day` | 主播日汇总，430 行 |
+| DWS | `dws_product_day` | 商品日汇总，2124 行 |
+| DWS | `dws_room_hour` | 直播间小时级流量，1938 行 |
 | DWS | `dws_funnel_day` | 全站日漏斗，30 行 |
-| ADS | `ads_gmv_overview_day` | 大盘日汇总，30 行 |
-| ADS | `ads_anchor_rank_day` | 主播日榜，407 行 |
-| ADS | `ads_category_rank_day` | 类目日榜，450 行 |
+| ADS | `ads_gmv_overview_day` | 大盘日汇总，120 行（按买家大区分行） |
+| ADS | `ads_anchor_rank_day` | 主播日榜，396 行（按大区分榜） |
+| ADS | `ads_category_rank_day` | 类目日榜，449 行 |
 
-合计 587,534 行（默认 3000 单 / 30 天 / seed 20261209）。所有表和列都带中文 `COMMENT`，`check_ddl_comments` 对平台库生效、对数仓不强制，但同步进语义模型时注释就是召回的主要线索，不能省。
+合计 651,532 行（默认 3000 单 / 30 天 / seed 20261209，2026-12-10 重新生成）。所有表和列都带中文 `COMMENT`，`check_ddl_comments` 对平台库生效、对数仓不强制，但同步进语义模型时注释就是召回的主要线索，不能省。
+
+> **区域维度（R-01）**：`dim_anchor.region` 存主播所属大区；`dws_live_session_stat`、`dws_anchor_day`、`dws_room_hour` 冗余该列，`ads_anchor_rank_day` 按大区分榜；`ads_gmv_overview_day.region` 是买家所属大区。这样 `region IN ('华东')` 的行级策略在主播、场次、直播间小时和大盘指标上都有列可落，不再 fail-closed。
 
 `ads_category_rank_day.category_l2` 声明为 `NOT NULL DEFAULT ''`（它参与主键，MySQL 会隐式改非空，干脆显式写上），主键 `(dt, category_l1, category_l2)`，`rank_no` 另建 `ix_rank_category (dt, rank_no)`。
 

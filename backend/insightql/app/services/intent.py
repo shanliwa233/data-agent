@@ -1,6 +1,7 @@
 """意图解析与槽位澄清（P0-20）：规则抽取时间 / 维度 / 口径槽位。
 
-P0 不接 LLM 意图模型：用关键词与正则兜底，保证链路可跑、可测。
+时间缺失按 Prompt 的近 7 天兜底，维度缺失按全站/按时间汇总，只有指标口径听不出来才反问，
+避免把「昨天全站 GMV」这类完整问题误判成缺维度。
 澄清策略（docs/02 §2.3）：最多反问 2 轮；第 3 轮不再追问，直接给候选理解让用户点选。
 """
 
@@ -20,15 +21,17 @@ _TIME_PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
 
 _METRIC_TERMS: Final[frozenset[str]] = frozenset(
     {
-        "销售额", "gmv", "成交额", "订单数", "订单量", "观看人数", "观看人次",
-        "在线人数", "佣金", "转化率", "客单价", "退款", "点赞", "场观", "uv", "pv",
+        "销售额", "gmv", "gpm", "成交额", "订单数", "订单量", "支付订单", "支付人数",
+        "观看人数", "观看人次", "在线人数", "峰值", "佣金", "转化率", "客单价",
+        "退款", "点赞", "场观", "uv", "pv", "开播", "场次", "时长", "加购",
+        "支付件数", "销量", "件数", "粉丝", "互动", "评论", "分享",
     }
 )
 
 _DIMENSION_TERMS: Final[frozenset[str]] = frozenset(
     {
         "地区", "省份", "城市", "区域", "主播", "达人", "商品", "品类", "房间",
-        "直播间", "日期", "星期", "渠道", "品牌", "sku", "类目",
+        "直播间", "日期", "每天", "每日", "星期", "渠道", "品牌", "sku", "类目",
     }
 )
 
@@ -95,11 +98,18 @@ def analyze(question: str, clarify_round: int) -> IntentResult:
     if not missing:
         return IntentResult(slots=slots, missing=[], candidates=[], needs_clarify=False)
 
+    # 维度缺失不是歧义：按全站汇总或按时间分组都能给出确定答案；时间缺失由 Prompt 统一按近 7 天兜底。
+    # 只有「指标口径」真的听不出来时才值得打断用户。
+    blocking = [slot for slot in missing if slot == "metric"]
+    if not blocking:
+        return IntentResult(slots=slots, missing=missing, candidates=candidates, needs_clarify=False)
+
+    blocking_candidates = [_CANDIDATE_HINTS[slot] for slot in blocking]
     if clarify_round >= MAX_CLARIFY_ROUNDS:
         # 第 3 轮：给候选，不再阻塞反问。
         return IntentResult(
-            slots=slots, missing=missing, candidates=candidates, needs_clarify=False
+            slots=slots, missing=blocking, candidates=blocking_candidates, needs_clarify=False
         )
     return IntentResult(
-        slots=slots, missing=missing, candidates=candidates, needs_clarify=True
+        slots=slots, missing=blocking, candidates=blocking_candidates, needs_clarify=True
     )

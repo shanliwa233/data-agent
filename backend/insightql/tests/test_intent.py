@@ -26,8 +26,20 @@ def test_after_max_rounds_gives_candidates_without_blocking() -> None:
     assert result.candidates
 
 
+def test_missing_dimension_does_not_block_global_aggregate() -> None:
+    result = analyze("昨天全站支付 GMV、支付订单数和支付人数是多少？", clarify_round=0)
+    assert not result.needs_clarify
+    assert "dimension" in result.missing
+    assert "metric" not in result.missing
+
+
+def test_missing_time_does_not_block_when_metric_present() -> None:
+    result = analyze("支付 GMV 是多少", clarify_round=0)
+    assert not result.needs_clarify
+
+
 def test_round_one_still_clarifies() -> None:
-    result = analyze("看看销售额", clarify_round=1)
+    result = analyze("看看数据", clarify_round=1)
     assert result.needs_clarify
 
 

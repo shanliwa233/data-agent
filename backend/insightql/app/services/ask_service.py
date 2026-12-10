@@ -430,12 +430,8 @@ class AskService:
     async def ask(
         self, sub: str, token: str, question: str, datasource_code: str | None
     ) -> ActiveQuery:
-        active = self._active_by_sub.get(sub, 0)
-        if active >= MAX_CONCURRENT_PER_SUB:
-            raise ApiError(
-                429, "RATE_LIMITED", "当前并发查询已达上限，请稍后再试"
-            )
         datasource = await self.resolve_datasource(datasource_code)
+        self._acquire(sub)
         query_id = uuid.uuid4().hex
         trace_id = uuid.uuid4().hex
         ctx = QueryContext(
@@ -464,18 +460,37 @@ class AskService:
         orchestrator = Orchestrator(ctx, self._ports)
         entry = ActiveQuery(ctx=ctx, orchestrator=orchestrator)
         self._active[query_id] = entry
-        self._active_by_sub[sub] = active + 1
-        entry.task = asyncio.create_task(orchestrator.run())
+        entry.task = asyncio.create_task(self._run_query(entry))
         entry.task.add_done_callback(lambda task: self._on_task_done(sub, query_id, task))
         return entry
 
+    async def _run_query(
+        self, entry: ActiveQuery, answer: str | None = None, option_id: str | None = None
+    ) -> None:
+        """一次问数的父 span：让七个业务 span 串在同一棵树上，而不是七个根 span。"""
+        with span("t2sql.ask", **{"t2sql.query_id": entry.ctx.query_id}):
+            if answer is None:
+                await entry.orchestrator.run()
+            else:
+                await entry.orchestrator.resume(answer, option_id)
+
+    def _acquire(self, sub: str) -> None:
+        active = self._active_by_sub.get(sub, 0)
+        if active >= MAX_CONCURRENT_PER_SUB:
+            raise ApiError(429, "RATE_LIMITED", "当前并发查询已达上限，请稍后再试")
+        self._active_by_sub[sub] = active + 1
+
     def _on_task_done(self, sub: str, query_id: str, task: asyncio.Task[Any]) -> None:
-        """澄清是挂起态，必须保留 entry 供 `/clarify` 续跑；只有终态或异常才释放。"""
+        """终态与澄清挂起都释放执行槽；entry 保留，供 `/clarify` 续跑。"""
         entry = self._active.get(query_id)
         if task.cancelled() or task.exception() is not None:
             self._release(sub, query_id)
             return
         if entry is not None and entry.ctx.state.value == "clarify":
+            # 挂起态不占用并发槽，否则用户不回答会把后续问数永久挡在 429 外。
+            count = self._active_by_sub.get(sub, 0)
+            if count > 0:
+                self._active_by_sub[sub] = count - 1
             return
         self._release(sub, query_id)
 
@@ -497,7 +512,8 @@ class AskService:
         entry = self.get(query_id)
         if entry.ctx.state.value != "clarify":
             raise ApiError(409, "SEMANTIC_VERSION_CONFLICT", "当前状态不可提交澄清答案")
-        entry.task = asyncio.create_task(entry.orchestrator.resume(answer, option_id))
+        self._acquire(entry.ctx.sub)
+        entry.task = asyncio.create_task(self._run_query(entry, answer, option_id))
         entry.task.add_done_callback(
             lambda task: self._on_task_done(entry.ctx.sub, query_id, task)
         )

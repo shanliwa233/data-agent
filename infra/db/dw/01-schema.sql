@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS dim_anchor (
   anchor_id    bigint      NOT NULL COMMENT '主播 ID',
   anchor_name  varchar(64) NOT NULL COMMENT '主播昵称',
   anchor_level varchar(16)          COMMENT '主播等级，如 S / A / B / C',
+  region       varchar(16)          COMMENT '主播所属大区，如 华东 / 华南 / 华北 / 西南，行级权限按此过滤',
   agency_id    bigint               COMMENT '所属机构 ID',
   agency_name  varchar(64)          COMMENT '所属机构名称，自播为空',
   follow_cnt   int                  COMMENT '累计粉丝数',
@@ -218,6 +219,7 @@ CREATE TABLE IF NOT EXISTS dws_live_session_stat (
   session_id      bigint        NOT NULL COMMENT '场次 ID',
   room_id         bigint        NOT NULL COMMENT '直播间 ID',
   anchor_id       bigint        NOT NULL COMMENT '主播 ID',
+  region          varchar(16)            COMMENT '主播所属大区（冗余自 dim_anchor，用于行级权限过滤）',
   dt              date          NOT NULL COMMENT '开播日期',
   uv              int           NOT NULL COMMENT '观看人数（user_id 去重）',
   enter_cnt       int           NOT NULL COMMENT '进入次数（含同一人多进）',
@@ -239,6 +241,7 @@ CREATE TABLE IF NOT EXISTS dws_live_session_stat (
 
 CREATE TABLE IF NOT EXISTS dws_anchor_day (
   anchor_id     bigint        NOT NULL COMMENT '主播 ID',
+  region        varchar(16)            COMMENT '主播所属大区（冗余自 dim_anchor，用于行级权限过滤）',
   dt            date          NOT NULL COMMENT '统计日期',
   session_cnt   int           NOT NULL COMMENT '开播场次数',
   live_minutes  int           NOT NULL COMMENT '开播总时长，分钟',
@@ -268,6 +271,7 @@ CREATE TABLE IF NOT EXISTS dws_product_day (
 
 CREATE TABLE IF NOT EXISTS dws_room_hour (
   room_id   bigint        NOT NULL COMMENT '直播间 ID',
+  region    varchar(16)            COMMENT '直播间所属主播的大区（冗余自 dim_anchor）',
   dt        date          NOT NULL COMMENT '统计日期',
   hour_no   tinyint       NOT NULL COMMENT '小时 0-23',
   uv        int           NOT NULL COMMENT '该小时观看人数',
@@ -296,6 +300,7 @@ CREATE TABLE IF NOT EXISTS dws_funnel_day (
 
 CREATE TABLE IF NOT EXISTS ads_gmv_overview_day (
   dt              date          NOT NULL COMMENT '统计日期',
+  region          varchar(16)   NOT NULL COMMENT '买家所属大区，按大区分别汇总',
   gmv             decimal(16,2) NOT NULL COMMENT '支付 GMV，元（不扣退款）',
   pay_order_cnt   int           NOT NULL COMMENT '支付订单数',
   pay_user_cnt    int           NOT NULL COMMENT '支付人数',
@@ -306,19 +311,20 @@ CREATE TABLE IF NOT EXISTS ads_gmv_overview_day (
   shelf_gmv       decimal(16,2) NOT NULL DEFAULT 0 COMMENT '非直播（短视频/搜索/店铺）GMV，元',
   live_gmv_ratio  decimal(6,4)           COMMENT '直播 GMV 占比',
   dau             int                    COMMENT '当日活跃用户数',
-  PRIMARY KEY (dt)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='大盘日汇总：看板首屏与「昨天卖了多少」类问题直接命中';
+  PRIMARY KEY (dt, region)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='大盘日汇总：按买家大区分行，看板首屏与「昨天卖了多少」类问题直接命中';
 
 CREATE TABLE IF NOT EXISTS ads_anchor_rank_day (
   dt            date          NOT NULL COMMENT '统计日期',
-  rank_no       int           NOT NULL COMMENT '排名，从 1 开始',
+  region        varchar(16)   NOT NULL COMMENT '主播所属大区，按大区分别排名',
+  rank_no       int           NOT NULL COMMENT '大区内排名，从 1 开始',
   anchor_id     bigint        NOT NULL COMMENT '主播 ID',
   anchor_name   varchar(64)   NOT NULL COMMENT '主播昵称',
   gmv           decimal(14,2) NOT NULL COMMENT '支付 GMV，元',
   pay_order_cnt int           NOT NULL COMMENT '支付订单数',
   uv            int           NOT NULL COMMENT '观看人数',
   gpm           decimal(12,2)          COMMENT '每千次观看成交额，元',
-  PRIMARY KEY (dt, rank_no),
+  PRIMARY KEY (dt, region, rank_no),
   KEY ix_rank_anchor (anchor_id, dt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='主播日排行：取每日 Top 20，避免问数时全表排序';
 

@@ -119,7 +119,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 
 | 步 | 节点职责 | 失败处理 |
 | --- | --- | --- |
-| ① 意图解析 | 判断是否缺时间范围/口径/维度 | 置信度低或关键槽位缺失 → `clarify` 反问，不硬答 |
+| ① 意图解析 | 只对指标口径缺失澄清；时间按近 7 天、维度按全站汇总兜底 | 指标听不出来 → `clarify` 反问，不硬答 |
 | ② 两阶段 Schema Linking | 先选表（≤ 8 张），再在表内选字段（≤ 30 列），值检索补枚举 | 无命中 → 二次召回；仍无 → 提示换问法 |
 | ③ 权限注入 | 行级条件、禁用列、掩码规则进入上下文与 AST | 缺 `row_filter` → 拒绝 |
 | ④ SQL 生成 | 按复杂度路由模型，Jinja2 渲染模板 | 超时/限流 → 降级路由 |
@@ -129,7 +129,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 
 **不许把整库 Schema 塞进上下文**。召回上下文有硬上限（表 ≤ 8、列 ≤ 30、Few-shot 3~5 条），超限裁剪而不是截断字符串。
 
-**Span 名固定七个**：`t2sql.authz`、`t2sql.schema_link`、`t2sql.prompt_render`、`t2sql.generate`、`t2sql.guard`、`t2sql.exec`、`t2sql.insight`。属性名见 `docs/03-系统架构设计.md` §8.3，不要自创 `step1`、`llm_call` 这类名字。
+**Span 名固定七个业务步**：`t2sql.authz`、`t2sql.schema_link`、`t2sql.prompt_render`、`t2sql.generate`、`t2sql.guard`、`t2sql.exec`、`t2sql.insight`。外层只允许两个容器 span：`t2sql.http`（请求根）与 `t2sql.ask`（一次问数父节点），七个业务 span 必须挂在其下形成单 trace；不要自创 `step1`、`llm_call` 这类名字。属性名见 `docs/03-系统架构设计.md` §8.3。
 
 **`query_log.step_ms` 的键固定为** `decode`、`recall`、`generate`、`guard`、`execute`（与 DDL 注释一致），用于回填各阶段耗时；前端时间线只展示 6 步（意图/召回/生成/校验/执行/洞察），审计上报是异步的、不设 span。span、指标 `step`、前端 6 步、`step_ms` 5 键的对应关系见 `docs/04-开发计划/00-总览与口径裁定.md` §3.2，新增阶段必须同时改这四处与看板。
 
