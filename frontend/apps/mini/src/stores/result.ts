@@ -38,3 +38,14 @@ export async function ensureCard(queryId: string): Promise<void> {
     resultState.loading = false;
   }
 }
+
+/**
+ * 已知这次问数没有快照（失败 / 取消 / 超时）：不去拉必然 404 的卡片接口，
+ * 直接把「为什么没有结果」摆出来，避免把业务失败误报成「结果已过期」。
+ */
+export function setUnavailable(queryId: string, reason: string): void {
+  resultState.queryId = queryId;
+  resultState.card = null;
+  resultState.loading = false;
+  resultState.error = reason;
+}

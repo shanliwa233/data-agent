@@ -56,8 +56,9 @@ function goBoards(): void {
   uni.switchTab({ url: "/pages/boards/index" });
 }
 
-function goChat(): void {
-  uni.switchTab({ url: "/pages/chat/index" });
+/** 查询历史是有内容的一页（列表 + 回看），不是把人丢回问数页。 */
+function goHistory(): void {
+  uni.navigateTo({ url: "/pages/history/index" });
 }
 
 function notReady(title: string): void {
@@ -127,7 +128,7 @@ onShow(async () => {
         </view>
         <view
           class="mlist__row"
-          @tap="goChat"
+          @tap="goHistory"
         >
           <text class="mlist__label">
             查询历史

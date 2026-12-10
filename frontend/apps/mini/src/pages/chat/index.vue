@@ -3,7 +3,7 @@ import { onShow, onUnload } from "@dcloudio/uni-app";
 import { describeFailureText, serverFailure } from "@insightql/api";
 import { computed, ref } from "vue";
 
-import { answerClarify, createAsk } from "../../api/ask";
+import { answerClarify, createAsk, loadDetail } from "../../api/ask";
 import { currentAccessToken } from "../../api/http";
 import type { AskFrame, DonePayload, MpCardOut } from "../../api/types";
 import { ensureSession, restoreSession, session } from "../../stores/session";
@@ -56,6 +56,37 @@ function stopStream(): void {
   if (closeStream) {
     closeStream();
     closeStream = null;
+  }
+}
+
+/**
+ * 流的收尾兜底：没收到 `done` 帧就断流时，不能把 `phase` 悄悄置成 done（页面会一片空白），
+ * 而是回头问一次详情接口——成功就跳结果页，失败/查不到才报错。
+ */
+async function settleStream(): Promise<void> {
+  if (phase.value !== "asking") {
+    return;
+  }
+  const id = queryId.value;
+  if (!id) {
+    errorText.value = "连接中断，没拿到结果，请重试";
+    phase.value = "error";
+    return;
+  }
+  try {
+    const detail = await loadDetail(id);
+    if (detail.status === "success") {
+      phase.value = "done";
+      uni.navigateTo({
+        url: `/pages/result/index?queryId=${id}&status=success&question=${encodeURIComponent(askedQuestion.value)}`,
+      });
+      return;
+    }
+    errorText.value = `这次问数没有成功完成（${detail.status}），没有生成结果`;
+    phase.value = "error";
+  } catch {
+    errorText.value = "连接中断，没拿到结果，请重试";
+    phase.value = "error";
   }
 }
 
@@ -146,9 +177,7 @@ async function ask(): Promise<void> {
         phase.value = "error";
       },
       onClose: () => {
-        if (phase.value === "asking") {
-          phase.value = "done";
-        }
+        void settleStream();
       },
     });
   } catch (error) {
@@ -173,7 +202,9 @@ async function reply(answer: string): Promise<void> {
         errorText.value = describeFailureText(error);
         phase.value = "error";
       },
-      onClose: () => undefined,
+      onClose: () => {
+        void settleStream();
+      },
     });
   } catch (error) {
     errorText.value = describeFailureText(error);
@@ -192,11 +223,17 @@ function useVoice(): void {
 onShow(async () => {
   await restoreSession();
   ensureSession();
-  // 首页「推荐问题」用一次性缓存交接，读完即清，避免下次进页面又自动带上。
+  // 首页「推荐问题」与结果页「重跑」用一次性缓存交接，读完即清，避免下次进页面又自动带上。
   const pending = uni.getStorageSync("iq.pendingQuestion");
   if (typeof pending === "string" && pending.length > 0) {
     question.value = pending;
     uni.removeStorageSync("iq.pendingQuestion");
+    // 只有用户明确点了「按原问题重跑」才自动发；推荐问题仍是填进输入框等确认。
+    const autoAsk = uni.getStorageSync("iq.autoAsk");
+    uni.removeStorageSync("iq.autoAsk");
+    if (autoAsk === "1") {
+      void ask();
+    }
   }
 });
 
@@ -370,7 +407,8 @@ onUnload(stopStream);
 .chat {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  /* 同 .iq-page：H5 的 100vh 含导航栏与 tabBar，减掉才不会平白多一条滚动条。 */
+  min-height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
   padding: 12px 12px 0;
   box-sizing: border-box;
   background: #f5f6f8;

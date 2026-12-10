@@ -5,8 +5,12 @@ import { computed, ref } from "vue";
 import { recentQueries } from "../../api/ask";
 import type { QueryLogListOut } from "../../api/types";
 import { ensureSession, restoreSession, session } from "../../stores/session";
+import { statusClass, statusLabel } from "../../utils/status";
 
 /** 首页只做「一句话入口 + 最近三条」：小程序不承载建模、权限等后台能力。 */
+const PREVIEW = 3;
+const FETCH = 20;
+
 const recent = ref<QueryLogListOut["items"]>([]);
 const loaded = ref(false);
 
@@ -28,37 +32,15 @@ const greeting = computed(() => {
 
 const initial = computed(() => (session.name || "我").slice(0, 1));
 
+/** 首页只露三条，全量在「查询历史」里；概览的条数按拉到的上限加个 +。 */
+const preview = computed(() => recent.value.slice(0, PREVIEW));
+const recentCount = computed(() =>
+  recent.value.length >= FETCH ? `${FETCH}+` : String(recent.value.length),
+);
+
 const latest = computed(() => recent.value[0] ?? null);
 
-const latestStatus = computed(() => {
-  if (!latest.value) {
-    return "—";
-  }
-  return latest.value.status === "success" ? "成功" : latest.value.status;
-});
-
-function statusClass(status: string): string {
-  if (status === "success") {
-    return "g";
-  }
-  if (status === "failed" || status === "error") {
-    return "r";
-  }
-  return "n";
-}
-
-function statusLabel(status: string): string {
-  if (status === "success") {
-    return "成功";
-  }
-  if (status === "running") {
-    return "进行中";
-  }
-  if (status === "failed" || status === "error") {
-    return "失败";
-  }
-  return status;
-}
+const latestStatus = computed(() => (latest.value ? statusLabel(latest.value.status) : "—"));
 
 async function load(): Promise<void> {
   await restoreSession();
@@ -67,7 +49,7 @@ async function load(): Promise<void> {
     return;
   }
   try {
-    const body = await recentQueries(3);
+    const body = await recentQueries(FETCH);
     recent.value = body.items;
   } catch {
     recent.value = [];
@@ -86,10 +68,27 @@ onPullDownRefresh(async () => {
   }
 });
 
-/** 把问题带到问数页：只用一次性本地缓存交接，不在这里直接发起 SSE。 */
+/** 推荐问题：只把问句带到输入框，用户自己确认后发送。 */
 function askWith(text: string): void {
   uni.setStorageSync("iq.pendingQuestion", text);
+  uni.removeStorageSync("iq.autoAsk");
   uni.switchTab({ url: "/pages/chat/index" });
+}
+
+/** 最近问数：点一条是「回看当时的结果」，不是把问题填回输入框。 */
+function openHistory(item: QueryLogListOut["items"][number]): void {
+  const publicRef = item.public_id ?? String(item.query_id);
+  const params = [
+    `queryId=${encodeURIComponent(publicRef)}`,
+    "from=history",
+    `status=${encodeURIComponent(item.status)}`,
+    `question=${encodeURIComponent(item.question)}`,
+  ];
+  uni.navigateTo({ url: `/pages/result/index?${params.join("&")}` });
+}
+
+function goHistory(): void {
+  uni.navigateTo({ url: "/pages/history/index" });
 }
 
 function goAsk(): void {
@@ -157,7 +156,7 @@ function goLogin(): void {
           最近问数
         </text>
         <view class="mkt__val">
-          <b>{{ recent.length }}</b><text class="xs muted">
+          <b>{{ recentCount }}</b><text class="xs muted">
             条
           </text>
         </view>
@@ -175,9 +174,18 @@ function goLogin(): void {
       </view>
     </view>
 
-    <text class="mtitle">
-      最近问数
-    </text>
+    <view class="mtitle-row">
+      <text class="mtitle">
+        最近问数
+      </text>
+      <view class="spacer" />
+      <text
+        class="xs more"
+        @tap="goHistory"
+      >
+        查询历史 ›
+      </text>
+    </view>
 
     <view
       v-if="!loaded"
@@ -223,10 +231,10 @@ function goLogin(): void {
       class="iq-card mlist"
     >
       <view
-        v-for="item in recent"
+        v-for="item in preview"
         :key="item.query_id"
         class="mlist__row"
-        @tap="askWith(item.question)"
+        @tap="openHistory(item)"
       >
         <view class="mlist__main">
           <text class="mlist__q">
@@ -392,5 +400,15 @@ function goLogin(): void {
   color: #94a3b8;
   font-size: 10px;
   text-align: center;
+}
+
+.mtitle-row {
+  display: flex;
+  align-items: center;
+}
+
+.more {
+  margin-top: 6px;
+  color: #4f46e5;
 }
 </style>

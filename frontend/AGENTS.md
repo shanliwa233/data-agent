@@ -215,6 +215,7 @@ frontend/
 - **令牌存放的唯一例外**：`access_token` 只在内存（`api/http.ts` 的模块变量），`refresh_token` 落 `uni.setStorage`——小程序没有 HttpOnly Cookie，这是平台能力缺口而不是可以扩大的口子。退出登录（`stores/session.ts#logout`）必须两边一起清，禁止把 `access_token` 写进任何存储。
 - 问数走 SSE：H5 用 `fetch` + `ReadableStream`，小程序用 `uni.request({ enableChunked })`；解析逻辑共用 `utils/sse.ts` 的 `SseParser`，不允许各页面自己切帧。
 - 结果页优先展示结论卡 + 一张图，表格折叠；图只用原生 view 拼（kpi / 柱 / 占比条），**不引第三方图表库**。分享卡片带 `query_id`，不携带 SQL 与数据。
+- 首页「最近问数」与「查询历史」（`/pages/history/index`）点一条都是**回看**，不是把问题填回输入框：跳 `/pages/result/index?queryId=<public_id>&from=history&status=…&question=…`，命中快照按当时的形态渲染并打「历史回放」标记；失败/取消/超时本来没有快照，直接说明原因并给「按原问题重跑」，**不许把 404 显示成「结果已过期」**。重跑只能由用户点按钮触发（`iq.pendingQuestion` + 一次性 `iq.autoAsk` 交接），推荐问题只填输入框不自动发。
 - 小程序不重算权限：`/me` 只展示后端返回的身份，按钮显隐由后端 403 反推，不写死权限码。
 
 ---

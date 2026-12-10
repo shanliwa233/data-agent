@@ -19,7 +19,10 @@ page {
 
 /* ---------- 页面容器 ---------- */
 .iq-page {
-  min-height: 100vh;
+  /* H5 里 100vh 是含导航栏与 tabBar 的整屏：直接写 100vh 会多出正好一条
+     tabBar 的滚动条（内容看着没满屏却能滚）。这两个变量由 uni-h5 注入，
+     小程序端恒为 0px，写法等价于 100vh，不影响原生端。 */
+  min-height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
   padding: 12px 12px 24px;
   box-sizing: border-box;
 }

@@ -17,6 +17,14 @@
       "style": { "navigationBarTitleText": "查询结果" }
     },
     {
+      "path": "pages/history/index",
+      "style": {
+        "navigationBarTitleText": "查询历史",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/boards/index",
       "style": {
         "navigationBarTitleText": "我的看板",

@@ -3,6 +3,9 @@
  *
  * 不能用 `EventSource`：它无法带 `Authorization` 头（正式版没有 Cookie 可依赖）。
  * 两者的解析逻辑共用 `SseParser`，只把「字节流 → 文本块」这一层按平台分支。
+ *
+ * 帧分隔符必须按 CRLF 兼容处理：后端 `_sse_frame()` 发的是 `\r\n\r\n`，
+ * 只按 `\n\n` 切会一帧都切不出来（表现为进度不走、跑完一片空白）。
  */
 
 import type { AskFrame } from "../api/types";
@@ -14,51 +17,48 @@ export interface StreamHandlers {
   onClose: () => void;
 }
 
+/** 空行分隔帧：SSE 规范允许 `\r\n`，块边界也可能把 `\r\n` 拆开，用正则匹配。 */
+const FRAME_SEPARATOR = /\r?\n\r?\n/;
+const LINE_SEPARATOR = /\r?\n/;
+
 /** 按 SSE 规范切帧：`event:` 与 `data:` 两行一组，空行分隔。 */
 export class SseParser {
   private buffer = "";
-  private event = "";
 
   constructor(private readonly emit: (frame: AskFrame) => void) {}
 
   push(chunk: string): void {
     this.buffer += chunk;
-    let boundary = this.buffer.indexOf("\n\n");
-    while (boundary >= 0) {
-      const block = this.buffer.slice(0, boundary);
-      this.buffer = this.buffer.slice(boundary + 2);
+    let match = FRAME_SEPARATOR.exec(this.buffer);
+    while (match) {
+      const block = this.buffer.slice(0, match.index);
+      this.buffer = this.buffer.slice(match.index + match[0].length);
       this.parseBlock(block);
-      boundary = this.buffer.indexOf("\n\n");
+      match = FRAME_SEPARATOR.exec(this.buffer);
     }
   }
 
   private parseBlock(block: string): void {
-    for (const rawLine of block.split("\n")) {
+    for (const rawLine of block.split(LINE_SEPARATOR)) {
       const line = rawLine.trimEnd();
-      if (line.startsWith("event:")) {
-        this.event = line.slice(6).trim();
-      } else if (line.startsWith("data:")) {
-        const text = line.slice(5).trim();
-        if (!text) {
-          continue;
-        }
-        try {
-          const frame = JSON.parse(text) as AskFrame;
-          this.emit(frame);
-        } catch {
-          continue;
-        }
+      if (!line.startsWith("data:")) {
+        continue;
+      }
+      const text = line.slice(5).trim();
+      if (!text) {
+        continue;
+      }
+      try {
+        this.emit(JSON.parse(text) as AskFrame);
+      } catch {
+        // 坏帧直接丢弃：SSE 允许服务端发心跳/注释行，不能因此打断整条流。
       }
     }
-    this.event = "";
   }
 }
 
-function decode(buffer: ArrayBuffer): string {
-  if (typeof TextDecoder !== "undefined") {
-    return new TextDecoder("utf-8").decode(buffer);
-  }
-  // 兜底：微信低版本没有 TextDecoder，按 UTF-8 手工解码（足够解析 JSON 帧）
+/** 兜底：微信低版本没有 TextDecoder，按 UTF-8 手工解码（足够解析 JSON 帧）。 */
+function decodeFallback(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let out = "";
   let index = 0;
@@ -82,8 +82,21 @@ function decode(buffer: ArrayBuffer): string {
   return out;
 }
 
+/**
+ * 分块解码：网络分块常把一个汉字的 3 个字节切开，必须用流式解码，
+ * 否则每块单独 decode 会把中文切坏，JSON 解析随之失败。
+ */
+function createChunkDecoder(): (buffer: ArrayBuffer) => string {
+  if (typeof TextDecoder !== "undefined") {
+    const decoder = new TextDecoder("utf-8");
+    return (buffer) => decoder.decode(buffer, { stream: true });
+  }
+  return decodeFallback;
+}
+
 function openWithFetch(url: string, token: string, handlers: StreamHandlers): () => void {
   const controller = new AbortController();
+  const decodeChunk = createChunkDecoder();
   void (async () => {
     try {
       const response = await fetch(url, {
@@ -101,7 +114,7 @@ function openWithFetch(url: string, token: string, handlers: StreamHandlers): ()
         if (done) {
           break;
         }
-        parser.push(decode(value.buffer as ArrayBuffer));
+        parser.push(decodeChunk(value.buffer as ArrayBuffer));
       }
       handlers.onClose();
     } catch (error) {
@@ -116,6 +129,7 @@ function openWithFetch(url: string, token: string, handlers: StreamHandlers): ()
 
 function openWithChunked(url: string, token: string, handlers: StreamHandlers): () => void {
   const parser = new SseParser(handlers.onFrame);
+  const decodeChunk = createChunkDecoder();
   /** 微信基础库有 `onChunkReceived`，但 @dcloudio/types 未声明，这里按可选能力断言。 */
   interface ChunkedTask {
     onChunkReceived?: (listener: (chunk: { data: ArrayBuffer }) => void) => void;
@@ -140,7 +154,7 @@ function openWithChunked(url: string, token: string, handlers: StreamHandlers): 
   }) as unknown as ChunkedTask;
   if (typeof task.onChunkReceived === "function") {
     task.onChunkReceived((chunk) => {
-      parser.push(decode(chunk.data));
+      parser.push(decodeChunk(chunk.data));
     });
   }
   return () => {
