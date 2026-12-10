@@ -37,13 +37,32 @@
 
 ## 4. 结果比对
 
-- 列名与顺序必须与 `expected_columns` 完全一致；多列、少列、改名都判错。
+> 口径 v2（2026-12-10，P2-28 拆分）：**EX 只判「数对不对」，不判「形态像不像」**。
+> 列形态与表来源改成两个旁路指标，不再把「算对了但列少了/换了更优表」算成错答。
+
+- 值优先：按 `expected_columns` 投影后比较行多重集；值一致即判对，列名不同只记 `column_mismatch`。
+- 表不重叠不再是直接判错的理由：值一致 → 通过并记 `table_alt`（替代表）；值不一致 → 归 `table_miss`。
 - 有 `ORDER BY` 的题按行序比对；无 `ORDER BY` 的题按行多重集合比对。
 - 数值容差 `0.01`（金额/比率），字符串精确匹配，`NULL` 与 `0`、空串不等价。
 - 结果为空时，若 gold 也为空判对；gold 非空而结果为空判 `empty`。
 - 错误类型固定六类：`table_miss`、`column_miss`、`syntax`、`wrong_agg`、`wrong_filter`、`empty`；无错误为 `none`。
+- 旁路指标（不进 EX，单独统计）：
+  - `column_covered` → **列完整率**：`expected_columns` 一个不缺（允许多带辅助列）；
+  - `shape_ok` → **形态一致率**：实际列集合与期望列集合完全相等（忽略顺序）。
 
-## 5. 题库维护
+## 5. 报表列约定（W12 / P2-30）
+
+> 决定「输出哪些列」，不改变聚合口径与过滤条件。已写入 `sql_generate` 模板 v3（`prompt_version` id=14），
+> 目的不是抬 EX（EX 只判值），而是让结果能直接进报表、减少人工补列。
+
+- 榜单/排行类（「前 N 名」「排名」「Top」）：除指标列外，必须同时输出排名依据的维度名称列（`anchor_name` / `room_name` / `product_name`），只给 id 视为不完整。
+- 比率类（客单价、转化率、退款率、GPM、人均）：除结果列外，同时输出分子列与分母列。
+- 环比/同比类：同时输出本期值、上期值与增长率三列。
+- 单个聚合类（「一共多少」「总计」「整体」）：只输出聚合结果列，不额外加维度列。
+
+对应观测指标是「列完整率」（`eval_run.column_rate`）与「形态一致率」（`shape_rate`），门禁里只做观察项。
+
+## 6. 题库维护
 
 - 新增题必须填满 `question`、`gold_sql`、`tables`、`difficulty`、`metric`、`time_window`、`caliber_basis`、`expected_columns`。
 - `difficulty`：1 单表直取；2 多表/聚合/比率；3 多表加口径、环比或小样本阈值。
