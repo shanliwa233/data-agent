@@ -6,6 +6,7 @@
 #   ./deploy.sh up        构建镜像 → 起依赖 → 迁移 → 灌种子 → 起全部 → 自检
 #   ./deploy.sh health    只跑访问性自检
 #   ./deploy.sh sync       同步数据源 Schema 并重建召回索引（造数后补跑一次）
+#   ./deploy.sh rehost     换对外地址（IP→域名、内网→公网、上 TLS），自动同步回调
 #   ./deploy.sh ps|logs|down|destroy
 #   ./deploy.sh seed      重灌认证库种子并让 redirect_uri / client_secret 与 .env 对齐
 #
@@ -46,6 +47,26 @@ load_env() {
 rand_hex() { openssl rand -hex "${1:-16}"; }
 rand_b64() { openssl rand -base64 "${1:-32}" | tr -d '\n'; }
 
+is_private_ip() {
+  case "$1" in
+    10.*|192.168.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# 公网出口地址：云主机的默认路由源地址是内网网卡，拿它当 PUBLIC_HOST
+# 会让浏览器 302 到内网 IP，所以先问外部服务要出口地址
+detect_public_ip() {
+  local ip url
+  for url in https://api.ipify.org https://ifconfig.me/ip https://ipinfo.io/ip; do
+    ip="$(curl -fsS --max-time 3 "${url}" 2>/dev/null | tr -d '[:space:]')" || ip=""
+    case "${ip}" in
+      [0-9]*.[0-9]*.[0-9]*.[0-9]*) printf '%s' "${ip}"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # init：生成 .env
 # ---------------------------------------------------------------------------
@@ -57,11 +78,17 @@ cmd_init() {
   fi
 
   local public_host="${PUBLIC_HOST:-}"
+  local host_note="显式指定"
   if [ -z "${public_host}" ]; then
-    public_host="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}')"
+    if public_host="$(detect_public_ip)"; then
+      host_note="公网出口探测"
+    else
+      public_host="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}')"
+      host_note="本机默认路由（内网地址）"
+    fi
     [ -n "${public_host}" ] || public_host="$(hostname -I | awk '{print $1}')"
   fi
-  [ -n "${public_host}" ] || die "无法自动识别本机 IP，请用 PUBLIC_HOST=1.2.3.4 ./deploy.sh init 指定"
+  [ -n "${public_host}" ] || die "无法自动识别本机地址，请用 PUBLIC_HOST=1.2.3.4 ./deploy.sh init 指定"
 
   local scheme="${PUBLIC_SCHEME:-http}"
   local console_port="${CONSOLE_PORT:-8080}"
@@ -79,7 +106,7 @@ cmd_init() {
   admin_pwd="Adm-$(rand_hex 6)"
   analyst_pwd="Ana-$(rand_hex 6)"
 
-  log "生成 ${ENV_FILE}（PUBLIC_HOST=${public_host}）"
+  log "生成 ${ENV_FILE}（PUBLIC_HOST=${public_host}，来源：${host_note}）"
   cat > "${ENV_FILE}" <<EOF
 # 由 deploy.sh init 生成于 $(date -Iseconds)，含明文口令：权限 600，勿提交
 PUBLIC_HOST=${public_host}
@@ -169,6 +196,11 @@ EOF
     "${scheme}://${public_host}:${grafana_port}" "$(grep '^GRAFANA_ADMIN_PASSWORD=' "${ENV_FILE}" | cut -d= -f2)"
   warn "还要手动补齐：LLM_PRIMARY_MODEL / LLM_LITE_MODEL / KMS_LLM_SQL_V3 / KMS_LLM_SQL_V3_LITE"
   warn "补齐后执行：./deploy.sh up"
+
+  if is_private_ip "${public_host}"; then
+    warn "PUBLIC_HOST=${public_host} 是内网地址：从公网访问时，登录会被 302 到这里并失败"
+    warn "换成公网地址：./deploy.sh rehost <公网IP或域名>   或 PUBLIC_HOST=1.2.3.4 ./deploy.sh init"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -344,6 +376,59 @@ cmd_sync() {
 }
 
 # ---------------------------------------------------------------------------
+# rehost：换对外地址（内网 IP 换公网 IP、换域名、上 TLS）
+# ---------------------------------------------------------------------------
+cmd_rehost() {
+  need_docker
+  local new_host="${1:-}" scheme="${2:-}"
+  [ -n "${new_host}" ] || die "用法：./deploy.sh rehost <公网IP或域名> [http|https]"
+  [ -f "${ENV_FILE}" ] || die ".env 不存在，先 ./deploy.sh init"
+  load_env
+
+  scheme="${scheme:-${PUBLIC_SCHEME:-http}}"
+  local console_port="${CONSOLE_PORT:-8080}" auth_port="${AUTH_PORT:-8081}"
+  local mp_port="${MP_PORT:-8082}" grafana_port="${GRAFANA_PORT:-3001}"
+  local langfuse_port="${LANGFUSE_PORT:-3000}"
+  local cookie="false"
+  [ "${scheme}" = "https" ] && cookie="true"
+
+  case "${new_host}" in
+    http://*|https://*) die "只填地址本身，不带协议：./deploy.sh rehost 203.0.113.9" ;;
+  esac
+
+  log "对外地址 ${PUBLIC_HOST} → ${new_host}（${scheme}），同步 8 个 URL"
+  sed -i.bak \
+    -e "s#^PUBLIC_HOST=.*#PUBLIC_HOST=${new_host}#" \
+    -e "s#^PUBLIC_SCHEME=.*#PUBLIC_SCHEME=${scheme}#" \
+    -e "s#^CONSOLE_URL=.*#CONSOLE_URL=${scheme}://${new_host}:${console_port}#" \
+    -e "s#^AUTH_PUBLIC_URL=.*#AUTH_PUBLIC_URL=${scheme}://${new_host}:${auth_port}#" \
+    -e "s#^AUTHZ_API=.*#AUTHZ_API=${scheme}://${new_host}:${auth_port}/api/v1#" \
+    -e "s#^AUTH_REDIRECT_URI=.*#AUTH_REDIRECT_URI=${scheme}://${new_host}:${console_port}/oauth/callback#" \
+    -e "s#^MP_URL=.*#MP_URL=${scheme}://${new_host}:${mp_port}#" \
+    -e "s#^GRAFANA_URL=.*#GRAFANA_URL=${scheme}://${new_host}:${grafana_port}#" \
+    -e "s#^LANGFUSE_URL=.*#LANGFUSE_URL=${scheme}://${new_host}:${langfuse_port}#" \
+    -e "s#^COOKIE_SECURE=.*#COOKIE_SECURE=${cookie}#" \
+    "${ENV_FILE}"
+  rm -f "${ENV_FILE}.bak"
+
+  # redirect_uris 存在库里，不重跑 seed 就是 invalid_redirect_uri
+  cmd_seed
+
+  log "重建依赖新地址的容器"
+  docker compose up -d --force-recreate \
+    insightql console auth-web mp-web grafana langfuse-web
+
+  if [ "${scheme}" = "https" ]; then
+    warn "已按 https 写配置：确保前置 Nginx/SLB 已在 443 终止 TLS 并把流量转到 8080/8081/8082"
+  fi
+  if is_private_ip "${new_host}"; then
+    warn "${new_host} 仍是内网地址，公网访问会失败"
+  fi
+
+  cmd_health
+}
+
+# ---------------------------------------------------------------------------
 # up：一条命令从空机器到可用
 # ---------------------------------------------------------------------------
 cmd_up() {
@@ -413,13 +498,14 @@ case "${1:-}" in
   role) cmd_role ;;
   migrate) cmd_migrate ;;
   sync) cmd_sync ;;
+  rehost) shift; cmd_rehost "$@" ;;
   health) cmd_health ;;
   ps) cmd_ps ;;
   logs) shift; cmd_logs "$@" ;;
   down) cmd_down ;;
   destroy) cmd_destroy ;;
   *)
-    sed -n '2,13p' "${HERE}/deploy.sh" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "${HERE}/deploy.sh" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

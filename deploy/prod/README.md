@@ -35,7 +35,9 @@
 sudo apt-get update && sudo apt-get install -y curl openssl
 sudo usermod -aG docker "$USER" && newgrp docker
 
-# 1. 生成 .env（随机口令 + 按本机 IP 推导 5 个访问地址）
+# 1. 生成 .env（随机口令 + 自动探测公网出口地址推导 8 个访问地址）
+#    云主机默认路由拿到的是内网 IP，所以 init 先问外部服务要出口地址；
+#    若探测不准（NAT 网关、前置 SLB），用 rehost 一步改掉全部地址
 cd deploy/prod
 chmod +x deploy.sh
 ./deploy.sh init
@@ -125,6 +127,15 @@ Embedding 默认走本地哈希兜底（`EMBEDDING_BASE_URL` 为空），能用�
 ./deploy.sh destroy            # 连数据卷一起删（要输入 destroy 确认）
 ```
 
+换 IP 或换域名用 rehost，不要手改 .env —— 它要同时改 9 个值并重灌回调地址：
+
+```bash
+./deploy.sh rehost 203.0.113.9          # 换地址（沿用当前 scheme）
+./deploy.sh rehost bi.example.com https # 上 TLS（前置 Nginx/SLB 终止）
+```
+
+它做三件事：改 `PUBLIC_HOST` + 6 个派生 URL + `COOKIE_SECURE`；重跑 `seed` 把 `uniauth.app.redirect_uris` 换成新地址；强制重建 insightql / console / auth-web / mp-web / grafana / langfuse-web。注意 `seed` 会用 `.env` 里的口令重置 `admin` / `analyst01`。
+
 升级代码：`git pull && ./deploy.sh up`。迁移是 `upgrade head`，种子与客户端配置都是幂等写，重复执行不会产生脏数据。
 
 跨服务发布顺序按 docs/03 §9.2：认证中心向后兼容优先，平台后发；回滚先回平台再回认证中心。
@@ -139,7 +150,7 @@ docker compose exec -T pg-uniauth pg_dump -U uniauth_owner -d uniauth | gzip > u
 ## 7. 已知取舍
 
 - **默认 HTTP**：`COOKIE_SECURE=false`、`AUTH_REDIRECT_URI` 为 `http://`。生产对外必须在前置 SLB / Nginx 上做 TLS，然后把 `.env` 里的 `PUBLIC_SCHEME` 改 `https`、`COOKIE_SECURE` 改 `true`，重跑 `./deploy.sh seed` 让回调地址与客户端注册同步。
-- **`PUBLIC_HOST` 用 IP 还是域名**：容器内会把 `PUBLIC_HOST` 解析到宿主机网关（`extra_hosts`），所以公网 IP、内网 IP、域名都成立。前提是这台机器就是 `PUBLIC_HOST` 指向的那台；如果前面还有一层负载均衡，需要把 `extra_hosts` 换掉。
+- **`PUBLIC_HOST` 用 IP 还是域名**：容器内会把 `PUBLIC_HOST` 解析到宿主机网关（`extra_hosts`），所以公网 IP、内网 IP、域名都成立。前提是这台机器就是 `PUBLIC_HOST` 指向的那台；如果前面还有一层负载均衡，需要把 `extra_hosts` 换掉。`init` 默认问外部服务要出口 IP，云主机 NAT 场景下这就是浏览器该访问的地址；探测不准时用 `./deploy.sh rehost` 覆盖。
 - **Grafana 匿名 Viewer**：控制台的 Loki / Tempo 深链要能直接点开，默认 `GRAFANA_ANONYMOUS=true`。站点要暴露到不可信网络时改 `false`，用 `admin` + `.env` 里的口令登录。
 - **数仓是演示数据**：`t2sql_ro` / `dw_writer` 的口令由 `infra/db/dw/*.sql` 固定，只授权 14 张 dim/dws/ads 表。接真实数仓时把 `KMS_DS_LIVE_DW_RO` 换成真实只读账号，并在数据源页面改 host。
 - **小程序**：`MP_APPID` 为空时 `/api/v1/mp/login` 返回 503，H5 页面能打开但登录不了；微信小程序包用 `pnpm --filter @insightql/mini build:mp-weixin` 单独上传，不走这套容器。
