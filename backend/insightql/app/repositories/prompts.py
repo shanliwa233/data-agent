@@ -237,7 +237,7 @@ async def list_templates(session: AsyncSession) -> list[PromptTemplateRow]:
             FROM t2sql.prompt_template t
             LEFT JOIN t2sql.prompt_version v ON v.template_id = t.id
             GROUP BY t.code, t.name, t.stage, t.description
-            ORDER BY t.id
+            ORDER BY min(t.id)
             """
         )
     )

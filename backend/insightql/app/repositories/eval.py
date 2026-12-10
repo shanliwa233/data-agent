@@ -409,7 +409,7 @@ async def list_runs(
             SELECT r.*, d.name AS dataset_name
             FROM t2sql.eval_run r
             JOIN t2sql.eval_dataset d ON d.id = r.dataset_id
-            WHERE (:dataset_id IS NULL OR r.dataset_id = :dataset_id)
+            WHERE (CAST(:dataset_id AS bigint) IS NULL OR r.dataset_id = :dataset_id)
             ORDER BY r.id DESC
             LIMIT :limit
             """
