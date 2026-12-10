@@ -5,6 +5,7 @@
 #   ./deploy.sh init      生成 .env（随机口令）并给出必填项清单
 #   ./deploy.sh up        构建镜像 → 起依赖 → 迁移 → 灌种子 → 起全部 → 自检
 #   ./deploy.sh health    只跑访问性自检
+#   ./deploy.sh sync       同步数据源 Schema 并重建召回索引（造数后补跑一次）
 #   ./deploy.sh ps|logs|down|destroy
 #   ./deploy.sh seed      重灌认证库种子并让 redirect_uri / client_secret 与 .env 对齐
 #
@@ -116,6 +117,7 @@ DW_ROOT_PASSWORD=$(rand_hex 16)
 DW_DB=live_dw
 DW_WRITER_PASSWORD=dev_live_dw_pwd
 DW_SEED_ARGS="--orders 3000 --days 30"
+DATASOURCE_CODE=live_dw
 
 LLM_PROVIDER=qwen
 LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
@@ -318,6 +320,16 @@ SQL
 }
 
 # ---------------------------------------------------------------------------
+# sync：同步数据源 Schema 并重建召回索引（表列 + 术语 + 样例 + 低基数列取值）
+# ---------------------------------------------------------------------------
+cmd_sync() {
+  load_env
+  log "同步 Schema 并重建召回索引（${DATASOURCE_CODE:-live_dw}）"
+  docker compose exec -T insightql /app/.venv/bin/python - "${DATASOURCE_CODE:-live_dw}" \
+    < "${ROOT}/deploy/prod/bootstrap_semantic.py"
+}
+
+# ---------------------------------------------------------------------------
 # up：一条命令从空机器到可用
 # ---------------------------------------------------------------------------
 cmd_up() {
@@ -354,12 +366,17 @@ cmd_up() {
   wait_port 127.0.0.1 "${CONSOLE_PORT}" 180
   wait_http Langfuse "http://127.0.0.1:${LANGFUSE_PORT}/api/public/health" 300
 
+  # 数据源行是 SQL 直接插的，绕过创建接口的同步逻辑；不补这一步 schema 快照为空，
+  # 召回索引建不出来、问数缺上下文
+  cmd_sync
+
   cmd_health
 
   if [ -z "${MP_APPID}" ]; then
     warn "MP_APPID 为空：小程序 H5 页面可打开，但微信登录会返回 503（未接入微信，不假装成功）"
   fi
   warn "数仓还没有数据时先造数：docker compose --profile tools run --rm dw-seed"
+  warn "造数在 up 之后跑的，跑完再执行 ./deploy.sh sync 重建索引（列值召回依赖数据）"
 }
 
 cmd_ps() { load_env; docker compose ps; }
@@ -380,13 +397,14 @@ case "${1:-}" in
   seed) cmd_seed ;;
   role) cmd_role ;;
   migrate) cmd_migrate ;;
+  sync) cmd_sync ;;
   health) cmd_health ;;
   ps) cmd_ps ;;
   logs) shift; cmd_logs "$@" ;;
   down) cmd_down ;;
   destroy) cmd_destroy ;;
   *)
-    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,13p' "${HERE}/deploy.sh" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
