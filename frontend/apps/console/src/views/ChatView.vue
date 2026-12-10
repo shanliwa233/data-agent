@@ -6,6 +6,8 @@ import {
   askQuestion,
   createDashboard,
   getQuery,
+  getQueryCard,
+  getQueryDetail,
   listFeedback,
   listQueries,
   revokeFeedback,
@@ -18,6 +20,8 @@ import type {
   FeedbackOut,
   FeedbackReason,
   QueryCell,
+  QueryCard,
+  QueryLogDetail,
   QueryLogItem,
   SseFrame,
 } from "@insightql/api";
@@ -71,6 +75,19 @@ interface SqlToken {
   text: string;
 }
 
+interface ReplayState {
+  /** 快照记录时间（上海时区，后端已格式化） */
+  createdAt: string;
+  /** 当时记录的策略指纹 */
+  policyHash: string | null;
+  /** 当前会话策略指纹与记录不一致：结果不能当成「现在也能看到」 */
+  policyChanged: boolean;
+  /** 快照过期或缺失：只回放 SQL 与耗时，数据要重跑 */
+  cardMissing: boolean;
+  /** 记录里的结果行数（快照只有前 20 行，总数仍然可查） */
+  totalRows: number;
+}
+
 const session = useSessionStore();
 
 const question = ref("");
@@ -94,6 +111,11 @@ const feedbackComment = ref("");
 const feedbackBusy = ref(false);
 const feedbackError = ref("");
 const history = ref<QueryLogItem[]>([]);
+/** 回放态：结果来自快照而不是本次实时执行，页面要明确标出来。 */
+const replay = ref<ReplayState | null>(null);
+const replayBusy = ref(false);
+/** 快照缺失时 SQL 仍要能看：单独存一份，不挂在不存在的 result 上。 */
+const replaySql = ref<string | null>(null);
 const recall = ref<RecallState | null>(null);
 const modelCode = ref<string | null>(null);
 const elapsedMs = ref<number | null>(null);
@@ -191,9 +213,14 @@ function deltaLabel(value: unknown): string {
   return `${sign}${body}${String(value).includes("%") ? "%" : ""}`;
 }
 
-const totalPages = computed(() =>
-  result.value ? Math.max(1, Math.ceil(result.value.rowCount / PAGE_SIZE)) : 1,
-);
+const totalPages = computed(() => {
+  if (!result.value) {
+    return 1;
+  }
+  // 回放只有快照里的行：翻页按实际拿到的行算，总数另外用文字交代，不能翻出空页。
+  const rows = replay.value ? result.value.rows.length : result.value.rowCount;
+  return Math.max(1, Math.ceil(rows / PAGE_SIZE));
+});
 
 const userInitial = computed(() => (session.name || "我").slice(0, 1));
 
@@ -316,9 +343,12 @@ const SQL_KEYWORDS =
 const SQL_FUNCTIONS =
   "SUM|COUNT|AVG|MIN|MAX|ROUND|COALESCE|IFNULL|CAST|CONVERT|DATE_FORMAT|DATE_SUB|DATE_ADD|NOW|CONCAT|SUBSTR|ABS|ROW_NUMBER|RANK|OVER|PARTITION";
 
+/** 实时结果与回放共用同一个 SQL 面板：快照缺失时 result 为空，SQL 仍在。 */
+const sqlText = computed(() => result.value?.sqlText ?? replaySql.value);
+
 /** 纯文本分词后按 span 渲染，不用 v-html，避免把模型输出的 SQL 当 HTML 执行。 */
 const sqlTokens = computed<SqlToken[]>(() => {
-  const sql = result.value?.sqlText;
+  const sql = sqlText.value;
   if (!sql) {
     return [];
   }
@@ -386,6 +416,16 @@ function scrollToEnd(): void {
     const el = streamEl.value;
     if (el) {
       el.scrollTop = el.scrollHeight;
+    }
+  });
+}
+
+/** 回放从头看：问题在最上面，往下才是回放说明、时间线、结论与表格，不能一进来就停在底部。 */
+function scrollToTop(): void {
+  void nextTick(() => {
+    const el = streamEl.value;
+    if (el) {
+      el.scrollTop = 0;
     }
   });
 }
@@ -659,7 +699,7 @@ async function loadResult(): Promise<void> {
 }
 
 async function copySql(): Promise<void> {
-  const sql = result.value?.sqlText;
+  const sql = sqlText.value;
   if (!sql) {
     return;
   }
@@ -675,7 +715,7 @@ async function copySql(): Promise<void> {
 }
 
 function downloadSql(): void {
-  const sql = result.value?.sqlText;
+  const sql = sqlText.value;
   if (!sql) {
     return;
   }
@@ -744,6 +784,8 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
   resetFeedback();
   pendingBullets = [];
   pendingChart = null;
+  replay.value = null;
+  replaySql.value = null;
   resetSteps();
   setStep("intent", "active");
 
@@ -801,6 +843,8 @@ async function askAgain(): Promise<void> {
   pendingBullets = [];
   pendingChart = null;
   resetSteps();
+  replay.value = null;
+  replaySql.value = null;
   await nextTick();
   questionInput.value?.focus();
 }
@@ -833,14 +877,147 @@ function useFollowUp(text: string): void {
   void nextTick(() => questionInput.value?.focus());
 }
 
-/** 左栏历史只是最近问过的原问题：点一下带回输入框重问，不复现旧结果（结果集不落库）。 */
-function reuseQuestion(item: QueryLogItem): void {
-  question.value = item.question;
-  void nextTick(() => questionInput.value?.focus());
+/** 快照里的图表 spec 是宽松字典，渲染前收敛成 `ChartSpec`；缺字段按表格降级。 */
+function cardChart(card: QueryCard): ChartSpec | null {
+  const raw = card.chart;
+  if (!raw || typeof raw["type"] !== "string") {
+    return null;
+  }
+  return raw as unknown as ChartSpec;
 }
 
+/** `query_log.step_ms` 只有 5 个固定键，与 6 步时间线不是一一对应（insight 不编造耗时）。 */
+const STEP_MS_KEYS: Record<string, string> = {
+  intent: "decode",
+  recall: "recall",
+  generate: "generate",
+  guard: "guard",
+  execute: "execute",
+};
+
+/** 回放的时间线只还原真实记录的耗时；失败的问数不猜卡在哪一步，交给错误态说明。 */
+function restoreSteps(detail: QueryLogDetail, failed: boolean): void {
+  if (failed) {
+    return;
+  }
+  steps.value.forEach((step) => {
+    step.status = "done";
+    const source = STEP_MS_KEYS[step.key];
+    const ms = source ? detail.step_ms?.[source] : undefined;
+    if (typeof ms === "number" && ms > 0) {
+      step.durationMs = ms;
+    }
+  });
+}
+
+/** 用快照还原「刚执行完」的形态：表格 + 图表 + 洞察 + SQL，行数按快照的真实总数展示。 */
+function applyCard(card: QueryCard, detail: QueryLogDetail): void {
+  const chart = cardChart(card);
+  const cardColumns = card.columns ?? [];
+  const cardRows = card.rows ?? [];
+  const built = buildChart(cardColumns, cardRows, chart);
+  result.value = {
+    columns: cardColumns,
+    rows: cardRows,
+    rowCount: card.total_rows ?? 0,
+    truncated: card.truncated ?? false,
+    sqlText: detail.sql_text ?? null,
+    bullets: card.headline ?? [],
+    chart,
+    chartData: built.ok ? built.data : null,
+    chartReason: built.ok ? "" : built.reason,
+  };
+  view.value = built.ok ? "chart" : "table";
+}
+
+/**
+ * 点击左栏历史：拉详情 + 结果卡快照。
+ *
+ * 命中快照就按刚执行完的形态渲染；快照过期只回放 SQL 与耗时，
+ * 不拿元数据冒充结果，也不静默重跑（重跑由用户点「按原问题重跑」触发）。
+ */
+async function openHistory(item: QueryLogItem): Promise<void> {
+  if (busy.value || replayBusy.value) {
+    return;
+  }
+  const ref = item.public_id ?? String(item.query_id);
+  await askAgain();
+  askedQuestion.value = item.question;
+  queryId.value = ref;
+  replayBusy.value = true;
+  scrollToTop();
+  try {
+    const detail = await getQueryDetail(ref);
+    const failed = detail.status !== "success" && detail.status !== "done";
+    elapsedMs.value = detail.elapsed_ms > 0 ? detail.elapsed_ms : null;
+    modelCode.value = detail.model_code ?? null;
+    replaySql.value = detail.sql_text ?? null;
+    restoreSteps(detail, failed);
+    if (failed) {
+      error.value = {
+        code: detail.error?.code
+          ? String(detail.error.code)
+          : item.error_code ?? "UPSTREAM_UNAVAILABLE",
+        message: detail.error?.message
+          ? String(detail.error.message)
+          : "这次问数没有成功完成，可回到输入框按原问题重试",
+      };
+      replay.value = {
+        createdAt: item.created_at,
+        policyHash: detail.policy_hash ?? null,
+        policyChanged: false,
+        cardMissing: true,
+        totalRows: detail.row_count,
+      };
+      return;
+    }
+    const policyChanged = Boolean(
+      detail.policy_hash && session.policyHash && detail.policy_hash !== session.policyHash,
+    );
+    try {
+      const card = await getQueryCard(ref);
+      applyCard(card, detail);
+      replay.value = {
+        createdAt: card.created_at,
+        policyHash: detail.policy_hash ?? null,
+        policyChanged,
+        cardMissing: false,
+        totalRows: card.total_rows ?? 0,
+      };
+      void loadFeedback();
+    } catch {
+      replay.value = {
+        createdAt: item.created_at,
+        policyHash: detail.policy_hash ?? null,
+        policyChanged,
+        cardMissing: true,
+        totalRows: detail.row_count,
+      };
+    }
+  } catch (cause) {
+    error.value = { code: "QUERY_NOT_FOUND", message: describeError(cause) };
+  } finally {
+    replayBusy.value = false;
+    scrollToTop();
+  }
+}
+
+/** 回放里的「按原问题重跑」：走正常问数链路，重新生成 SQL 与结果。 */
+function rerunReplay(): void {
+  question.value = askedQuestion.value;
+  void submit();
+}
+
+/** 选中态按对外 query_id（uuid）比对，兼容历史列表里的数字主键。 */
 function isCurrent(item: QueryLogItem): boolean {
-  return queryId.value !== null && String(item.query_id) === queryId.value;
+  if (!queryId.value) {
+    return false;
+  }
+  const normalize = (value: string): string => value.replace(/-/g, "").toLowerCase();
+  const current = normalize(queryId.value);
+  return (
+    normalize(item.public_id ?? "") === current || String(item.query_id) === queryId.value
+  );
 }
 
 function submitApply(): void {
@@ -870,6 +1047,10 @@ function nextPage(): void {
         + 新建对话
       </button>
 
+      <p class="colhint xs muted">
+        最近问过的问题。点一下回看当时的 SQL、图表与结论。
+      </p>
+
       <template
         v-for="group in chatGroups"
         :key="group.label"
@@ -884,8 +1065,9 @@ function nextPage(): void {
             type="button"
             class="chatlist__item"
             :class="{ on: isCurrent(item) }"
-            :title="`${item.question}（点击带回输入框重问）`"
-            @click="reuseQuestion(item)"
+            :title="`${item.question}（点击回看这次问数）`"
+            :disabled="replayBusy"
+            @click="openHistory(item)"
           >
             {{ item.question }}
           </button>
@@ -950,6 +1132,57 @@ function nextPage(): void {
         >
           <span class="who who--a">IQ</span>
           <div class="bubble">
+            <div
+              v-if="replayBusy"
+              class="replaybar"
+              role="status"
+            >
+              <span class="tag n">历史回放</span>
+              <span class="replaybar__text">正在读取这次问数的结果快照…</span>
+            </div>
+
+            <div
+              v-if="replay"
+              class="replaybar"
+            >
+              <span class="tag n">历史回放</span>
+              <span class="replaybar__text">
+                结果来自 <b>{{ replay.createdAt }}</b> 的结果快照（结论 + 图表 + 前 20 行），不是当前实时数据。
+                <span
+                  v-if="replay.policyChanged"
+                  class="replaybar__warn"
+                >策略指纹已变更：记录 <code class="mono">{{ replay.policyHash }}</code>，当前 <code class="mono">{{ session.policyHash }}</code>。</span>
+              </span>
+              <button
+                type="button"
+                class="link-btn"
+                @click="rerunReplay"
+              >
+                按原问题重跑
+              </button>
+            </div>
+
+            <div
+              v-if="replay?.cardMissing"
+              class="replaybar replaybar--warn"
+              role="status"
+            >
+              <NavIcon
+                name="clock"
+                :size="13"
+              />
+              <span class="replaybar__text">
+                结果快照已过期或不可用，只能回放 SQL、耗时与行数；要看数据请按原问题重跑。
+              </span>
+              <button
+                type="button"
+                class="link-btn"
+                @click="rerunReplay"
+              >
+                重跑
+              </button>
+            </div>
+
             <div
               v-if="queryId"
               class="steps"
@@ -1104,7 +1337,7 @@ function nextPage(): void {
             </section>
 
             <section
-              v-if="canViewSql && result?.sqlText"
+              v-if="canViewSql && sqlText"
               class="card sq"
             >
               <div class="sqhead">
@@ -1154,9 +1387,13 @@ function nextPage(): void {
                 <b class="b">结果</b>
                 <span class="tag n">{{ result.rowCount }} 行</span>
                 <span
-                  v-if="result.truncated"
+                  v-if="result.truncated && !replay"
                   class="tag y"
                 >已按上限截断</span>
+                <span
+                  v-if="replay && result.truncated"
+                  class="tag y"
+                >快照仅前 20 行</span>
                 <div class="spacer" />
               </div>
 
@@ -1235,6 +1472,13 @@ function nextPage(): void {
               >
                 <QChart :data="result.chartData" />
               </div>
+
+              <p
+                v-if="replay && result.rowCount > result.rows.length"
+                class="chart-fallback"
+              >
+                快照只保留前 {{ result.rows.length }} 行，这次问数共 {{ result.rowCount }} 行；要看全量请按原问题重跑。
+              </p>
 
               <p
                 v-if="!result.chartData"
@@ -1324,7 +1568,27 @@ function nextPage(): void {
               <div class="spacer" />
               <span class="xs">模型 {{ modelCode || "insight-sql-v3" }}<template
                 v-if="elapsedMs !== null"
-              > · 用时 {{ (elapsedMs / 1000).toFixed(1) }}s</template> · {{ result.rowCount }} 行</span>
+              > · {{ replay ? "记录耗时" : "用时" }} {{ (elapsedMs / 1000).toFixed(1) }}s</template> · {{ result.rowCount }} 行</span>
+            </div>
+
+            <div
+              v-if="replay && !result"
+              class="resultfoot"
+            >
+              <span class="tag n">历史回放</span>
+              <span class="xs">记录行数 {{ replay.totalRows }}<template
+                v-if="elapsedMs !== null"
+              > · 耗时 {{ (elapsedMs / 1000).toFixed(1) }}s</template><template
+                v-if="modelCode"
+              > · 模型 {{ modelCode }}</template></span>
+              <div class="spacer" />
+              <button
+                type="button"
+                class="btn sm"
+                @click="rerunReplay"
+              >
+                按原问题重跑
+              </button>
             </div>
 
             <p
@@ -1536,6 +1800,43 @@ function nextPage(): void {
   padding: 4px 8px;
   color: var(--iq-color-text-faint);
   font-size: var(--iq-font-size-xs);
+}
+
+.colhint {
+  margin: 0 8px 10px;
+  line-height: 1.6;
+}
+
+/* 回放提示条：结果来自快照这件事必须在结果之前说清，不能让人当成实时数据 */
+.replaybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.replaybar--warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.replaybar__text {
+  flex: 1;
+  min-width: 180px;
+}
+
+.replaybar__warn {
+  display: block;
+  color: #b45309;
 }
 
 .chatlist {

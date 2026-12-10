@@ -89,6 +89,15 @@ export function getQuery(queryId: string): Promise<QueryResultOut> {
   return apiFetch<QueryResultOut>(`/api/v1/queries/${queryId}`);
 }
 
+/* ---- 历史结果卡（与刚执行完同形，只是数据来自快照） ---- */
+
+export type QueryCard = components["schemas"]["QueryCardOut"];
+
+/** 命中快照就返回结论 + 图表 + 前 20 行；过期或非本人 404，调用方降级为「只看 SQL」。 */
+export function getQueryCard(queryId: string): Promise<QueryCard> {
+  return apiFetch<QueryCard>(`/api/v1/queries/${queryId}/card`);
+}
+
 /* ---- 反馈与归因（W8） ---- */
 
 export type FeedbackType = "useful" | "useless" | "wrong";
