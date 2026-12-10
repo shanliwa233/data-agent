@@ -308,7 +308,14 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         allow_origins=resolved.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "traceparent", "X-Webhook-Token"],
+        # Last-Event-ID 是 SSE 断线重连回放必需的头，漏掉它预检会直接 400。
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "traceparent",
+            "X-Webhook-Token",
+            "Last-Event-ID",
+        ],
     )
     app.add_middleware(TraceMiddleware)
 
