@@ -114,6 +114,7 @@ class AuthzClient:
     ) -> None:
         self._base = settings.authz_api.rstrip("/")
         self._app = "text2sql"
+        self._service_token = settings.internal_service_token.get_secret_value()
         self._cache = ScopeCache(ttl_seconds=min(settings.authz_cache_ttl, 60))
         self._client = httpx.AsyncClient(timeout=_HTTP_TIMEOUT_S, transport=transport)
 
@@ -143,16 +144,23 @@ class AuthzClient:
         policy_hash = str(body.get("policy_hash") or "")
         return [bool(item) for item in results], policy_hash
 
-    async def data_scope(self, sub: str, datasource: str, token: str = "") -> DataScope:
-        """取数据范围：命中缓存直接返回；上游失败时只用未过期缓存，过期即拒绝。"""
+    async def data_scope(
+        self, sub: str, datasource: str, token: str = "", *, as_service: bool = False
+    ) -> DataScope:
+        """取数据范围：命中缓存直接返回；上游失败时只用未过期缓存，过期即拒绝。
+
+        `as_service=True` 用于后台任务（看板订阅、导出）：没有用户令牌，改带
+        `X-Service-Token` + `sub`，认证中心校验服务令牌后才替该用户求值。
+        """
         key = (sub, self._app, datasource)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
         params = {"sub": sub, "app": self._app, "datasource": datasource}
+        headers = {"X-Service-Token": self._service_token} if as_service else _bearer(token)
         try:
             response = await self._client.get(
-                f"{self._base}/data-scope", params=params, headers=_bearer(token)
+                f"{self._base}/data-scope", params=params, headers=headers
             )
         except httpx.HTTPError as exc:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE", "认证中心暂不可用，请稍后重试") from exc

@@ -30,7 +30,7 @@ from app.main import create_app
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "contracts" / "openapi.yaml"
 
-AUTH_PREFIXES = ("/oauth/", "/webhooks", "/api/v1/authz/", "/api/v1/data-scope", "/api/v1/audit/")
+AUTH_PREFIXES = ("/oauth/", "/webhooks", "/api/v1/authz/", "/api/v1/data-scope", "/api/v1/audit/events")
 
 ADMIN_ENDPOINTS: list[tuple[str, str, str]] = [
     ("get", "/api/v1/admin/me", "当前登录人、权限点与 CSRF 头名"),

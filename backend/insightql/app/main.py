@@ -16,9 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api import oauth, webhooks
 from app.api.v1 import ask as ask_api
+from app.api.v1 import audit as audit_api
 from app.api.v1 import badcases as badcases_api
 from app.api.v1 import datasources as datasources_api
+from app.api.v1 import dashboards as dashboards_api
 from app.api.v1 import eval as eval_api
+from app.api.v1 import exports as exports_api
 from app.api.v1 import feedback as feedback_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
@@ -35,6 +38,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_sessionmaker
 from app.core.errors import ApiError, error_response
 from app.core.kms import LocalKms
+from app.core.logging import setup_logging
 from app.core.metrics import (
     set_audit_pending,
     set_audit_reconcile_diff,
@@ -52,11 +56,14 @@ from app.retrieval.vector_store import build_vector_store
 from app.services.ask_service import AskService
 from app.services.audit_relay import AuditRelay
 from app.services.badcase import BadcaseService
+from app.services.dashboard import DashboardService
 from app.services.datasources import DatasourceService
 from app.services.eval_service import EvalService
+from app.services.export import ExportService
 from app.services.feedback import FeedbackService
 from app.services.mdl_seed import ensure_semantic_seed
 from app.services.model_registry import ModelConfig, ModelRegistry, default_models
+from app.services.reconcile import reconcile_day, yesterday_shanghai
 from app.services.semantic_service import SemanticService
 from app.services.stats import StatsService
 
@@ -81,11 +88,14 @@ async def _seed_defaults(
 
 def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = None) -> FastAPI:
     resolved = settings or get_settings()
+    setup_logging()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """启动装配连接池、鉴权客户端与问数服务；关闭时按序释放，避免连接泄漏。"""
-        setup_telemetry(resolved.otel_exporter_otlp_endpoint)
+        setup_telemetry(
+            resolved.otel_exporter_otlp_endpoint, resolved.otel_trace_sample_ratio
+        )
         engine = build_engine(resolved)
         app.state.engine = engine
         app.state.sessionmaker = build_sessionmaker(engine)
@@ -135,6 +145,12 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         app.state.eval_service = EvalService(
             app.state.sessionmaker, app.state.ask_service, kms
         )
+        app.state.dashboard_service = DashboardService(
+            app.state.sessionmaker, authz, resolved, kms
+        )
+        app.state.export_service = ExportService(
+            app.state.sessionmaker, authz, resolved, kms
+        )
         audit_client = AuditEventsClient(resolved.authz_api)
         relay = AuditRelay(app.state.sessionmaker, audit_client)
         app.state.audit_relay = relay
@@ -154,12 +170,38 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
                 except Exception:
                     logger.warning("audit relay drain failed", extra={"event": "relay.error"})
 
+        async def reconcile_loop() -> None:
+            """每小时核对昨天的业务事件与 outbox 条数，差异写指标供告警与大盘使用。"""
+            while True:
+                try:
+                    async with app.state.sessionmaker() as session:
+                        result = await reconcile_day(session, yesterday_shanghai())
+                    set_audit_reconcile_diff(result.total_diff)
+                    if not result.ok:
+                        logger.warning(
+                            "audit reconcile mismatch",
+                            extra={
+                                "event": "audit.reconcile.mismatch",
+                                "total_diff": result.total_diff,
+                            },
+                        )
+                except Exception:
+                    logger.warning(
+                        "audit reconcile failed", extra={"event": "audit.reconcile.error"}
+                    )
+                await asyncio.sleep(3600)
+
         relay_task = asyncio.create_task(relay_loop())
+        reconcile_task = asyncio.create_task(reconcile_loop())
+        app.state.dashboard_service.start()
         logger.info("insightql 依赖装配完成", extra={"event": "app.startup"})
         try:
             yield
         finally:
             relay_task.cancel()
+            reconcile_task.cancel()
+            await app.state.dashboard_service.stop()
+            await app.state.export_service.close()
             await app.state.eval_service.close()
             await app.state.ask_service.close()
             await llm.aclose()
@@ -204,6 +246,10 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(stats_api.router)
     app.include_router(feedback_api.router)
     app.include_router(badcases_api.router)
+    app.include_router(audit_api.router)
+    app.include_router(dashboards_api.router)
+    app.include_router(dashboards_api.subs_router)
+    app.include_router(exports_api.router)
     app.include_router(eval_api.router)
     app.include_router(releases_api.router)
     app.include_router(webhooks.router)
@@ -257,7 +303,6 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
                 )
             set_audit_pending(int(pending or 0))
             set_audit_relay_lag(float(lag or 0))
-            set_audit_reconcile_diff(0)
         except Exception:
             logger.warning("metrics outbox count failed", extra={"event": "metrics.db_error"})
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     auth_audience: str = "text2sql"
     authz_api: str = "http://localhost:8081/api/v1"
     authz_cache_ttl: int = 60
+    #: 平台后台任务（看板订阅、导出）的服内令牌；与认证中心 `uniauth.internal.token` 对齐
+    internal_service_token: SecretStr = SecretStr("dev-service-token")
     webhook_token: str = "dev-webhook-token"
 
     database_url: str = "postgresql+asyncpg://t2sql_owner:dev_t2sql_pwd@localhost:5432/t2sql"
@@ -50,6 +52,29 @@ class Settings(BaseSettings):
     llm_lite_model: str = ""
     #: 为空只在本进程采集 span；配置后按 OTLP/HTTP 批量导出（docs/03 §8.3）
     otel_exporter_otlp_endpoint: str = ""
+    #: 头部采样率：本地 1.0，生产建议 0.1；错误链路靠 Collector tail sampling 保
+    otel_trace_sample_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    #: 对象存储（MinIO / S3 兼容）：只用于导出文件，7 天过期
+    minio_endpoint: str = "localhost:9000"
+    minio_access_key: str = "insightql"
+    minio_secret_key: SecretStr = SecretStr("dev_minio_pwd")
+    minio_bucket: str = "insightql"
+    minio_secure: bool = False
+    export_ttl_days: int = Field(default=7, ge=1, le=30)
+    export_row_limit: int = Field(default=100_000, ge=1_000, le=1_000_000)
+
+    #: 看板订阅调度：后台循环间隔（秒）与单轮最多处理条数
+    dashboard_scheduler_interval: int = Field(default=30, ge=5, le=300)
+    dashboard_scheduler_batch: int = Field(default=10, ge=1, le=100)
+
+    #: 通道凭据：留空即 dry-run，只记录不发送；真实群机器人填 webhook secret
+    feishu_sign_secret: SecretStr = SecretStr("")
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
 
     console_url: str = "http://localhost:5173"
     oauth_scope: str = "openid profile text2sql.read"

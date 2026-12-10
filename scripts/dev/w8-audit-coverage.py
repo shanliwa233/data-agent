@@ -1,11 +1,12 @@
-"""P1-29 审计事件覆盖核对：平台 10 类事件在 outbox 里的真实落库样本。
+"""P1-29 审计事件覆盖核对：平台 11 类事件在 outbox 里的真实落库样本。
 
 用法：
     cd backend/insightql
     uv run --python 3.12 python ../../scripts/dev/w8-audit-coverage.py
 
-期望事件与必填字段取自 docs/02 §10.3。`data.export` 与 `dashboard.share` 依赖 P2 的
-导出与看板功能，当前没有触发点，脚本标为 `PENDING_FEATURE`，不伪造样本。
+期望事件与必填字段取自 docs/02 §10.3。`dashboard.share` 依赖看板分享入口（未做），
+当前没有触发点，脚本标为 `PENDING_FEATURE`，不伪造样本；`data.export` 与
+`dashboard.push` 已在 W10 接通，改为 REQUIRED。
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from app.core.db import build_engine
 EXPECTED = {
     "data.query": "REQUIRED",
     "data.deny": "REQUIRED",
-    "data.export": "PENDING_FEATURE",
+    "data.export": "REQUIRED",
     "sql.blocked": "REQUIRED",
     "semantic.publish": "REQUIRED",
     "prompt.publish": "REQUIRED",
@@ -34,6 +35,7 @@ EXPECTED = {
     "datasource.create": "REQUIRED",
     "datasource.delete": "REQUIRED",
     "dashboard.share": "PENDING_FEATURE",
+    "dashboard.push": "REQUIRED",
 }
 
 REQUIRED_FIELDS = {
@@ -46,6 +48,16 @@ REQUIRED_FIELDS = {
         "policy_hash",
     ),
     "data.deny": ("subject", "resource", "reason", "policy_hash"),
+    "data.export": ("subject", "resource", "rows", "format"),
+    "dashboard.push": (
+        "subject",
+        "dashboard_id",
+        "subscription_id",
+        "channel",
+        "ok",
+        "rows",
+        "policy_hash",
+    ),
     "sql.blocked": ("subject", "sql_fingerprint", "rule"),
     "semantic.publish": ("operator", "model_version", "diff_summary"),
     "prompt.publish": ("operator", "template", "version", "gate_result"),

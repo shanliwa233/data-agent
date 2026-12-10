@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clients.authz import AuthzClient
 from app.core.errors import ApiError
 from app.core.middleware import AuthContext
+from app.core.permissions import PERMISSION_ADMIN
 from app.retrieval.service import RecallEngine
 from app.services.ask_service import AskService
 from app.services.datasources import DatasourceService
@@ -65,6 +66,13 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE", "数据库会话未初始化")
     async with factory() as session:
         yield session
+
+
+async def is_admin(request: Request, auth: AuthContext) -> bool:
+    """判断是否管理员：仍然只问认证中心，不读角色名、不看前端标记。"""
+    client = get_authz_client(request)
+    results, _ = await client.batch_check(auth.sub, [PERMISSION_ADMIN], auth.token)
+    return bool(results[0])
 
 
 def require_permission(code: str) -> Callable[[Request], Awaitable[AuthContext]]:

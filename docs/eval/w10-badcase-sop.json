@@ -1,0 +1,59 @@
+{
+  "started_at": "2026-12-10T03:09:22.864003+00:00",
+  "steps": [
+    {
+      "step": "ingest",
+      "badcase_id": 12,
+      "query_id": 222,
+      "status": "d0",
+      "attributed_to": null,
+      "due_at": "2026-12-13T03:09:32.500692Z"
+    },
+    {
+      "step": "assign",
+      "owner_sub": "sub_10231"
+    },
+    {
+      "step": "flow",
+      "trail": [
+        {
+          "status": "d1",
+          "history": 3
+        },
+        {
+          "status": "d2",
+          "history": 4
+        },
+        {
+          "status": "d3",
+          "history": 5
+        },
+        {
+          "status": "closed",
+          "history": 6
+        }
+      ]
+    },
+    {
+      "step": "closed",
+      "status": "closed",
+      "closed_at": "2026-12-10T03:09:45.827331Z",
+      "history_entries": 6,
+      "actions": [
+        "create",
+        "assign",
+        "transition",
+        "transition",
+        "transition",
+        "transition"
+      ]
+    },
+    {
+      "step": "closed_is_terminal",
+      "status": 422,
+      "code": "INVALID_ARGUMENT"
+    }
+  ],
+  "finished_at": "2026-12-10T03:09:51.127674+00:00",
+  "result": "pass"
+}

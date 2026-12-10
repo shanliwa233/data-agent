@@ -1,0 +1,84 @@
+{
+  "started_at": "2026-12-10T03:17:24.711386+00:00",
+  "steps": [
+    {
+      "step": "pick_query",
+      "query_id": 227,
+      "row_count": 10
+    },
+    {
+      "step": "create_dashboard",
+      "dashboard_id": 4,
+      "datasource_id": 1,
+      "has_sql": true
+    },
+    {
+      "step": "run",
+      "row_count": 10,
+      "columns": [
+        "anchor_id",
+        "anchor_name",
+        "live_minutes"
+      ],
+      "duration_ms": 48,
+      "policy_hash": "1691af16"
+    },
+    {
+      "step": "bad_cron_rejected",
+      "status": 422
+    },
+    {
+      "step": "create_subscription",
+      "subscription_id": 3,
+      "channel": "feishu",
+      "next_run_at": "2026-12-11T01:00:00Z"
+    },
+    {
+      "step": "dry_run_push",
+      "subscription_id": 3,
+      "channel": "feishu",
+      "ok": true,
+      "dry_run": true,
+      "detail": "dry-run：未配置飞书签名密钥",
+      "row_count": 10,
+      "policy_hash": "1691af16"
+    },
+    {
+      "step": "subscription_state",
+      "last_status": "success",
+      "fail_count": 0
+    },
+    {
+      "step": "update_subscription",
+      "cron": "30 9 * * 1",
+      "next_run_at": "2026-12-14T01:30:00Z"
+    },
+    {
+      "step": "export",
+      "job_id": 2,
+      "status": "succeeded",
+      "rows_exported": 10,
+      "has_download_url": true,
+      "error_message": null
+    },
+    {
+      "step": "export_list",
+      "total": 2
+    },
+    {
+      "step": "private_board_denied",
+      "status": 403,
+      "code": "AUTHZ_DENIED"
+    },
+    {
+      "step": "export_permission_denied",
+      "status": 403
+    },
+    {
+      "step": "cleanup",
+      "dashboard_id": 4
+    }
+  ],
+  "finished_at": "2026-12-10T03:18:06.058506+00:00",
+  "result": "pass"
+}

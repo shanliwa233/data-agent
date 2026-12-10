@@ -577,3 +577,120 @@ export function transitionBadcase(
     body: JSON.stringify({ to_status: toStatus, note: note ?? null }),
   });
 }
+
+/* ---- 看板与订阅（W10 P2-12 / P2-14） ---- */
+
+export type DashboardItem = components["schemas"]["DashboardOut"];
+export type DashboardRun = components["schemas"]["DashboardRunOut"];
+export type DashboardSubscription = components["schemas"]["SubscriptionOut"];
+export type SubscriptionDispatch = components["schemas"]["SubscriptionDispatchOut"];
+
+export function listDashboards(): Promise<DashboardItem[]> {
+  return apiFetch<DashboardItem[]>("/api/v1/dashboards");
+}
+
+export function getDashboard(id: number): Promise<DashboardItem> {
+  return apiFetch<DashboardItem>(`/api/v1/dashboards/${id}`);
+}
+
+export function createDashboard(payload: {
+  query_id: number;
+  name: string;
+  visibility?: "private" | "org" | "public";
+  chart_type?: string;
+  chart_config?: Record<string, unknown>;
+}): Promise<DashboardItem> {
+  return apiFetch<DashboardItem>("/api/v1/dashboards", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDashboard(
+  id: number,
+  payload: {
+    name?: string;
+    visibility?: "private" | "org" | "public";
+    chart_type?: string;
+    chart_config?: Record<string, unknown>;
+  },
+): Promise<DashboardItem> {
+  return apiFetch<DashboardItem>(`/api/v1/dashboards/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDashboard(id: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/dashboards/${id}`, { method: "DELETE" });
+}
+
+export function runDashboard(id: number): Promise<DashboardRun> {
+  return apiFetch<DashboardRun>(`/api/v1/dashboards/${id}/run`, { method: "POST" });
+}
+
+export function listSubscriptions(
+  dashboardId: number,
+): Promise<DashboardSubscription[]> {
+  return apiFetch<DashboardSubscription[]>(
+    `/api/v1/dashboards/${dashboardId}/subscriptions`,
+  );
+}
+
+export function createSubscription(
+  dashboardId: number,
+  payload: {
+    channel: "feishu" | "wecom" | "email" | "miniapp";
+    target: string;
+    cron: string;
+    enabled?: boolean;
+  },
+): Promise<DashboardSubscription> {
+  return apiFetch<DashboardSubscription>(
+    `/api/v1/dashboards/${dashboardId}/subscriptions`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function updateSubscription(
+  id: number,
+  payload: { target?: string; cron?: string; enabled?: boolean },
+): Promise<DashboardSubscription> {
+  return apiFetch<DashboardSubscription>(`/api/v1/subscriptions/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteSubscription(id: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/subscriptions/${id}`, { method: "DELETE" });
+}
+
+export function sendSubscriptionNow(id: number): Promise<SubscriptionDispatch> {
+  return apiFetch<SubscriptionDispatch>(`/api/v1/subscriptions/${id}/send`, {
+    method: "POST",
+  });
+}
+
+/* ---- 导出（W10 P2-13） ---- */
+
+export type ExportJob = components["schemas"]["ExportOut"];
+
+export function createExport(payload: {
+  query_id: number;
+  format: "csv" | "xlsx";
+  row_limit?: number;
+}): Promise<ExportJob> {
+  return apiFetch<ExportJob>("/api/v1/exports", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listExports(): Promise<ExportJob[]> {
+  return apiFetch<ExportJob[]>("/api/v1/exports");
+}
+
+export function getExport(id: number): Promise<ExportJob> {
+  return apiFetch<ExportJob>(`/api/v1/exports/${id}`);
+}

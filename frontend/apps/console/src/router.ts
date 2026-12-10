@@ -45,6 +45,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "工作台", nav: true },
       },
       {
+        path: "boards",
+        name: "boards",
+        component: () => import("./views/DashboardBoardView.vue"),
+        meta: { title: "看板订阅", nav: true, perm: PERMISSIONS.chatAsk },
+      },
+      {
         path: "semantic",
         name: "semantic",
         component: () => import("./views/SemanticView.vue"),

@@ -1,0 +1,673 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+
+import {
+  createSubscription,
+  deleteDashboard,
+  deleteSubscription,
+  listDashboards,
+  listSubscriptions,
+  runDashboard,
+  sendSubscriptionNow,
+  updateSubscription,
+} from "@insightql/api";
+import type {
+  DashboardItem,
+  DashboardRun,
+  DashboardSubscription,
+} from "@insightql/api";
+import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
+
+import { formatDateTime } from "../utils/format";
+
+const CHANNELS = [
+  { value: "feishu", label: "飞书群" },
+  { value: "wecom", label: "企业微信群" },
+  { value: "email", label: "邮件" },
+] as const;
+
+const VISIBILITY_LABELS: Record<string, string> = {
+  private: "仅自己",
+  org: "组织可见",
+  public: "全员可见",
+};
+
+const items = ref<DashboardItem[]>([]);
+const selected = ref<DashboardItem | null>(null);
+const run = ref<DashboardRun | null>(null);
+const subscriptions = ref<DashboardSubscription[]>([]);
+const loading = ref(false);
+const running = ref(false);
+const busy = ref(false);
+const failure = ref("");
+const notice = ref("");
+const filter = ref("");
+
+const form = ref({
+  channel: "feishu" as (typeof CHANNELS)[number]["value"],
+  target: "dry://demo-group",
+  cron: "0 9 * * *",
+  enabled: true,
+});
+
+const visible = computed(() => {
+  const word = filter.value.trim();
+  if (!word) return items.value;
+  return items.value.filter(
+    (item) =>
+      item.name.includes(word) || (item.question ?? "").includes(word),
+  );
+});
+
+const tableColumns = computed(() =>
+  (run.value?.columns ?? []).map((key) => ({ key, label: key })),
+);
+
+const tableRows = computed<Array<Record<string, unknown>>>(() => {
+  if (!run.value) return [];
+  return run.value.rows.map((row) => {
+    const record: Record<string, unknown> = {};
+    run.value?.columns.forEach((key, index) => {
+      record[key] = row[index] ?? null;
+    });
+    return record;
+  });
+});
+
+async function loadList(): Promise<void> {
+  loading.value = true;
+  failure.value = "";
+  try {
+    items.value = await listDashboards();
+    if (!selected.value && items.value.length) {
+      await select(items.value[0]!);
+    }
+  } catch (cause) {
+    failure.value = messageOf(cause, "看板列表加载失败");
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function select(item: DashboardItem): Promise<void> {
+  selected.value = item;
+  run.value = null;
+  notice.value = "";
+  await Promise.all([loadSubscriptions(item.id), execute(item.id)]);
+}
+
+async function loadSubscriptions(id: number): Promise<void> {
+  try {
+    subscriptions.value = await listSubscriptions(id);
+  } catch {
+    subscriptions.value = [];
+  }
+}
+
+async function execute(id: number): Promise<void> {
+  running.value = true;
+  failure.value = "";
+  try {
+    run.value = await runDashboard(id);
+  } catch (cause) {
+    failure.value = messageOf(cause, "重跑失败，请检查数据范围或看板 SQL");
+  } finally {
+    running.value = false;
+  }
+}
+
+async function remove(item: DashboardItem): Promise<void> {
+  busy.value = true;
+  try {
+    await deleteDashboard(item.id);
+    notice.value = "看板已删除";
+    selected.value = null;
+    items.value = items.value.filter((row) => row.id !== item.id);
+  } catch (cause) {
+    failure.value = messageOf(cause, "删除失败");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function addSubscription(): Promise<void> {
+  if (!selected.value) return;
+  busy.value = true;
+  failure.value = "";
+  try {
+    const created = await createSubscription(selected.value.id, {
+      channel: form.value.channel,
+      target: form.value.target.trim(),
+      cron: form.value.cron.trim(),
+      enabled: form.value.enabled,
+    });
+    subscriptions.value = [...subscriptions.value, created];
+    notice.value = "订阅已创建，下个触发点按北京时间计算";
+  } catch (cause) {
+    failure.value = messageOf(cause, "订阅创建失败，请检查 cron 与目标地址");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function toggle(sub: DashboardSubscription): Promise<void> {
+  try {
+    const updated = await updateSubscription(sub.id, { enabled: !sub.enabled });
+    subscriptions.value = subscriptions.value.map((row) =>
+      row.id === updated.id ? updated : row,
+    );
+  } catch (cause) {
+    failure.value = messageOf(cause, "启停失败");
+  }
+}
+
+async function removeSub(sub: DashboardSubscription): Promise<void> {
+  try {
+    await deleteSubscription(sub.id);
+    subscriptions.value = subscriptions.value.filter((row) => row.id !== sub.id);
+  } catch (cause) {
+    failure.value = messageOf(cause, "删除订阅失败");
+  }
+}
+
+async function sendNow(sub: DashboardSubscription): Promise<void> {
+  busy.value = true;
+  notice.value = "";
+  try {
+    const result = await sendSubscriptionNow(sub.id);
+    notice.value = result.dry_run
+      ? `已试跑（dry-run）：${result.detail ?? "仅记录未真实发送"}`
+      : result.ok
+        ? `已发送，${result.row_count ?? 0} 行`
+        : `发送失败：${result.detail ?? "通道返回异常"}`;
+    await loadSubscriptions(sub.dashboard_id);
+  } catch (cause) {
+    failure.value = messageOf(cause, "发送失败");
+  } finally {
+    busy.value = false;
+  }
+}
+
+function messageOf(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback;
+}
+
+function statusTone(status: string | null | undefined): "success" | "danger" | "warning" | "info" {
+  if (status === "success") return "success";
+  if (status === "dead") return "danger";
+  if (status === "failed") return "warning";
+  return "info";
+}
+
+onMounted(() => {
+  void loadList();
+});
+</script>
+
+<template>
+  <section class="boards">
+    <header class="boards__head">
+      <div>
+        <h1>看板订阅</h1>
+        <p>
+          看板固化的是问题与 SQL，每次打开按<strong>当前登录人</strong>的数据范围重跑；
+          订阅按创建人口径执行，渠道失败三次自动停用。
+        </p>
+      </div>
+      <QStatusTag
+        v-if="items.length"
+        :tone="loading ? 'info' : 'success'"
+        :text="loading ? '加载中' : `${items.length} 张看板`"
+      />
+    </header>
+
+    <QErrorState
+      v-if="failure"
+      title="操作未完成"
+      :message="failure"
+      @retry="loadList"
+    />
+
+    <div class="boards__grid">
+      <aside class="boards__list">
+        <input
+          v-model="filter"
+          class="boards__search"
+          type="search"
+          placeholder="按名称或原问题筛选"
+          aria-label="筛选看板"
+        >
+        <QEmptyState
+          v-if="!visible.length && !loading"
+          title="还没有看板"
+          description="在历史记录里把一条查询保存为看板，这里就会出现。"
+        />
+        <button
+          v-for="item in visible"
+          :key="item.id"
+          type="button"
+          class="boards__card"
+          :class="{ 'boards__card--active': selected?.id === item.id }"
+          @click="select(item)"
+        >
+          <span class="boards__card-name">{{ item.name }}</span>
+          <span class="boards__card-question">{{ item.question ?? "手工固化看板" }}</span>
+          <span class="boards__card-meta">
+            {{ VISIBILITY_LABELS[item.visibility] ?? item.visibility }} ·
+            {{ formatDateTime(item.updated_at) }}
+          </span>
+        </button>
+      </aside>
+
+      <div class="boards__detail">
+        <QEmptyState
+          v-if="!selected"
+          title="选择左侧看板"
+          description="选中后可重跑、查看结果并配置推送订阅。"
+        />
+        <template v-else>
+          <div class="boards__detail-head">
+            <div>
+              <h2>{{ selected.name }}</h2>
+              <p>{{ selected.question ?? "手工固化看板" }}</p>
+            </div>
+            <div class="boards__actions">
+              <button
+                type="button"
+                :disabled="running"
+                @click="execute(selected.id)"
+              >
+                {{ running ? "重跑中…" : "重跑" }}
+              </button>
+              <button
+                type="button"
+                :disabled="busy"
+                @click="remove(selected)"
+              >
+                删除
+              </button>
+            </div>
+          </div>
+
+          <p
+            v-if="notice"
+            class="boards__notice"
+          >
+            {{ notice }}
+          </p>
+
+          <div
+            v-if="run"
+            class="boards__meta"
+          >
+            <span>{{ run.row_count }} 行</span>
+            <span>{{ run.duration_ms }} ms</span>
+            <span>权限指纹 {{ run.policy_hash }}</span>
+            <span v-if="run.truncated">已截断（上限 5,000 行）</span>
+          </div>
+
+          <div
+            v-if="run"
+            class="boards__table"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th
+                    v-for="column in tableColumns"
+                    :key="column.key"
+                  >
+                    {{ column.label }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(row, index) in tableRows"
+                  :key="index"
+                >
+                  <td
+                    v-for="column in tableColumns"
+                    :key="column.key"
+                  >
+                    {{ row[column.key] ?? "—" }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details class="boards__sql">
+            <summary>查看固化 SQL</summary>
+            <pre>{{ selected.sql_text }}</pre>
+          </details>
+
+          <section class="boards__subs">
+            <h3>推送订阅</h3>
+            <QEmptyState
+              v-if="!subscriptions.length"
+              title="暂无订阅"
+              description="配置一个每日/每周推送，群机器人与邮件都支持。"
+            />
+            <ul
+              v-else
+              class="boards__sub-list"
+            >
+              <li
+                v-for="sub in subscriptions"
+                :key="sub.id"
+              >
+                <div class="boards__sub-main">
+                  <strong>{{ CHANNELS.find((c) => c.value === sub.channel)?.label ?? sub.channel }}</strong>
+                  <span class="boards__sub-target">{{ sub.target }}</span>
+                  <code>{{ sub.cron }}</code>
+                  <QStatusTag
+                    :tone="statusTone(sub.last_status)"
+                    :text="sub.enabled ? (sub.last_status ?? '待首次触发') : '已停用'"
+                  />
+                </div>
+                <div class="boards__sub-meta">
+                  下次 {{ sub.next_run_at ? formatDateTime(sub.next_run_at) : "—" }} ·
+                  失败 {{ sub.fail_count }} 次
+                  <span v-if="sub.last_error"> · {{ sub.last_error }}</span>
+                </div>
+                <div class="boards__sub-actions">
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    @click="sendNow(sub)"
+                  >
+                    立即试跑
+                  </button>
+                  <button
+                    type="button"
+                    @click="toggle(sub)"
+                  >
+                    {{ sub.enabled ? "停用" : "启用" }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="removeSub(sub)"
+                  >
+                    删除
+                  </button>
+                </div>
+              </li>
+            </ul>
+
+            <form
+              class="boards__form"
+              @submit.prevent="addSubscription"
+            >
+              <label>
+                渠道
+                <select v-model="form.channel">
+                  <option
+                    v-for="channel in CHANNELS"
+                    :key="channel.value"
+                    :value="channel.value"
+                  >
+                    {{ channel.label }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                目标
+                <input
+                  v-model="form.target"
+                  placeholder="webhook 地址 / 邮箱；dry:// 前缀走演练"
+                >
+              </label>
+              <label>
+                cron（北京时间）
+                <input
+                  v-model="form.cron"
+                  placeholder="0 9 * * *"
+                >
+              </label>
+              <button
+                type="submit"
+                :disabled="busy"
+              >
+                新增订阅
+              </button>
+            </form>
+          </section>
+        </template>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.boards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.boards__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.boards__head h1 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.boards__head p {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  max-width: 720px;
+  line-height: 1.6;
+}
+
+.boards__grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.boards__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.boards__search {
+  padding: 8px 10px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 8px;
+  background: var(--iq-color-surface);
+}
+
+.boards__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 10px;
+  background: var(--iq-color-surface);
+  cursor: pointer;
+}
+
+.boards__card--active {
+  border-color: var(--iq-color-primary);
+  box-shadow: 0 0 0 1px var(--iq-color-primary);
+}
+
+.boards__card-name {
+  font-weight: 600;
+}
+
+.boards__card-question {
+  color: var(--iq-color-text-muted);
+  font-size: 13px;
+}
+
+.boards__card-meta {
+  color: var(--iq-color-text-muted);
+  font-size: 12px;
+}
+
+.boards__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.boards__detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.boards__detail-head h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.boards__detail-head p {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+}
+
+.boards__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.boards__notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-text);
+  font-size: 13px;
+}
+
+.boards__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--iq-color-text-muted);
+}
+
+.boards__table {
+  overflow: auto;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 10px;
+  max-height: 380px;
+}
+
+.boards__table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+
+.boards__table th,
+.boards__table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--iq-color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.boards__sql pre {
+  overflow: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--iq-color-surface-muted);
+  font-size: 12px;
+}
+
+.boards__subs {
+  border-top: 1px solid var(--iq-color-border);
+  padding-top: 12px;
+}
+
+.boards__subs h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.boards__sub-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.boards__sub-list li {
+  padding: 10px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 10px;
+}
+
+.boards__sub-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.boards__sub-target {
+  color: var(--iq-color-text-muted);
+  font-size: 13px;
+}
+
+.boards__sub-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--iq-color-text-muted);
+}
+
+.boards__sub-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.boards__form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.boards__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.boards__form input,
+.boards__form select {
+  padding: 7px 9px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 8px;
+  background: var(--iq-color-surface);
+}
+
+@media (max-width: 1100px) {
+  .boards__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .boards__form {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

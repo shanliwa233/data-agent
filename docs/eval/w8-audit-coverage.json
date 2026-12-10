@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-09T14:14:12+00:00",
+  "generated_at": "2026-12-10T03:18:12+00:00",
   "all_required_present": false,
   "events": [
     {
       "event": "data.query",
       "status": "REQUIRED",
-      "samples": 0,
-      "complete_samples": 0,
-      "last_at": null,
+      "samples": 160,
+      "complete_samples": 160,
+      "last_at": "2026-12-10T02:09:41.510674+00:00",
       "missing_fields_in_latest": []
     },
     {
@@ -20,31 +20,27 @@
     },
     {
       "event": "data.export",
-      "status": "PENDING_FEATURE",
-      "samples": 0,
-      "complete_samples": 0,
-      "last_at": null,
+      "status": "REQUIRED",
+      "samples": 1,
+      "complete_samples": 1,
+      "last_at": "2026-12-10T03:17:50.534111+00:00",
       "missing_fields_in_latest": []
     },
     {
       "event": "sql.blocked",
       "status": "REQUIRED",
-      "samples": 0,
-      "complete_samples": 0,
-      "last_at": null,
+      "samples": 2,
+      "complete_samples": 2,
+      "last_at": "2026-12-10T01:37:03.309299+00:00",
       "missing_fields_in_latest": []
     },
     {
       "event": "semantic.publish",
       "status": "REQUIRED",
-      "samples": 3,
-      "complete_samples": 0,
-      "last_at": "2026-12-09T11:57:33.953523+00:00",
-      "missing_fields_in_latest": [
-        "operator",
-        "model_version",
-        "diff_summary"
-      ]
+      "samples": 1,
+      "complete_samples": 1,
+      "last_at": "2026-12-09T23:10:21.085281+00:00",
+      "missing_fields_in_latest": []
     },
     {
       "event": "prompt.publish",
@@ -66,11 +62,9 @@
       "event": "datasource.create",
       "status": "REQUIRED",
       "samples": 1,
-      "complete_samples": 0,
-      "last_at": "2026-12-09T07:34:11.584946+00:00",
-      "missing_fields_in_latest": [
-        "host"
-      ]
+      "complete_samples": 1,
+      "last_at": "2026-12-09T23:10:17.505990+00:00",
+      "missing_fields_in_latest": []
     },
     {
       "event": "datasource.delete",
@@ -86,6 +80,14 @@
       "samples": 0,
       "complete_samples": 0,
       "last_at": null,
+      "missing_fields_in_latest": []
+    },
+    {
+      "event": "dashboard.push",
+      "status": "REQUIRED",
+      "samples": 3,
+      "complete_samples": 1,
+      "last_at": "2026-12-10T03:17:42.467025+00:00",
       "missing_fields_in_latest": []
     }
   ]

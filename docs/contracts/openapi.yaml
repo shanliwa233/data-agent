@@ -735,6 +735,37 @@ paths:
       responses:
         '202':
           description: 已接收
+  /api/v1/audit/reconcile:
+    get:
+      tags:
+      - audit
+      summary: 审计对账：默认昨天（Asia/Shanghai）
+      operationId: reconcile_api_v1_audit_reconcile_get
+      parameters:
+      - name: day
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: 对账自然日，缺省昨天
+          title: Day
+        description: 对账自然日，缺省昨天
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/authz/batch-check:
     post:
       tags:
@@ -987,6 +1018,210 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AskAccepted'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/dashboards:
+    get:
+      tags:
+      - dashboard
+      summary: 看板列表：本人 + 非私有
+      operationId: list_dashboards_api_v1_dashboards_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/DashboardOut'
+                type: array
+                title: Response List Dashboards Api V1 Dashboards Get
+    post:
+      tags:
+      - dashboard
+      summary: 从历史查询固化看板：SQL 取查询记录，不接受前端回传
+      operationId: create_dashboard_api_v1_dashboards_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardCreateFromQuery'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/dashboards/{dashboard_id}:
+    get:
+      tags:
+      - dashboard
+      summary: 看板详情
+      operationId: get_dashboard_api_v1_dashboards__dashboard_id__get
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - dashboard
+      summary: 改看板：创建人或管理员
+      operationId: update_dashboard_api_v1_dashboards__dashboard_id__patch
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - dashboard
+      summary: 删除看板
+      operationId: delete_dashboard_api_v1_dashboards__dashboard_id__delete
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/dashboards/{dashboard_id}/run:
+    post:
+      tags:
+      - dashboard
+      summary: 重跑看板：按当前人数据范围
+      operationId: run_dashboard_api_v1_dashboards__dashboard_id__run_post
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardRunOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/dashboards/{dashboard_id}/subscriptions:
+    get:
+      tags:
+      - dashboard
+      summary: 订阅列表：创建人或管理员
+      operationId: list_subscriptions_api_v1_dashboards__dashboard_id__subscriptions_get
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SubscriptionOut'
+                title: Response List Subscriptions Api V1 Dashboards  Dashboard Id  Subscriptions Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - dashboard
+      summary: 新建订阅：cron 五段式，Asia/Shanghai 语义
+      operationId: create_subscription_api_v1_dashboards__dashboard_id__subscriptions_post
+      parameters:
+      - name: dashboard_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Dashboard Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
         '422':
           description: Validation Error
           content:
@@ -1390,6 +1625,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvalReportOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/exports:
+    get:
+      tags:
+      - export
+      summary: 我的导出任务：最近 20 条
+      operationId: list_exports_api_v1_exports_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ExportOut'
+                type: array
+                title: Response List Exports Api V1 Exports Get
+    post:
+      tags:
+      - export
+      summary: 创建导出任务：只允许导出自己的查询，上限 5,000 行
+      operationId: create_export_api_v1_exports_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportCreate'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/exports/{job_id}:
+    get:
+      tags:
+      - export
+      summary: 导出详情：成功时带预签名地址
+      operationId: get_export_api_v1_exports__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportOut'
         '422':
           description: Validation Error
           content:
@@ -2480,6 +2781,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StatsOverviewOut'
+  /api/v1/subscriptions/{subscription_id}:
+    patch:
+      tags:
+      - dashboard
+      summary: 改订阅：创建人或管理员
+      operationId: update_subscription_api_v1_subscriptions__subscription_id__patch
+      parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Subscription Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - dashboard
+      summary: 删除订阅
+      operationId: delete_subscription_api_v1_subscriptions__subscription_id__delete
+      parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Subscription Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/subscriptions/{subscription_id}/send:
+    post:
+      tags:
+      - dashboard
+      summary: 立即发送一次：验证目标可达与数据口径
+      operationId: send_subscription_api_v1_subscriptions__subscription_id__send_post
+      parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Subscription Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDispatchOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /healthz:
     get:
       tags:
@@ -6345,4 +6725,470 @@ components:
       required:
       - to_status
       title: BadcaseTransition
+    DashboardCreateFromQuery:
+      properties:
+        query_id:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Query Id
+        name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Name
+        visibility:
+          type: string
+          enum:
+          - private
+          - org
+          - public
+          title: Visibility
+          default: private
+        chart_type:
+          type: string
+          enum:
+          - table
+          - line
+          - bar
+          - pie
+          - number
+          - funnel
+          title: Chart Type
+          default: table
+        chart_config:
+          additionalProperties: true
+          type: object
+          title: Chart Config
+      type: object
+      required:
+      - query_id
+      - name
+      title: DashboardCreateFromQuery
+      description: 只能从历史查询固化：不接受前端回传 SQL，避免绕过生成与守卫审计。
+    DashboardOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        question:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question
+        sql_text:
+          type: string
+          title: Sql Text
+        chart_type:
+          type: string
+          title: Chart Type
+        chart_config:
+          additionalProperties: true
+          type: object
+          title: Chart Config
+        owner_id:
+          type: string
+          title: Owner Id
+        visibility:
+          type: string
+          title: Visibility
+        datasource_id:
+          type: integer
+          title: Datasource Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - name
+      - sql_text
+      - chart_type
+      - chart_config
+      - owner_id
+      - visibility
+      - datasource_id
+      - created_at
+      - updated_at
+      title: DashboardOut
+    DashboardRunOut:
+      properties:
+        dashboard_id:
+          type: integer
+          title: Dashboard Id
+        name:
+          type: string
+          title: Name
+        columns:
+          items:
+            type: string
+          type: array
+          title: Columns
+        rows:
+          items:
+            items: {}
+            type: array
+          type: array
+          title: Rows
+        row_count:
+          type: integer
+          title: Row Count
+        truncated:
+          type: boolean
+          title: Truncated
+        duration_ms:
+          type: integer
+          title: Duration Ms
+        policy_hash:
+          type: string
+          title: Policy Hash
+        sql_text:
+          type: string
+          title: Sql Text
+        executed_at:
+          type: string
+          format: date-time
+          title: Executed At
+      type: object
+      required:
+      - dashboard_id
+      - name
+      - columns
+      - rows
+      - row_count
+      - truncated
+      - duration_ms
+      - policy_hash
+      - sql_text
+      - executed_at
+      title: DashboardRunOut
+    DashboardUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Name
+        visibility:
+          anyOf:
+          - type: string
+            enum:
+            - private
+            - org
+            - public
+          - type: 'null'
+          title: Visibility
+        chart_type:
+          anyOf:
+          - type: string
+            enum:
+            - table
+            - line
+            - bar
+            - pie
+            - number
+            - funnel
+          - type: 'null'
+          title: Chart Type
+        chart_config:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Chart Config
+      type: object
+      title: DashboardUpdate
+    ExportCreate:
+      properties:
+        query_id:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Query Id
+        format:
+          type: string
+          enum:
+          - csv
+          - xlsx
+          title: Format
+          default: csv
+        row_limit:
+          type: integer
+          maximum: 100000.0
+          minimum: 1.0
+          title: Row Limit
+          default: 10000
+      type: object
+      required:
+      - query_id
+      title: ExportCreate
+      description: 导出必须指定来源查询：行级口径与当时提问人一致，不能拿别人的结果导出。
+    ExportOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        query_id:
+          type: integer
+          title: Query Id
+        format:
+          type: string
+          title: Format
+        status:
+          type: string
+          title: Status
+        row_limit:
+          type: integer
+          title: Row Limit
+        rows_exported:
+          type: integer
+          title: Rows Exported
+        download_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Download Url
+        masked_columns:
+          items:
+            type: string
+          type: array
+          title: Masked Columns
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - id
+      - query_id
+      - format
+      - status
+      - row_limit
+      - rows_exported
+      - created_at
+      title: ExportOut
+    ReconcileOut:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        ok:
+          type: boolean
+          title: Ok
+        total_diff:
+          type: integer
+          title: Total Diff
+        pairs:
+          items:
+            $ref: '#/components/schemas/ReconcilePairOut'
+          type: array
+          title: Pairs
+      type: object
+      required:
+      - day
+      - ok
+      - total_diff
+      - pairs
+      title: ReconcileOut
+    ReconcilePairOut:
+      properties:
+        event:
+          type: string
+          title: Event
+        expected:
+          type: integer
+          title: Expected
+        actual:
+          type: integer
+          title: Actual
+        diff:
+          type: integer
+          title: Diff
+      type: object
+      required:
+      - event
+      - expected
+      - actual
+      - diff
+      title: ReconcilePairOut
+    SubscriptionCreate:
+      properties:
+        channel:
+          type: string
+          enum:
+          - feishu
+          - wecom
+          - email
+          - miniapp
+          title: Channel
+        target:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Target
+        cron:
+          type: string
+          maxLength: 64
+          minLength: 9
+          title: Cron
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - channel
+      - target
+      - cron
+      title: SubscriptionCreate
+    SubscriptionDispatchOut:
+      properties:
+        subscription_id:
+          type: integer
+          title: Subscription Id
+        channel:
+          type: string
+          title: Channel
+        ok:
+          type: boolean
+          title: Ok
+        dry_run:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Dry Run
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detail
+        row_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Row Count
+        policy_hash:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Hash
+      type: object
+      required:
+      - subscription_id
+      - channel
+      - ok
+      title: SubscriptionDispatchOut
+    SubscriptionOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        dashboard_id:
+          type: integer
+          title: Dashboard Id
+        channel:
+          type: string
+          title: Channel
+        target:
+          type: string
+          title: Target
+        cron:
+          type: string
+          title: Cron
+        enabled:
+          type: boolean
+          title: Enabled
+        last_run_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Run At
+        next_run_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Next Run At
+        created_by:
+          type: string
+          title: Created By
+        fail_count:
+          type: integer
+          title: Fail Count
+        last_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Status
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+      type: object
+      required:
+      - id
+      - dashboard_id
+      - channel
+      - target
+      - cron
+      - enabled
+      - created_by
+      - fail_count
+      title: SubscriptionOut
+    SubscriptionUpdate:
+      properties:
+        target:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Target
+        cron:
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 9
+          - type: 'null'
+          title: Cron
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+      type: object
+      title: SubscriptionUpdate
   tags: []

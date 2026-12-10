@@ -22,7 +22,7 @@ from app.core.errors import ApiError
 from app.core.kms import LocalKms
 from app.core.metrics import record_ask, record_deny, record_tokens
 from app.core.permissions import PERMISSION_CHAT_ASK
-from app.core.telemetry import span
+from app.core.telemetry import annotate_llm, span
 from app.pipeline.context import QueryContext
 from app.pipeline.events import EventFrame, EventLog
 from app.pipeline.orchestrator import Orchestrator, Ports
@@ -211,14 +211,33 @@ class _GeneratorAdapter:
         self, model: ModelConfig, prompt: str, ctx: QueryContext
     ) -> Any:
         try:
-            return await self._llm.complete(model, prompt, ctx.sub, ctx.query_id)
+            completion = await self._llm.complete(model, prompt, ctx.sub, ctx.query_id)
         except ApiError:
             fallback = self._registry.fallback(model)
             if fallback is None:
                 raise
-            return await self._llm.complete(
+            completion = await self._llm.complete(
                 fallback, prompt, ctx.sub, ctx.query_id, degraded=True
             )
+            annotate_llm(
+                provider=fallback.provider,
+                model_name=fallback.model_name,
+                tokens_in=completion.tokens_in,
+                tokens_out=completion.tokens_out,
+                subject=ctx.sub,
+                session_id=ctx.query_id,
+                degraded=True,
+            )
+            return completion
+        annotate_llm(
+            provider=model.provider,
+            model_name=model.model_name,
+            tokens_in=completion.tokens_in,
+            tokens_out=completion.tokens_out,
+            subject=ctx.sub,
+            session_id=ctx.query_id,
+        )
+        return completion
 
 
 class _GuardAdapter:

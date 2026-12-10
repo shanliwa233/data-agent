@@ -48,6 +48,10 @@ uniauth:
   webhook:
     platform-url: ${PLATFORM_WEBHOOK_URL:http://localhost:8080/webhooks}
     token: ${WEBHOOK_TOKEN:dev-webhook-token}
+  # 平台后台任务（看板订阅、导出）以服务身份替用户取数据范围：
+  # 必须同时带 X-Service-Token 与 sub，二者缺一不可；令牌只在本机 .env / 部署密文里。
+  internal:
+    token: ${INTERNAL_SERVICE_TOKEN:dev-service-token}
 
 logging:
   config: classpath:logback-spring.xml

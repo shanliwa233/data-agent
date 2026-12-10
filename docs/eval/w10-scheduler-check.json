@@ -1,0 +1,23 @@
+{
+  "started_at": "2026-12-10T03:08:50.473389+00:00",
+  "steps": [
+    {
+      "step": "setup",
+      "dashboard_id": 3,
+      "subscription_id": 2,
+      "cron": "*/5 * * * *"
+    },
+    {
+      "step": "force_due",
+      "subscription_id": 2
+    },
+    {
+      "step": "scheduler_result",
+      "last_status": "success",
+      "next_run_at": "2026-12-10 11:10:00+08",
+      "waited_s": 5
+    }
+  ],
+  "finished_at": "2026-12-10T03:09:07.914952+00:00",
+  "result": "pass"
+}

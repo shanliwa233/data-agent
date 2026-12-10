@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 
-import { getQueryDetail, listQueries } from "@insightql/api";
+import { createDashboard, createExport, getExport, getQueryDetail, listQueries } from "@insightql/api";
 import type { QueryListFilter, QueryLogDetail, QueryLogItem } from "@insightql/api";
 import { PERMISSIONS, useSessionStore } from "@insightql/auth";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
@@ -13,6 +13,17 @@ const loading = ref(false);
 const loadingMore = ref(false);
 const error = ref<{ code: string; message: string } | null>(null);
 const hasMore = ref(false);
+
+/** 导出：任务异步生成，成功后拿预签名地址，7 天过期。 */
+const exportBusy = ref(false);
+const exportHint = ref("");
+
+/** 保存为看板：只提交 query_id，SQL 由后端从查询记录取。 */
+const boardOpen = ref(false);
+const boardName = ref("");
+const boardVisibility = ref<"private" | "org" | "public">("private");
+const boardBusy = ref(false);
+const boardHint = ref("");
 
 /** 状态多选：与后端 `status` 逗号参数一一对应；空数组即"全部状态"。 */
 const STATUS_OPTIONS = [
@@ -31,6 +42,7 @@ const filters = reactive({
 
 /** 跨人查询需要审计读权限；没有该权限点时不展示"提问人"输入框。 */
 const canAuditRead = computed(() => session.hasPermission(PERMISSIONS.auditRead));
+const canExport = computed(() => session.hasPermission(PERMISSIONS.queryExport));
 const activeFilterCount = computed(
   () =>
     filters.statuses.length +
@@ -176,6 +188,74 @@ function closeDetail(): void {
   detail.value = null;
   detailError.value = null;
   applyOpen.value = false;
+  exportHint.value = "";
+  exportBusy.value = false;
+  boardOpen.value = false;
+  boardName.value = "";
+  boardHint.value = "";
+}
+
+async function saveAsBoard(): Promise<void> {
+  if (!detail.value) {
+    return;
+  }
+  const name = boardName.value.trim();
+  if (!name) {
+    boardHint.value = "请填写看板名称";
+    return;
+  }
+  boardBusy.value = true;
+  boardHint.value = "";
+  try {
+    await createDashboard({
+      query_id: Number(detail.value.query_id),
+      name,
+      visibility: boardVisibility.value,
+    });
+    boardHint.value = "已保存，可到「看板订阅」配置推送";
+    boardOpen.value = false;
+  } catch (cause) {
+    boardHint.value = cause instanceof Error ? cause.message : "保存失败";
+  } finally {
+    boardBusy.value = false;
+  }
+}
+
+async function exportQuery(format: "csv" | "xlsx"): Promise<void> {
+  if (!detail.value) {
+    return;
+  }
+  exportBusy.value = true;
+  exportHint.value = "正在生成导出文件…";
+  try {
+    let job = await createExport({
+      query_id: Number(detail.value.query_id),
+      format,
+    });
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if (job.status === "succeeded" || job.status === "failed") {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      job = await getExport(job.id);
+    }
+    if (job.status === "succeeded") {
+      exportHint.value = `已生成 ${job.rows_exported ?? 0} 行（${(job.masked_columns ?? []).length} 列脱敏），7 天内有效`;
+      if (job.download_url) {
+        window.open(job.download_url, "_blank", "noopener");
+      } else {
+        exportHint.value += "；下载地址暂不可用，请检查对象存储";
+      }
+    } else if (job.status === "failed") {
+      exportHint.value = `导出失败：${job.error_message ?? job.error_code ?? "未知原因"}`;
+    } else {
+      exportHint.value = "导出仍在生成，稍后到「导出记录」查看";
+    }
+  } catch (cause) {
+    exportHint.value = cause instanceof Error ? cause.message : "导出失败，请稍后重试";
+  } finally {
+    exportBusy.value = false;
+  }
 }
 
 async function retryDetail(): Promise<void> {
@@ -445,6 +525,89 @@ onUnmounted(() => {
               <summary>查看 SQL</summary>
               <pre class="sql__code">{{ detail.sql_text }}</pre>
             </details>
+
+            <div class="board-save">
+              <button
+                v-if="!boardOpen"
+                type="button"
+                class="btn"
+                @click="boardOpen = true"
+              >
+                保存为看板
+              </button>
+              <form
+                v-else
+                class="board-save__form"
+                @submit.prevent="saveAsBoard"
+              >
+                <input
+                  v-model="boardName"
+                  type="text"
+                  maxlength="80"
+                  placeholder="看板名称"
+                  aria-label="看板名称"
+                >
+                <select
+                  v-model="boardVisibility"
+                  aria-label="可见范围"
+                >
+                  <option value="private">
+                    仅自己
+                  </option>
+                  <option value="org">
+                    组织可见
+                  </option>
+                  <option value="public">
+                    全员可见
+                  </option>
+                </select>
+                <button
+                  type="submit"
+                  class="btn"
+                  :disabled="boardBusy"
+                >
+                  保存
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  @click="boardOpen = false"
+                >
+                  取消
+                </button>
+              </form>
+              <span
+                v-if="boardHint"
+                class="export__hint"
+              >{{ boardHint }}</span>
+            </div>
+
+            <div
+              v-if="canExport"
+              class="export"
+            >
+              <span class="export__label">导出结果</span>
+              <button
+                type="button"
+                class="btn"
+                :disabled="exportBusy"
+                @click="exportQuery('csv')"
+              >
+                CSV
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :disabled="exportBusy"
+                @click="exportQuery('xlsx')"
+              >
+                XLSX
+              </button>
+              <span
+                v-if="exportHint"
+                class="export__hint"
+              >{{ exportHint }}</span>
+            </div>
 
             <div
               v-if="Object.keys(detailStepMs).length"
@@ -740,6 +903,49 @@ onUnmounted(() => {
 }
 
 .detail-grid span:nth-child(odd) {
+  color: var(--iq-color-text-muted);
+}
+
+.board-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.board-save__form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.board-save__form input,
+.board-save__form select {
+  padding: 6px 9px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 8px;
+  background: var(--iq-color-surface);
+}
+
+.export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--iq-color-border);
+}
+
+.export__label {
+  font-size: 13px;
+  color: var(--iq-color-text-muted);
+}
+
+.export__hint {
+  font-size: 12px;
   color: var(--iq-color-text-muted);
 }
 

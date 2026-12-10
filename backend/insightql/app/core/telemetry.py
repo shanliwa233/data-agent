@@ -25,12 +25,23 @@ _SERVICE_NAME = "insightql"
 _initialized = False
 
 
-def setup_telemetry(endpoint: str = "") -> None:
-    """进程启动时调用一次；重复调用保持幂等。"""
+def setup_telemetry(endpoint: str = "", sample_ratio: float = 1.0) -> None:
+    """进程启动时调用一次；重复调用保持幂等。
+
+    OTel SDK 只做头部采样：`sample_ratio` 控制常态采样率，错误链路要靠 Collector
+    的 tail sampling 保住（本仓库 compose 未部署 Collector，记为已知偏差）。
+    """
     global _initialized
     if _initialized:
         return
-    provider = TracerProvider(resource=Resource.create({"service.name": _SERVICE_NAME}))
+    from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
+
+    provider = TracerProvider(
+        resource=Resource.create(
+            {"service.name": _SERVICE_NAME, "deployment.environment": "local"}
+        ),
+        sampler=ParentBased(TraceIdRatioBased(max(0.0, min(1.0, sample_ratio)))),
+    )
     if endpoint:
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
@@ -68,6 +79,37 @@ def mark_error(current: trace.Span, code: str) -> None:
     """业务失败（非异常）也要让 span 可检索：错误码只作属性，不做 span 名。"""
     current.set_attribute("t2sql.error_code", code)
     current.set_status(Status(StatusCode.ERROR, code))
+
+
+def annotate_llm(
+    *,
+    provider: str,
+    model_name: str,
+    tokens_in: int,
+    tokens_out: int,
+    subject: str,
+    session_id: str,
+    degraded: bool = False,
+) -> None:
+    """给当前 span 补 `gen_ai.*`：缺这几项就算不出成本，也串不起一次会话。
+
+    `user.id` / `session.id` 是 LLM span 的语义约定字段，不进指标标签（红线 10）。
+    """
+    current = trace.get_current_span()
+    if not current.is_recording():
+        return
+    attributes: dict[str, Any] = {
+        "gen_ai.system": provider or "openai",
+        "gen_ai.request.model": model_name,
+        "gen_ai.usage.input_tokens": tokens_in,
+        "gen_ai.usage.output_tokens": tokens_out,
+        "user.id": subject,
+        "session.id": session_id,
+    }
+    if degraded:
+        attributes["t2sql.degraded"] = True
+    for key, value in attributes.items():
+        current.set_attribute(key, value)
 
 _Fn = TypeVar("_Fn", bound=Callable[..., Awaitable[Any]])
 
