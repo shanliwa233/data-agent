@@ -39,7 +39,11 @@ const previewVariables = ref({
 const gate = ref<PromptPublishIn>({
   ex: 0.86,
   permission_regression: true,
+  permission_total: 75,
+  permission_blocked: 75,
   injection: true,
+  injection_total: 15,
+  injection_escaped: 0,
   cost_delta: 0.05,
   canary_percent: 0,
 });

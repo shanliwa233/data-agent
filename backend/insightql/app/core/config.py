@@ -54,6 +54,18 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = ""
     #: 头部采样率：本地 1.0，生产建议 0.1；错误链路靠 Collector tail sampling 保
     otel_trace_sample_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
+    #: 资源属性里的环境标识，Grafana / Langfuse 按它过滤
+    otel_deployment_environment: str = "local"
+
+    #: 观测页嵌入地址（P2-25）：观测栈独立 compose，端口与业务不同，故走配置而非写死
+    grafana_url: str = "http://localhost:3010"
+    grafana_dashboard_uid: str = "t2sql-business"
+    langfuse_url: str = "http://localhost:3011"
+    loki_url: str = "http://localhost:13101"
+    tempo_url: str = "http://localhost:3201"
+
+    #: 结果缓存 TTL（秒）：键含 policy_hash，权限收紧即失效；再长会让「刚改的数据看不见」
+    result_cache_ttl: int = Field(default=300, ge=0, le=900)
 
     #: 对象存储（MinIO / S3 兼容）：只用于导出文件，7 天过期
     minio_endpoint: str = "localhost:9000"

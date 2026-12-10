@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from anyio import to_thread
-from fastapi import Request, Response
 from opentelemetry import context as otel_context
 from opentelemetry import trace
 from opentelemetry.propagate import extract
 from opentelemetry.trace import SpanKind
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.errors import ApiError, error_response
@@ -81,34 +78,50 @@ class TraceMiddleware:
             span.end()
 
 
-class AuthMiddleware(BaseHTTPMiddleware):
-    """Bearer 验签中间件。只做「是谁」，不做「能干什么」（权限走 batch-check）。"""
+class AuthMiddleware:
+    """Bearer 验签中间件。只做「是谁」，不做「能干什么」（权限走 batch-check）。
+
+    必须是纯 ASGI 中间件：`BaseHTTPMiddleware` 会把下游放进独立 task，
+    contextvars 断链，业务 span 全部退化成根 span，Tempo 里看不到一次问数的瀑布图
+    （观测可用性和鉴权同样是硬要求，不能为了少写几行代码牺牲链路）。
+    """
 
     def __init__(self, app: ASGIApp, verifier: JwtVerifier) -> None:
-        super().__init__(app)
+        self.app = app
         self._verifier = verifier
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        path = request.url.path
-        if not path.startswith("/api/v1") or path in _PUBLIC_API_PATHS:
-            return await call_next(request)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
 
-        trace_id = getattr(request.state, "trace_id", uuid.uuid4().hex)
-        authorization = request.headers.get("authorization", "")
+        path = scope.get("path", "")
+        if not path.startswith("/api/v1") or path in _PUBLIC_API_PATHS:
+            await self.app(scope, receive, send)
+            return
+
+        state = scope.setdefault("state", {})
+        trace_id = state.get("trace_id") or uuid.uuid4().hex
+        headers = {name.lower(): value for name, value in (scope.get("headers") or [])}
+        authorization = headers.get(b"authorization", b"").decode("latin-1")
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not token:
-            return error_response(401, "AUTH_REQUIRED", "未登录或令牌缺失", trace_id)
+            await error_response(401, "AUTH_REQUIRED", "未登录或令牌缺失", trace_id)(
+                scope, receive, send
+            )
+            return
 
         try:
             claims = await to_thread.run_sync(self._verifier.verify, token)
         except ApiError as exc:
-            return error_response(exc.status_code, exc.code, exc.message, trace_id)
+            await error_response(exc.status_code, exc.code, exc.message, trace_id)(
+                scope, receive, send
+            )
+            return
 
         raw_scope = claims.get("scope", "")
         scopes = tuple(scope for scope in str(raw_scope).split() if scope)
-        request.state.auth = AuthContext(
+        state["auth"] = AuthContext(
             sub=str(claims["sub"]), scopes=scopes, token=token, claims=claims
         )
-        return await call_next(request)
+        await self.app(scope, receive, send)

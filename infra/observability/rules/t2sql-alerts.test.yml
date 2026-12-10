@@ -1,0 +1,86 @@
+# 4 条告警的触发用例（promtool 单测，不依赖真实流量）
+#
+# 用法：
+#   docker exec insightql-prometheus promtool test rules /etc/prometheus/rules/t2sql-alerts.test.yml
+#
+# 为什么用单测而不是「把线上打红」：4 条规则的 for 都不小于 5m，
+# 靠造真实流量触发既慢又会污染观测数据；用构造序列证明「阈值到了就会响」，
+# 真实链路的可达性由 `w11-observability-check.py` 的 alerts 检查项证明（health=ok）。
+rule_files:
+  - t2sql-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # P2-24：exec 步骤 P95 超 4s，持续 10 分钟后响
+  - interval: 1m
+    input_series:
+      - series: 't2sql_pipeline_step_seconds_bucket{step="exec",le="1"}'
+        values: '0+0x20'
+      - series: 't2sql_pipeline_step_seconds_bucket{step="exec",le="5"}'
+        values: '0+90x20'
+      - series: 't2sql_pipeline_step_seconds_bucket{step="exec",le="10"}'
+        values: '0+100x20'
+      - series: 't2sql_pipeline_step_seconds_bucket{step="exec",le="+Inf"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: T2sqlPipelineP95Slow
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              service: insightql
+            exp_annotations:
+              summary: "问数流水线 P95 超过 4s"
+              description: "当前 P95 = 7.5s，阈值 4s；先看 schema_link 与 generate 两步。"
+
+  # P2-20：5 分钟内越权拒绝 > 20 次（每分钟 +30，5 分钟窗口累计 150）
+  - interval: 1m
+    input_series:
+      - series: 't2sql_authz_deny_total{app="text2sql",reason="AUTHZ_DENIED"}'
+        values: '0+30x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: T2sqlAuthzDenySurge
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              service: insightql
+              reason: AUTHZ_DENIED
+            exp_annotations:
+              summary: "越权拒绝突增（疑似扫描）"
+              description: "5 分钟内 reason=AUTHZ_DENIED 拒绝 150 次，查审计 data.query 的 sub 维度定位人。"
+
+  # P2-23：outbox 积压超 5000
+  - interval: 1m
+    input_series:
+      - series: 't2sql_audit_outbox_pending'
+        values: '0+6000x8'
+      - series: 't2sql_audit_relay_lag_seconds'
+        values: '0+0x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: T2sqlAuditRelayBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              service: insightql
+            exp_annotations:
+              summary: "审计 outbox 积压或延迟超阈值"
+              description: "pending=，lag 见指标；审计丢事件是合规事件，先查 relay。"
+
+  # P2-23：每日对账差异非 0
+  - interval: 1m
+    input_series:
+      - series: 't2sql_audit_reconcile_diff'
+        values: '0 0 0 3x6'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: T2sqlAuditReconcileDiff
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              service: insightql
+            exp_annotations:
+              summary: "审计对账差异非 0"
+              description: "差异 3 条，查看 /api/v1/audit/reconcile 报告与冻结的报表。"

@@ -22,6 +22,15 @@ PIPELINE_STEP_SECONDS = Histogram(
     buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30),
 )
 
+#: 端到端耗时（第 10 个指标）：一次问数从进来到终态的墙钟时间。
+#: 只有它才能直接回答「P95 ≤ 4s」这个 SLO；把七个 step 的 P95 拼起来不等于端到端 P95。
+ASK_SECONDS = Histogram(
+    "t2sql_ask_seconds",
+    "一次问数的端到端耗时",
+    ["status"],
+    buckets=(0.1, 0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 20, 30, 60),
+)
+
 SQL_EXEC_SECONDS = Histogram(
     "t2sql_sql_exec_seconds",
     "只读 SQL 执行耗时",
@@ -80,6 +89,11 @@ def observe_sql_exec(datasource: str | None, seconds: float) -> None:
 
 def record_ask(status: str, datasource: str | None) -> None:
     ASK_TOTAL.labels(status=status or "unknown", datasource=datasource or "unknown").inc()
+
+
+def record_ask_duration(seconds: float, status: str) -> None:
+    """终态时才记一次端到端耗时；中途失败也记，否则 P95 只统计「成功的慢」。"""
+    ASK_SECONDS.labels(status=status or "unknown").observe(max(seconds, 0.0))
 
 
 def record_deny(reason: str) -> None:

@@ -44,6 +44,8 @@ class QueryResultOut(BaseModel):
     elapsed_ms: int = 0
     sql_text: str | None = None
     error: dict[str, Any] | None = None
+    #: 结果来自 5 分钟缓存：前端必须显示「缓存结果」标记，不能当实时数据
+    cache_hit: bool = False
 
 
 class QueryLogItem(BaseModel):

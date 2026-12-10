@@ -54,6 +54,8 @@ class QueryContext:
     guard: GuardResult | None = None
     guard_retries: int = 0
     result: ExecResult | None = None
+    #: 命中结果缓存（同 SQL + 同 policy_hash，5 分钟内）；响应里必须标注「缓存」
+    cache_hit: bool = False
     bullets: list[str] = field(default_factory=list)
     chart: dict[str, Any] | None = None
 

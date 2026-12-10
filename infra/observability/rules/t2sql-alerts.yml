@@ -1,0 +1,58 @@
+# 4 条告警（docs/03 §8.4 / docs/04 P2 §3.4）
+# 纪律：标签只用 service / step / reason 这类低基数维度；user_id / query_id / trace_id 一律不进标签。
+groups:
+  - name: t2sql-slo
+    interval: 30s
+    rules:
+      # P2：端到端 P95 超过 4s，持续 10 分钟。按 step 聚合后取整体 P95。
+      - alert: T2sqlPipelineP95Slow
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(t2sql_pipeline_step_seconds_bucket{step="exec"}[5m]))
+          ) > 4
+        for: 10m
+        labels:
+          severity: P2
+          service: insightql
+        annotations:
+          summary: "问数流水线 P95 超过 4s"
+          description: "当前 P95 = {{ $value | humanizeDuration }}，阈值 4s；先看 schema_link 与 generate 两步。"
+
+      # P1：单用户 5 分钟内越权拒绝 > 20，疑似扫描。reason 是低基数标签，不含 sub。
+      - alert: T2sqlAuthzDenySurge
+        expr: |
+          sum by (reason) (increase(t2sql_authz_deny_total[5m])) > 20
+        for: 5m
+        labels:
+          severity: P1
+          service: insightql
+        annotations:
+          summary: "越权拒绝突增（疑似扫描）"
+          description: "5 分钟内 reason={{ $labels.reason }} 拒绝 {{ $value }} 次，查审计 data.query 的 sub 维度定位人。"
+
+      # P1：审计链路阻塞，必须先于业务告警处理。
+      - alert: T2sqlAuditRelayBacklog
+        expr: |
+          t2sql_audit_outbox_pending > 5000
+          or
+          t2sql_audit_relay_lag_seconds > 300
+        for: 5m
+        labels:
+          severity: P1
+          service: insightql
+        annotations:
+          summary: "审计 outbox 积压或延迟超阈值"
+          description: "pending={{ with printf \"t2sql_audit_outbox_pending\" }}{{ end }}，lag 见指标；审计丢事件是合规事件，先查 relay。"
+
+      # P1：每日对账差异非 0，说明业务成功但审计漏写。
+      - alert: T2sqlAuditReconcileDiff
+        expr: |
+          t2sql_audit_reconcile_diff != 0
+        for: 5m
+        labels:
+          severity: P1
+          service: insightql
+        annotations:
+          summary: "审计对账差异非 0"
+          description: "差异 {{ $value }} 条，查看 /api/v1/audit/reconcile 报告与冻结的报表。"

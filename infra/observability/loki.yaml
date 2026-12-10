@@ -1,0 +1,40 @@
+# Loki 单机：文件系统存储 + TSDB 索引；开 structured metadata，让 trace_id 以元数据形式随日志进来。
+# 红线：trace_id 不能做 label（高基数会打爆索引），查询用 {service_name="insightql"} | trace_id="..."
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  allow_structured_metadata: true
+  volume_enabled: true
+  # 运行日志 14 天（docs/03 §8.1）；审计日志不进 Loki
+  retention_period: 336h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem

@@ -1,13 +1,28 @@
+# Prometheus（P2-20）：抓应用 /metrics + Collector 自身指标，加载 4 条告警规则。
+# 指标用拉模式：一条序列只有一个写入方，避免「Collector OTLP 推送 + 抓取」双写冲突；
+# Collector 的 metrics pipeline 保留给后续 OTLP 来源（如 JVM / SDK 直推）。
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
 
 scrape_configs:
   - job_name: insightql
     metrics_path: /metrics
     static_configs:
-      # Docker Desktop（Windows/macOS）用 host.docker.internal；
-      # Linux 宿主机改成 172.17.0.1 或宿主机内网 IP。
       - targets: ["host.docker.internal:8080"]
         labels:
           service: insightql
+          env: local
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]
+        labels:
+          service: otel-collector
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

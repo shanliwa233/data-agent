@@ -111,6 +111,18 @@ const routes: RouteRecordRaw[] = [
           perm: PERMISSIONS.datasourceManage,
         },
       },
+      {
+        path: "observability",
+        name: "observability",
+        component: () => import("./views/ObservabilityView.vue"),
+        meta: { title: "观测", nav: true, perm: PERMISSIONS.auditRead },
+      },
+      {
+        path: "tracing",
+        name: "tracing",
+        component: () => import("./views/TracingView.vue"),
+        meta: { title: "链路", nav: true, perm: PERMISSIONS.auditRead },
+      },
     ],
   },
   {

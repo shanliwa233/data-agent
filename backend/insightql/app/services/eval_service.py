@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import ApiError
 from app.core.kms import LocalKms
+from app.core.metrics import set_eval_ex_ratio
 from app.repositories import datasources as ds_repo
 from app.repositories import eval as eval_repo
 from app.repositories.datasources import DatasourceRow
@@ -211,6 +212,8 @@ class EvalService:
                     },
                 )
                 await session.commit()
+                # 指标写在与业务一致的时刻：批次一落定就更新 EX，看板不用等下一次跑批
+                set_eval_ex_ratio(dataset.name, passed / len(cases) if cases else 0.0)
         except asyncio.CancelledError:
             async with self._session_factory() as session:
                 await eval_repo.finalize_run(

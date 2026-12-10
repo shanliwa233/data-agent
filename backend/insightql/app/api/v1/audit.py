@@ -6,11 +6,12 @@
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Annotated
+from datetime import date, datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from app.api.deps import require_permission
 from app.core.errors import ApiError
@@ -56,3 +57,51 @@ async def reconcile(
         result = await reconcile_day(session, target)
     set_audit_reconcile_diff(result.total_diff)
     return ReconcileOut(**result.to_dict())
+
+
+class ReconcileReportOut(BaseModel):
+    day: date
+    scope: str
+    total_diff: int
+    pending: int
+    lag_seconds: float
+    frozen: bool
+    updated_at: datetime
+    detail: dict[str, Any]
+
+
+@router.get(
+    "/reconcile/reports",
+    response_model=list[ReconcileReportOut],
+    summary="对账报表：每日全量与巡检快照（差异非 0 的行 frozen=true）",
+)
+async def reconcile_reports(
+    request: Request,
+    auth: _Auth,
+    limit: Annotated[int, Query(ge=1, le=60, description="返回最近多少行")] = 14,
+) -> list[ReconcileReportOut]:
+    async with _sessionmaker(request)() as session:
+        rows = await session.execute(
+            text(
+                """
+                SELECT day, scope, total_diff, pending, lag_seconds, frozen, updated_at, detail
+                FROM t2sql.audit_reconcile_report
+                ORDER BY day DESC, scope
+                LIMIT :limit
+                """
+            ),
+            {"limit": limit},
+        )
+        return [
+            ReconcileReportOut(
+                day=row.day,
+                scope=row.scope,
+                total_diff=row.total_diff,
+                pending=row.pending,
+                lag_seconds=float(row.lag_seconds),
+                frozen=row.frozen,
+                updated_at=row.updated_at,
+                detail=row.detail or {},
+            )
+            for row in rows
+        ]

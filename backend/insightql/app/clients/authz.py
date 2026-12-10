@@ -151,13 +151,20 @@ class AuthzClient:
 
         `as_service=True` 用于后台任务（看板订阅、导出）：没有用户令牌，改带
         `X-Service-Token` + `sub`，认证中心校验服务令牌后才替该用户求值。
+
+        注意 `sub` 只在服务身份时才传：认证中心看到 `sub` 就只认服务令牌，
+        用户令牌路径多传一个 `sub` 会被判成「替他人取范围」直接 403。
         """
         key = (sub, self._app, datasource)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        params = {"sub": sub, "app": self._app, "datasource": datasource}
-        headers = {"X-Service-Token": self._service_token} if as_service else _bearer(token)
+        params = {"app": self._app, "datasource": datasource}
+        if as_service:
+            params["sub"] = sub
+            headers = {"X-Service-Token": self._service_token}
+        else:
+            headers = _bearer(token)
         try:
             response = await self._client.get(
                 f"{self._base}/data-scope", params=params, headers=headers

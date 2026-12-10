@@ -694,3 +694,22 @@ export function listExports(): Promise<ExportJob[]> {
 export function getExport(id: number): Promise<ExportJob> {
   return apiFetch<ExportJob>(`/api/v1/exports/${id}`);
 }
+
+/* ---- 观测与链路（W11 P2-25） ---- */
+
+export type ObservabilityConfig = components["schemas"]["ObservabilityConfigOut"];
+export type TraceDetail = components["schemas"]["TraceOut"];
+export type TraceSpan = components["schemas"]["SpanOut"];
+export type ReconcileReport = components["schemas"]["ReconcileReportOut"];
+
+export function observabilityConfig(): Promise<ObservabilityConfig> {
+  return apiFetch<ObservabilityConfig>("/api/v1/observability/config");
+}
+
+export function observabilityTrace(traceId: string): Promise<TraceDetail> {
+  return apiFetch<TraceDetail>(`/api/v1/observability/trace/${encodeURIComponent(traceId)}`);
+}
+
+export function reconcileReports(limit = 14): Promise<ReconcileReport[]> {
+  return apiFetch<ReconcileReport[]>(`/api/v1/audit/reconcile/reports?limit=${limit}`);
+}

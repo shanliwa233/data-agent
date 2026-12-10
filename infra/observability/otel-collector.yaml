@@ -1,0 +1,147 @@
+# OTel Collector（P2-19）：应用只连这里，Collector 负责扇出与脱敏。
+#   traces/langfuse -> Langfuse（LLM 单次内容：prompt / 补全 / token / 成本）
+#   traces/tempo    -> Tempo（系统 span，错误与慢链路必留，其余 10% 采样）
+#   metrics         -> Prometheus（OTLP receiver）
+#   logs            -> Loki（structured metadata 带 trace_id，不做 label）
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 512
+    spike_limit_mib: 128
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+  # 统一补齐环境与版本标识；后续按环境分流看板
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+  # 入栈即脱敏：比在 Grafana / Loki 上「遮一层」可靠，且不依赖后端查询写法
+  # - SQL 参数、Authorization 头直接删除（红线 11）
+  # - llm.prompt_raw 只留 sha256，防 Prompt 原文被随手写进 span 属性后落进 Tempo
+  attributes/scrub:
+    actions:
+      - key: db.statement.parameters
+        action: delete
+      - key: http.request.header.authorization
+        action: delete
+      - key: gen_ai.request.api_key
+        action: delete
+      - key: llm.prompt_raw
+        action: hash
+  # Tempo 侧再剥一层：Prompt / 补全的原文只允许留在 Langfuse，
+  # 否则「Tempo 只留指纹」就成了空话，整段 Prompt 和生成的 SQL 会躺在链路库里。
+  attributes/scrub_tempo:
+    actions:
+      - key: db.statement.parameters
+        action: delete
+      - key: http.request.header.authorization
+        action: delete
+      - key: gen_ai.request.api_key
+        action: delete
+      - key: llm.prompt_raw
+        action: hash
+      - key: langfuse.observation.input
+        action: delete
+      - key: langfuse.observation.output
+        action: delete
+  # 只对 traces 生效：错误链路、>3s 慢链路必留，其余按 10% 采样
+  # decision_wait 必须大于一次问数的时长（实测 10–17s），否则决策先落地，
+  # 之后的业务 span 全被丢弃 —— Tempo 里就只剩一个光秃秃的 t2sql.http。
+  tail_sampling:
+    decision_wait: 30s
+    num_traces: 50000
+    expected_new_traces_per_sec: 20
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: slow
+        type: latency
+        latency:
+          threshold_ms: 3000
+      - name: sample
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 10
+
+exporters:
+  # --- LLM 链路：Langfuse 只支持 OTLP/HTTP（protobuf），认证是 Basic base64(pk:sk)
+  otlp_http/langfuse:
+    endpoint: http://langfuse-web:3000/api/public/otel
+    headers:
+      Authorization: "Basic ${env:LANGFUSE_BASIC_AUTH}"
+      x-langfuse-ingestion-version: "4"
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 120s
+  # --- 系统链路
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+  # --- 指标：走 Prometheus 的 OTLP receiver（需 --web.enable-otlp-receiver）
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+  # --- 日志：Loki 3.x 原生 OTLP 入口只写 /otlp，路径由 exporter 自动补 /v1/logs
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces/langfuse:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes/scrub, batch]
+      exporters: [otlp_http/langfuse]
+    traces/tempo:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes/scrub_tempo, tail_sampling, batch]
+      exporters: [otlp_http/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes/scrub, batch]
+      exporters: [otlp_http/loki]
+
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8889

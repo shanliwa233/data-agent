@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,6 +27,7 @@ from app.api.v1 import feedback as feedback_api
 from app.api.v1 import knowledge as knowledge_api
 from app.api.v1 import me as me_api
 from app.api.v1 import models as models_api
+from app.api.v1 import observability as observability_api
 from app.api.v1 import prompts as prompts_api
 from app.api.v1 import recall as recall_api
 from app.api.v1 import releases as releases_api
@@ -46,7 +48,7 @@ from app.core.metrics import (
 )
 from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
-from app.core.telemetry import setup_telemetry
+from app.core.telemetry import setup_logs, setup_telemetry
 from app.repositories.models import ensure_model_seed
 from app.repositories.prompts import ensure_prompt_seed
 from app.repositories.semantic import DbSemanticStore
@@ -63,13 +65,23 @@ from app.services.export import ExportService
 from app.services.feedback import FeedbackService
 from app.services.mdl_seed import ensure_semantic_seed
 from app.services.model_registry import ModelConfig, ModelRegistry, default_models
-from app.services.reconcile import reconcile_day, yesterday_shanghai
+from app.services.reconcile import (
+    daily_report_exists,
+    day_window,
+    delivery_gaps,
+    outbox_event_counts,
+    patrol_outbox,
+    reconcile_day,
+    save_report,
+)
 from app.services.semantic_service import SemanticService
 from app.services.stats import StatsService
 
 logger = logging.getLogger(__name__)
 
 _RELAY_INTERVAL_S = 5
+#: 积压/延迟巡检间隔（P2-23）：远小于告警 for 时长，避免「告警到点但指标还没刷」
+_PATROL_INTERVAL_S = 300
 
 
 async def _seed_defaults(
@@ -94,7 +106,13 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """启动装配连接池、鉴权客户端与问数服务；关闭时按序释放，避免连接泄漏。"""
         setup_telemetry(
-            resolved.otel_exporter_otlp_endpoint, resolved.otel_trace_sample_ratio
+            resolved.otel_exporter_otlp_endpoint,
+            resolved.otel_trace_sample_ratio,
+            resolved.otel_deployment_environment,
+        )
+        setup_logs(
+            resolved.otel_exporter_otlp_endpoint,
+            resolved.otel_deployment_environment,
         )
         engine = build_engine(resolved)
         app.state.engine = engine
@@ -151,7 +169,9 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         app.state.export_service = ExportService(
             app.state.sessionmaker, authz, resolved, kms
         )
-        audit_client = AuditEventsClient(resolved.authz_api)
+        audit_client = AuditEventsClient(
+            resolved.authz_api, resolved.internal_service_token.get_secret_value()
+        )
         relay = AuditRelay(app.state.sessionmaker, audit_client)
         app.state.audit_relay = relay
 
@@ -170,36 +190,74 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
                 except Exception:
                     logger.warning("audit relay drain failed", extra={"event": "relay.error"})
 
-        async def reconcile_loop() -> None:
-            """每小时核对昨天的业务事件与 outbox 条数，差异写指标供告警与大盘使用。"""
+        async def observability_loop() -> None:
+            """P2-23：5 分钟巡检积压/延迟 + 每日全量对账落报表（差异非 0 冻结并告警）。
+
+            巡检独立于 `/metrics` 抓取节奏：Prometheus 15s 没抓到，也不能让积压指标
+            停在旧值上；每日对账按（day, scope）唯一，重启补跑不会写重复行。
+            """
+            from zoneinfo import ZoneInfo
+
+            shanghai = ZoneInfo("Asia/Shanghai")
             while True:
                 try:
                     async with app.state.sessionmaker() as session:
-                        result = await reconcile_day(session, yesterday_shanghai())
-                    set_audit_reconcile_diff(result.total_diff)
-                    if not result.ok:
-                        logger.warning(
-                            "audit reconcile mismatch",
-                            extra={
-                                "event": "audit.reconcile.mismatch",
-                                "total_diff": result.total_diff,
-                            },
+                        snapshot = await patrol_outbox(session)
+                        set_audit_pending(snapshot.pending)
+                        set_audit_relay_lag(snapshot.lag_seconds)
+                        await save_report(
+                            session,
+                            day=datetime.now(shanghai).date(),
+                            scope="patrol",
+                            patrol=snapshot,
                         )
+                except Exception:
+                    logger.warning(
+                        "audit patrol failed", extra={"event": "audit.patrol.error"}
+                    )
+                try:
+                    now = datetime.now(shanghai)
+                    target = (now - timedelta(days=1)).date()
+                    async with app.state.sessionmaker() as session:
+                        if now.hour >= 0 and not await daily_report_exists(session, target):
+                            result = await reconcile_day(session, target)
+                            start, end = day_window(target)
+                            counts = await outbox_event_counts(session, start, end)
+                            stats = await audit_client.fetch_stats(day=target.isoformat())
+                            gaps = delivery_gaps(counts, stats["events"])
+                            frozen = await save_report(
+                                session,
+                                day=target,
+                                scope="daily",
+                                result=result,
+                                event_counts=counts,
+                                delivery=gaps,
+                                audit_unavailable=bool(stats.get("unavailable")),
+                            )
+                            set_audit_reconcile_diff(result.total_diff)
+                            if frozen:
+                                logger.error(
+                                    "audit reconcile mismatch, report frozen",
+                                    extra={
+                                        "event": "audit.reconcile.mismatch",
+                                        "total_diff": result.total_diff,
+                                    },
+                                )
                 except Exception:
                     logger.warning(
                         "audit reconcile failed", extra={"event": "audit.reconcile.error"}
                     )
-                await asyncio.sleep(3600)
+                await asyncio.sleep(_PATROL_INTERVAL_S)
 
         relay_task = asyncio.create_task(relay_loop())
-        reconcile_task = asyncio.create_task(reconcile_loop())
+        observability_task = asyncio.create_task(observability_loop())
         app.state.dashboard_service.start()
         logger.info("insightql 依赖装配完成", extra={"event": "app.startup"})
         try:
             yield
         finally:
             relay_task.cancel()
-            reconcile_task.cancel()
+            observability_task.cancel()
             await app.state.dashboard_service.stop()
             await app.state.export_service.close()
             await app.state.eval_service.close()
@@ -247,6 +305,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
     app.include_router(feedback_api.router)
     app.include_router(badcases_api.router)
     app.include_router(audit_api.router)
+    app.include_router(observability_api.router)
     app.include_router(dashboards_api.router)
     app.include_router(dashboards_api.subs_router)
     app.include_router(exports_api.router)

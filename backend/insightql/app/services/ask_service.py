@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -18,11 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.clients.authz import AuthzClient, DataScope
 from app.clients.llm import LlmClient
+from app.core.config import get_settings
 from app.core.errors import ApiError
+from app.core.fingerprint import sql_fingerprint
 from app.core.kms import LocalKms
-from app.core.metrics import record_ask, record_deny, record_tokens
+from app.core.metrics import record_ask, record_ask_duration, record_deny, record_tokens
 from app.core.permissions import PERMISSION_CHAT_ASK
-from app.core.telemetry import annotate_llm, span
+from app.core.telemetry import annotate_llm, current_trace_id, span
 from app.pipeline.context import QueryContext
 from app.pipeline.events import EventFrame, EventLog
 from app.pipeline.orchestrator import Orchestrator, Ports
@@ -48,7 +51,13 @@ from app.services.prompt_variables import (
     history_block,
 )
 from app.services.recall import RecallContext
+from app.services.result_cache import ResultCache
 from app.services.semantic_service import SemanticService
+
+logger = logging.getLogger(__name__)
+
+#: 已终态 entry 的保留条数：够覆盖「一次问数 + 前端重连」，又不至于长期占内存
+_FINISHED_CAPACITY = 500
 
 _FENCE_REPLACEMENT = str.maketrans({"`": ""})
 
@@ -227,6 +236,8 @@ class _GeneratorAdapter:
                 subject=ctx.sub,
                 session_id=ctx.query_id,
                 degraded=True,
+                prompt=prompt,
+                completion=completion.text,
             )
             return completion
         annotate_llm(
@@ -236,6 +247,8 @@ class _GeneratorAdapter:
             tokens_out=completion.tokens_out,
             subject=ctx.sub,
             session_id=ctx.query_id,
+            prompt=prompt,
+            completion=completion.text,
         )
         return completion
 
@@ -250,9 +263,11 @@ class _ExecAdapter:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         executor: ReadOnlyExecutor,
+        cache: ResultCache | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._executor = executor
+        self._cache = cache
 
     async def execute(self, ctx: QueryContext, sql: str) -> ExecResult:
         async with self._session_factory() as session:
@@ -260,7 +275,24 @@ class _ExecAdapter:
         if datasource is None:
             raise ApiError(404, "INVALID_ARGUMENT", "数据源不存在")
         mask_columns = dict(ctx.scope.mask_columns) if ctx.scope else {}
-        return await self._executor.execute(datasource, sql, mask_columns)
+        key = ResultCache.key(
+            ctx.datasource_code,
+            sql_fingerprint(sql),
+            ctx.scope.policy_hash if ctx.scope else None,
+        )
+        if self._cache is not None:
+            cached = self._cache.get(key)
+            if cached is not None:
+                ctx.cache_hit = True
+                ctx.events.append(
+                    "exec",
+                    {"cache_hit": True, "rows": cached.row_count, "duration_ms": 0},
+                )
+                return cached
+        result = await self._executor.execute(datasource, sql, mask_columns)
+        if self._cache is not None and not result.truncated:
+            self._cache.put(key, result)
+        return result
 
 
 class _InsightAdapter:
@@ -320,6 +352,7 @@ class _AuditAdapter:
             )
             await session.commit()
             record_ask(status, ctx.datasource_code)
+            record_ask_duration(ctx.elapsed_ms() / 1000, status)
             record_tokens(ctx.model_code, ctx.tokens_in, ctx.tokens_out)
             if status == "denied":
                 record_deny(error_code or "AUTHZ_DENIED")
@@ -357,6 +390,7 @@ class _AuditAdapter:
                 )
                 await session.commit()
         record_ask("denied", ctx.datasource_code)
+        record_ask_duration(ctx.elapsed_ms() / 1000, "denied")
         record_deny(reason)
 
     async def record_blocked(self, ctx: QueryContext, rule: str) -> None:
@@ -395,6 +429,7 @@ class _AuditAdapter:
             )
             await session.commit()
             record_ask("failed", ctx.datasource_code)
+            record_ask_duration(ctx.elapsed_ms() / 1000, "failed")
 
 
 # -- 服务 ------------------------------------------------------------------
@@ -416,18 +451,21 @@ class AskService:
         self._session_factory = session_factory
         self._prompts = PromptService(session_factory)
         self._executor = ReadOnlyExecutor(kms)
+        self._result_cache = ResultCache(ttl_seconds=get_settings().result_cache_ttl)
         self._ports = Ports(
             authz=_AuthzAdapter(authz),
             recall=_RecallAdapter(recall_engine),
             intent=_IntentAdapter(),
             generator=_GeneratorAdapter(session_factory, registry, self._prompts, llm, semantic),
             guard=_GuardAdapter(),
-            executor=_ExecAdapter(session_factory, self._executor),
+            executor=_ExecAdapter(session_factory, self._executor, self._result_cache),
             insight=_InsightAdapter(),
             audit=_AuditAdapter(session_factory),
         )
         self._active: dict[str, ActiveQuery] = {}
         self._active_by_sub: dict[str, int] = {}
+        #: 已终态的 entry 按 FIFO 保留，供断线/迟到客户端回放事件（不占并发槽）
+        self._finished: dict[str, ActiveQuery] = {}
 
     async def close(self) -> None:
         """关闭只读连接池；后台任务不在此强杀，由事件循环收尾。"""
@@ -452,7 +490,8 @@ class AskService:
         datasource = await self.resolve_datasource(datasource_code)
         self._acquire(sub)
         query_id = uuid.uuid4().hex
-        trace_id = uuid.uuid4().hex
+        # 与链路同源：拿不到 OTel 上下文（例如脚本直调服务层）才退化成独立 uuid
+        trace_id = current_trace_id() or uuid.uuid4().hex
         ctx = QueryContext(
             query_id=query_id,
             trace_id=trace_id,
@@ -500,9 +539,25 @@ class AskService:
         self._active_by_sub[sub] = active + 1
 
     def _on_task_done(self, sub: str, query_id: str, task: asyncio.Task[Any]) -> None:
-        """终态与澄清挂起都释放执行槽；entry 保留，供 `/clarify` 续跑。"""
+        """终态与澄清挂起都释放执行槽；entry 保留，供 `/clarify` 续跑。
+
+        任务抛异常时必须留一条日志：否则 entry 被回收，前端只会看到
+        `/stream` 404「查询不存在」，现场什么都没有，只能靠猜。
+        """
         entry = self._active.get(query_id)
         if task.cancelled() or task.exception() is not None:
+            exc = task.exception()
+            if exc is not None:
+                logger.error(
+                    "ask task crashed",
+                    exc_info=exc,
+                    extra={
+                        "event": "ask.task.crash",
+                        "query_id": query_id,
+                        "trace_id": entry.ctx.trace_id if entry else None,
+                        "error_code": getattr(exc, "code", None),
+                    },
+                )
             self._release(sub, query_id)
             return
         if entry is not None and entry.ctx.state.value == "clarify":
@@ -514,13 +569,23 @@ class AskService:
         self._release(sub, query_id)
 
     def _release(self, sub: str, query_id: str) -> None:
-        self._active.pop(query_id, None)
+        """释放执行槽，但把 entry 挪进「最近完成」缓存。
+
+        终态一到就丢 entry，会让「先受理、再连流」的客户端拿到 404 —— 流水线快失败时
+        必然发生（几毫秒就走完），前端看起来像「一片空白」。所以这里只回收并发槽，
+        事件日志按 FIFO 限长保留，供 `Last-Event-ID` 回放。
+        """
+        entry = self._active.pop(query_id, None)
+        if entry is not None:
+            self._finished[query_id] = entry
+            while len(self._finished) > _FINISHED_CAPACITY:
+                self._finished.pop(next(iter(self._finished)))
         count = self._active_by_sub.get(sub, 0)
         if count > 0:
             self._active_by_sub[sub] = count - 1
 
     def get(self, query_id: str) -> ActiveQuery:
-        entry = self._active.get(query_id)
+        entry = self._active.get(query_id) or self._finished.get(query_id)
         if entry is None:
             raise ApiError(404, "INVALID_ARGUMENT", "查询不存在或已过期")
         return entry
@@ -578,6 +643,7 @@ class AskService:
             elapsed_ms=ctx.elapsed_ms(),
             sql_text=ctx.sql_text,
             error=error,
+            cache_hit=ctx.cache_hit,
         )
 
     async def history_list(
