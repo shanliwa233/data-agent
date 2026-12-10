@@ -72,6 +72,24 @@ class QueryLogListOut(BaseModel):
     items: list[QueryLogItem]
 
 
+class QueryCardOut(BaseModel):
+    """历史结果卡：与刚执行完的结果卡同形，但只含裁剪后的快照。
+
+    全量结果集从不落库（红线 11、docs/02 §12.2.12），所以只有前 20 行；
+    `truncated` 与 `total_rows` 让前端明确提示「还有 N 行，重跑才能看全量」。
+    """
+
+    query_id: str
+    question: str
+    headline: list[str] = Field(default_factory=list)
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[str]] = Field(default_factory=list)
+    chart: dict[str, Any] | None = None
+    total_rows: int = 0
+    truncated: bool = False
+    created_at: str
+
+
 class QueryLogDetailOut(QueryResultOut):
     """历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。"""
 

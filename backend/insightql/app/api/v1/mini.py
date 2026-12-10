@@ -23,6 +23,7 @@ from app.core.permissions import PERMISSION_CHAT_ASK
 from app.repositories import mini as mini_repo
 from app.schemas.mini import MpCardOut, MpLoginOut
 from app.services import mp_login
+from app.services import query_card as query_card_service
 
 router = APIRouter(prefix="/api/v1/mp", tags=["mini"])
 
@@ -62,9 +63,7 @@ class MpRefreshIn(BaseModel):
     response_model=MpLoginOut,
     summary="小程序登录：微信 code 换令牌（未开通时 503）/ 本地账号密码换令牌",
 )
-async def mp_login_endpoint(
-    payload: MpLoginIn, request: Request, session: _Session
-) -> MpLoginOut:
+async def mp_login_endpoint(payload: MpLoginIn, request: Request, session: _Session) -> MpLoginOut:
     settings = _settings()
     if payload.channel == "dev":
         if not settings.mp_dev_login:
@@ -116,29 +115,17 @@ async def mp_refresh(payload: MpRefreshIn) -> MpLoginOut:
     response_model=MpCardOut,
     summary="结果卡回看（仅本人、仅 TTL 内；分享打开时用它）",
 )
-async def query_card(
-    query_id: str, auth: _AskAuth, session: _Session
-) -> MpCardOut:
-    snapshot = await mini_repo.load_snapshot(
+async def query_card(query_id: str, auth: _AskAuth, session: _Session) -> MpCardOut:
+    card = await query_card_service.load_card(
         session,
         query_id=query_id,
         subject_id=auth.sub,
         ttl_days=_settings().mp_card_ttl_days,
     )
-    if snapshot is None:
+    if card is None:
         raise ApiError(
             404,
             "QUERY_NOT_FOUND",
             "结果已过期或不属于当前账号，请重新提问",
         )
-    return MpCardOut(
-        query_id=snapshot.query_id,
-        question=snapshot.question,
-        headline=snapshot.headline,
-        columns=snapshot.columns,
-        rows=snapshot.rows,
-        chart=snapshot.chart,
-        total_rows=snapshot.total_rows,
-        truncated=snapshot.total_rows > len(snapshot.rows),
-        created_at=snapshot.created_at,
-    )
+    return MpCardOut(**card.model_dump())

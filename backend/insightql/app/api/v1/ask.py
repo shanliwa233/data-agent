@@ -12,25 +12,37 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_ask_service, get_auth, get_authz_client
+from app.api.deps import (
+    get_ask_service,
+    get_auth,
+    get_authz_client,
+    get_session,
+    require_permission,
+)
 from app.clients.authz import AuthzClient
+from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.middleware import AuthContext
-from app.core.permissions import PERMISSION_AUDIT_READ
+from app.core.permissions import PERMISSION_AUDIT_READ, PERMISSION_CHAT_ASK
 from app.schemas.ask import (
     AskAccepted,
     AskRequest,
     ClarifyAnswer,
+    QueryCardOut,
     QueryLogDetailOut,
     QueryLogItem,
     QueryLogListOut,
 )
+from app.services import query_card as query_card_service
 from app.services.ask_service import AskService
 
 router = APIRouter(tags=["问数"])
 
 _Auth = Annotated[AuthContext, Depends(get_auth)]
+_AskAuth = Annotated[AuthContext, Depends(require_permission(PERMISSION_CHAT_ASK))]
+_Session = Annotated[AsyncSession, Depends(get_session)]
 _AskService = Annotated[AskService, Depends(get_ask_service)]
 
 
@@ -171,6 +183,36 @@ async def query_list(
         for row in rows
     ]
     return QueryLogListOut(items=items)
+
+
+@router.get(
+    "/api/v1/queries/{query_id}/card",
+    response_model=QueryCardOut,
+    summary="历史结果卡（与刚执行完同形；仅本人、仅 TTL 内）",
+)
+async def query_card(
+    query_id: str,
+    auth: _AskAuth,
+    session: _Session,
+) -> QueryCardOut:
+    """历史结果卡：按快照还原刚执行完的形态，只给本人、只给 TTL 内。
+
+    快照过期时返回 404，由前端降级为「只看 SQL 与耗时，重跑才能看数据」；
+    不用 410，避免把「有没有这条记录」暴露给非本人。
+    """
+    card = await query_card_service.load_card(
+        session,
+        query_id=query_id,
+        subject_id=auth.sub,
+        ttl_days=get_settings().query_card_ttl_days,
+    )
+    if card is None:
+        raise ApiError(
+            404,
+            "QUERY_NOT_FOUND",
+            "结果已过期或不属于当前账号：可查看 SQL 与耗时，或按原问题重跑一次",
+        )
+    return card
 
 
 @router.get("/api/v1/queries/{query_id}", response_model=QueryLogDetailOut)

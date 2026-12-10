@@ -2437,6 +2437,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/queries/{query_id}/card:
+    get:
+      tags:
+      - 问数
+      summary: 历史结果卡（与刚执行完同形；仅本人、仅 TTL 内）
+      description: '历史结果卡：按快照还原刚执行完的形态，只给本人、只给 TTL 内。
+
+
+        快照过期时返回 404，由前端降级为「只看 SQL 与耗时，重跑才能看数据」；
+
+        不用 410，避免把「有没有这条记录」暴露给非本人。'
+      operationId: query_card_api_v1_queries__query_id__card_get
+      parameters:
+      - name: query_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Query Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryCardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/recall/rebuild:
     post:
       tags:
@@ -7690,4 +7722,58 @@ components:
       - refresh_token
       title: MpRefreshIn
       description: 刷新入参：refresh_token 只由客户端保管（小程序无 HttpOnly Cookie）。
+    QueryCardOut:
+      properties:
+        query_id:
+          type: string
+          title: Query Id
+        question:
+          type: string
+          title: Question
+        headline:
+          items:
+            type: string
+          type: array
+          title: Headline
+        columns:
+          items:
+            type: string
+          type: array
+          title: Columns
+        rows:
+          items:
+            items:
+              type: string
+            type: array
+          type: array
+          title: Rows
+        chart:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Chart
+        total_rows:
+          type: integer
+          title: Total Rows
+          default: 0
+        truncated:
+          type: boolean
+          title: Truncated
+          default: false
+        created_at:
+          type: string
+          title: Created At
+      type: object
+      required:
+      - query_id
+      - question
+      - created_at
+      title: QueryCardOut
+      description: '历史结果卡：与刚执行完的结果卡同形，但只含裁剪后的快照。
+
+
+        全量结果集从不落库（红线 11、docs/02 §12.2.12），所以只有前 20 行；
+
+        `truncated` 与 `total_rows` 让前端明确提示「还有 N 行，重跑才能看全量」。'
   tags: []

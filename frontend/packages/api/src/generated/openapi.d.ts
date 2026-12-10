@@ -249,6 +249,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/queries/{query_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 历史结果卡（与刚执行完同形；仅本人、仅 TTL 内）
+         * @description 历史结果卡：按快照还原刚执行完的形态，只给本人、只给 TTL 内。
+         *
+         *     快照过期时返回 404，由前端降级为「只看 SQL 与耗时，重跑才能看数据」；
+         *     不用 410，避免把「有没有这条记录」暴露给非本人。
+         */
+        get: operations["query_card_api_v1_queries__query_id__card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queries/{query_id}": {
         parameters: {
             query?: never;
@@ -2905,6 +2928,41 @@ export interface components {
             rolled_back: boolean;
         };
         /**
+         * QueryCardOut
+         * @description 历史结果卡：与刚执行完的结果卡同形，但只含裁剪后的快照。
+         *
+         *     全量结果集从不落库（红线 11、docs/02 §12.2.12），所以只有前 20 行；
+         *     `truncated` 与 `total_rows` 让前端明确提示「还有 N 行，重跑才能看全量」。
+         */
+        QueryCardOut: {
+            /** Query Id */
+            query_id: string;
+            /** Question */
+            question: string;
+            /** Headline */
+            headline?: string[];
+            /** Columns */
+            columns?: string[];
+            /** Rows */
+            rows?: string[][];
+            /** Chart */
+            chart?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Total Rows
+             * @default 0
+             */
+            total_rows: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Created At */
+            created_at: string;
+        };
+        /**
          * QueryLogDetailOut
          * @description 历史详情回放：在只读视图上补齐指纹、成本与阶段耗时。
          */
@@ -4052,6 +4110,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueryLogListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_card_api_v1_queries__query_id__card_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryCardOut"];
                 };
             };
             /** @description Validation Error */

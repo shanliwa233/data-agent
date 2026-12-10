@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     mp_dev_login: bool = False
     #: 结果卡快照保留天数（超期不再可回看，避免把结果集长期留在库里）
     mp_card_ttl_days: int = Field(default=7, ge=1, le=30)
+    #: 控制台历史回放读同一份快照，但保留期比小程序松：历史页默认回溯 30 天
+    query_card_ttl_days: int = Field(default=30, ge=1, le=180)
 
     console_url: str = "http://localhost:5173"
     oauth_scope: str = "openid profile text2sql.read"
