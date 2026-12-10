@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
-import { useSessionStore } from "@insightql/auth";
+import { authEndSessionUrl, useSessionStore } from "@insightql/auth";
 import { BRAND } from "@insightql/ui";
 
 import NavIcon from "../components/NavIcon.vue";
@@ -51,8 +51,13 @@ function isActive(path: string): boolean {
 }
 
 async function logout(): Promise<void> {
-  await session.logout();
-  await router.replace("/");
+  try {
+    await session.logout();
+  } finally {
+    // 只吊销令牌不会结束认证中心的浏览器会话，再点「企业账号登录」会被静默放行；
+    // 所以最后一步必须整页跳到认证中心 end-session（放 finally：令牌过期也要能退干净）。
+    window.location.assign(authEndSessionUrl(window.location.origin));
+  }
 }
 </script>
 

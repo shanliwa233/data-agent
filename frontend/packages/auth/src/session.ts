@@ -5,6 +5,25 @@ import type { PermissionItem } from "@insightql/api";
 
 import { PERMISSION_REFRESH_MS } from "./permissions";
 
+/** 认证中心地址：只用于登出后的整页跳转，不参与任何权限判定。 */
+const AUTH_CENTER_URL: string =
+  (
+    import.meta as ImportMeta & { env?: Record<string, string | undefined> }
+  ).env?.VITE_AUTH_CONSOLE_URL ?? "http://localhost:8081";
+
+/**
+ * 浏览器登出地址。
+ *
+ * 平台侧 `POST /oauth/logout` 是服务端调用，只能吊销令牌、带不上浏览器 Cookie，
+ * 所以认证中心的 SSO 会话还在；此时再点「企业账号登录」会被静默放行。
+ * 必须先整页跳到认证中心的 end-session，由它清会话、删授权，再回跳 returnTo。
+ */
+export function authEndSessionUrl(returnTo: string = window.location.origin): string {
+  const url = new URL("/oauth/end-session", AUTH_CENTER_URL);
+  url.searchParams.set("post_logout_redirect_uri", returnTo);
+  return url.toString();
+}
+
 interface SessionPayload {
   access_token: string;
   token_type: string;
