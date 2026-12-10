@@ -28,9 +28,14 @@ from app.core.permissions import PERMISSION_CHAT_ASK
 from app.core.telemetry import annotate_llm, current_trace_id, span
 from app.pipeline.context import QueryContext
 from app.pipeline.events import EventFrame, EventLog
-from app.pipeline.orchestrator import Orchestrator, Ports
+from app.pipeline.orchestrator import (
+    ASK_TIMEOUT_CODE,
+    ASK_TIMEOUT_MESSAGE,
+    Orchestrator,
+    Ports,
+)
 from app.pipeline.ports import GeneratedSql, RepairRequest
-from app.pipeline.states import SPAN_PROMPT_RENDER
+from app.pipeline.states import SPAN_PROMPT_RENDER, State
 from app.repositories import datasources as ds_repo
 from app.repositories import queries as query_repo
 from app.repositories.datasources import DatasourceRow
@@ -515,7 +520,9 @@ class AskService:
             ctx.datasource_max_rows = datasource.max_rows
             await session.commit()
 
-        orchestrator = Orchestrator(ctx, self._ports)
+        orchestrator = Orchestrator(
+            ctx, self._ports, timeout_s=get_settings().ask_timeout_seconds
+        )
         entry = ActiveQuery(ctx=ctx, orchestrator=orchestrator)
         self._active[query_id] = entry
         entry.task = asyncio.create_task(self._run_query(entry))
@@ -576,6 +583,9 @@ class AskService:
         事件日志按 FIFO 限长保留，供 `Last-Event-ID` 回放。
         """
         entry = self._active.pop(query_id, None)
+        if entry is None:
+            # 已收口（巡检先收、回调后到，或反之）：绝不重复扣并发槽，否则槽位会漏减到 0 以下。
+            return
         if entry is not None:
             self._finished[query_id] = entry
             while len(self._finished) > _FINISHED_CAPACITY:
@@ -589,6 +599,64 @@ class AskService:
         if entry is None:
             raise ApiError(404, "INVALID_ARGUMENT", "查询不存在或已过期")
         return entry
+
+    async def reap_stale(self) -> list[str]:
+        """兜底巡检：把「超时机制本身没兜住」的僵尸问数收成 `timeout` 终态。
+
+        流水线自带整链路硬超时，但仍有两种漏网：事件循环被同步调用卡住、
+        进程被暂停后恢复（任务还活着，计时器也活着）。所以外围再按
+        `query_log.created_at` 的年龄巡检一次：取消任务 → 回填终态与审计 →
+        补一帧 error → 释放并发槽。**只动非终态、非澄清挂起的 entry**：
+        澄清挂起是合法等待用户，不能被当成僵尸。
+        """
+        limit_ms = get_settings().ask_stale_seconds * 1000
+        stuck = [
+            (query_id, entry)
+            for query_id, entry in list(self._active.items())
+            if entry.ctx.state.value not in {"done", "failed", "denied", "clarify"}
+            and entry.ctx.elapsed_ms() > limit_ms
+        ]
+        reaped: list[str] = []
+        for query_id, entry in stuck:
+            ctx = entry.ctx
+            if entry.task is not None and not entry.task.done():
+                entry.task.cancel()
+            if not ctx.audit_recorded:
+                try:
+                    await self._ports.audit.record_terminal(
+                        ctx, status="timeout", error_code=ASK_TIMEOUT_CODE
+                    )
+                    ctx.audit_recorded = True
+                except Exception:
+                    logger.error(
+                        "reap: 回填终态失败",
+                        exc_info=True,
+                        extra={"event": "ask.reap.error", "query_id": query_id},
+                    )
+            # 直接赋状态，不走 `_transition`：任务被取消时可能停在任意中间态，
+            # 这里要的是「无论如何都要收口」，不是状态机的合法路径。
+            ctx.state = State.FAILED
+            ctx.error_code = ASK_TIMEOUT_CODE
+            ctx.error_message = ASK_TIMEOUT_MESSAGE
+            ctx.error_details = {"reaped": True, "elapsed_ms": ctx.elapsed_ms()}
+            ctx.events.append(
+                "error",
+                {
+                    "code": ASK_TIMEOUT_CODE,
+                    "message": ASK_TIMEOUT_MESSAGE,
+                    "trace_id": ctx.trace_id,
+                    "details": ctx.error_details,
+                },
+            )
+            ctx.events.close()
+            self._release(ctx.sub, query_id)
+            reaped.append(query_id)
+        if reaped:
+            logger.error(
+                "巡检回收僵尸问数",
+                extra={"event": "ask.reaped", "count": len(reaped), "query_ids": reaped[:20]},
+            )
+        return reaped
 
     async def clarify(
         self, query_id: str, answer: str, option_id: str | None

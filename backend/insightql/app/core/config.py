@@ -67,6 +67,13 @@ class Settings(BaseSettings):
     #: 结果缓存 TTL（秒）：键含 policy_hash，权限收紧即失效；再长会让「刚改的数据看不见」
     result_cache_ttl: int = Field(default=300, ge=0, le=900)
 
+    #: 单次问数整链路硬超时（秒）：必须大于现网 P95（17s），又要小于用户弃等时间。
+    #: 超时按 `ASK_TIMEOUT` 收口，不能让它退化成「没有终态的挂起」。
+    ask_timeout_seconds: float = Field(default=90.0, ge=5.0, le=600.0)
+    #: 巡检兜底阈值（秒）：任务是异步跑的，超时机制本身失效（事件循环被卡、进程被挂起）
+    #: 时，靠外围按 `query_log.created_at` 把僵尸行标成 timeout 并释放并发槽。
+    ask_stale_seconds: float = Field(default=180.0, ge=30.0, le=3600.0)
+
     #: 对象存储（MinIO / S3 兼容）：只用于导出文件，7 天过期
     minio_endpoint: str = "localhost:9000"
     minio_access_key: str = "insightql"

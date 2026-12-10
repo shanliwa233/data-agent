@@ -8,11 +8,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Any
+from typing import Any, Final
 
 from app.core.errors import ApiError
 from app.core.metrics import observe_sql_exec
@@ -49,6 +50,13 @@ SpanHook = Callable[[str, str | None, str | None], None]
 #: 自修正上限：Guard 拦截或执行预检失败后最多重生成 2 次（docs/02 §6.5）。
 MAX_FIX_ATTEMPTS = 2
 
+#: 单次问数整链路硬超时的默认值（秒）；真实值由 `Settings.ask_timeout_seconds` 注入。
+DEFAULT_PIPELINE_TIMEOUT_S: Final = 90.0
+
+#: 超时终态的错误码：与 `UPSTREAM_UNAVAILABLE`（上游真坏）区分，看板上分开统计。
+ASK_TIMEOUT_CODE: Final = "ASK_TIMEOUT"
+ASK_TIMEOUT_MESSAGE: Final = "查询超时，请缩小时间范围或稍后重试"
+
 #: 修正耗尽后的三个可能原因：给用户可执行的方向，而不是「查询失败」四个字。
 FIX_HINTS: tuple[str, ...] = (
     "时间范围过大：补充或收窄 dt 条件",
@@ -79,18 +87,29 @@ class Orchestrator:
         ctx: QueryContext,
         ports: Ports,
         span_hook: SpanHook | None = None,
+        timeout_s: float = DEFAULT_PIPELINE_TIMEOUT_S,
     ) -> None:
         self._ctx = ctx
         self._ports = ports
         self._span_hook = span_hook or (lambda _span, _step, _code: None)
+        self._timeout_s = timeout_s
 
     async def run(self) -> QueryContext:
-        """首次受理：先鉴权，再推进主链路；澄清分支会提前停在 `clarify`。"""
+        """首次受理：先鉴权，再推进主链路；澄清分支会提前停在 `clarify`。
+
+        整条主链路带**硬超时**：W11 现场遇到过一次问数挂起 8 分钟无终态
+        （`query_log` 停在 `received`、指标不增、并发槽不释放），只靠下游各自
+        的超时挡不住——模型重试、连池等待都可能叠加。超时按 `ASK_TIMEOUT` 收口，
+        与「上游真的不可用」区分开，便于看板上把慢和坏分开统计。
+        """
         try:
             await self._authz()
             if self._ctx.state in {State.DENIED, State.FAILED}:
                 return self._ctx
-            await self._flow()
+            async with asyncio.timeout(self._timeout_s):
+                await self._flow()
+        except TimeoutError:
+            await self._fail_timeout()
         except ApiError as exc:
             await self._fail_from_api(exc)
         except Exception as exc:
@@ -115,7 +134,10 @@ class Orchestrator:
         self._ctx.clarify_answer = answer or option_id or ""
         self._transition(State.LINKING)
         try:
-            await self._flow()
+            async with asyncio.timeout(self._timeout_s):
+                await self._flow()
+        except TimeoutError:
+            await self._fail_timeout()
         except ApiError as exc:
             await self._fail_from_api(exc)
         except Exception as exc:
@@ -550,6 +572,36 @@ class Orchestrator:
         )
         self._ctx.audit_recorded = True
         self._emit_error("UPSTREAM_UNAVAILABLE", self._ctx.error_message, {})
+
+    async def _fail_timeout(self) -> None:
+        """整条链路超时：留终态、留审计、留错误码，别让用户对着转圈等。"""
+        if self._ctx.state in TERMINAL_STATES:
+            # 超时与收尾撞在一起（例如 answer 已落 done）：保留业务结果，不回退状态。
+            return
+        elapsed_ms = self._ctx.elapsed_ms()
+        logger.error(
+            "pipeline timed out",
+            extra={
+                "event": "pipeline.timeout",
+                "trace_id": self._ctx.trace_id,
+                "query_id": self._ctx.query_id,
+                "elapsed_ms": elapsed_ms,
+                "timeout_s": self._timeout_s,
+                "last_state": self._ctx.state.value,
+            },
+        )
+        self._transition(State.FAILED)
+        self._ctx.error_code = ASK_TIMEOUT_CODE
+        self._ctx.error_message = ASK_TIMEOUT_MESSAGE
+        await self._ports.audit.record_terminal(
+            self._ctx, status="timeout", error_code=ASK_TIMEOUT_CODE
+        )
+        self._ctx.audit_recorded = True
+        self._emit_error(
+            ASK_TIMEOUT_CODE,
+            ASK_TIMEOUT_MESSAGE,
+            {"elapsed_ms": elapsed_ms, "timeout_s": self._timeout_s},
+        )
 
     def _emit_error(self, code: str, message: str, details: dict[str, Any]) -> None:
         self._ctx.events.append(

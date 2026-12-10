@@ -82,6 +82,8 @@ logger = logging.getLogger(__name__)
 _RELAY_INTERVAL_S = 5
 #: 积压/延迟巡检间隔（P2-23）：远小于告警 for 时长，避免「告警到点但指标还没刷」
 _PATROL_INTERVAL_S = 300
+#: 僵尸问数巡检间隔：一分钟一次足够，代价是一条全内存扫描（活跃 entry 只有个位数）
+_STALE_SWEEP_INTERVAL_S = 60
 
 
 async def _seed_defaults(
@@ -249,8 +251,23 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
                     )
                 await asyncio.sleep(_PATROL_INTERVAL_S)
 
+        async def stale_sweep_loop() -> None:
+            """W12：挂起问数兜底巡检（见 `AskService.reap_stale`）。
+
+            流水线自己有 90s 硬超时，但计时器靠事件循环推进；事件循环被同步调用
+            卡住时，超时也不会响。这一层按 entry 年龄兜底收口，保证
+            `query_log` 不会长期停在 `received`，并发槽也不会永远不释放。
+            """
+            while True:
+                try:
+                    await app.state.ask_service.reap_stale()
+                except Exception:
+                    logger.warning("stale sweep failed", extra={"event": "ask.sweep.error"})
+                await asyncio.sleep(_STALE_SWEEP_INTERVAL_S)
+
         relay_task = asyncio.create_task(relay_loop())
         observability_task = asyncio.create_task(observability_loop())
+        stale_task = asyncio.create_task(stale_sweep_loop())
         app.state.dashboard_service.start()
         logger.info("insightql 依赖装配完成", extra={"event": "app.startup"})
         try:
@@ -258,6 +275,7 @@ def create_app(settings: Settings | None = None, verifier: JwtVerifier | None = 
         finally:
             relay_task.cancel()
             observability_task.cancel()
+            stale_task.cancel()
             await app.state.dashboard_service.stop()
             await app.state.export_service.close()
             await app.state.eval_service.close()

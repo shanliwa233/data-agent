@@ -61,8 +61,11 @@ from app.services.recall import (
 logger = logging.getLogger(__name__)
 
 MAX_TABLES: Final = 8
-MAX_COLUMNS_PER_TABLE: Final = 12
-MAX_COLUMNS: Final = 30
+#: 列预算：W12 从 30/12 提到 40/14。原预算下三表 Join 摊到每表只有 10 列，
+#: `gmv`、`refund_amount`、`anchor_name` 这类「问题里没直接点名、但答案必须有」的列
+#: 会被裁掉，模型只能在可见列里凑，于是 13/30 条错在 column_miss（见 W12 诊断）。
+MAX_COLUMNS_PER_TABLE: Final = 14
+MAX_COLUMNS: Final = 40
 MAX_EXAMPLES: Final = 5
 MAX_METRICS: Final = 4
 MAX_VALUES: Final = 4
@@ -121,6 +124,35 @@ def _tokens(text_value: str) -> set[str]:
         tokens.add(run)
         tokens.update(run[i : i + 2] for i in range(len(run) - 1))
     return {token for token in tokens if token}
+
+
+#: 列名里的函数名/关键字：从指标表达式抽列名时要剔掉，否则会把 SQL 关键字当列。
+_SQL_NOISE: Final = frozenset(
+    {
+        "sum", "count", "avg", "min", "max", "nullif", "coalesce", "cast", "decimal",
+        "case", "when", "then", "else", "end", "distinct", "null", "if", "round", "as",
+    }
+)
+
+#: 维表里「给人看的名称列」：不问也要带上，否则模型只能输出 id。
+_NAME_SUFFIX: Final = "_name"
+
+
+def _metric_columns(bundle: IndexBundle, selected: list[str]) -> set[str]:
+    """指标表达式里引用到的列：`sum(gmv)` → `gmv`。
+
+    这些列是「答案要有、问题里不一定提」的典型：问「加购件数最多的场次」时没人说 gmv，
+    但 gold 口径要求同时给出 gmv；列不在上下文里，模型就只好要么漏列、要么臆造。
+    """
+    chosen = set(selected)
+    names: set[str] = set()
+    for metric in bundle.metrics:
+        if not chosen.intersection(metric.depends_tables):
+            continue
+        for token in _ASCII_WORD.findall((metric.expr or "").lower()):
+            if token not in _SQL_NOISE:
+                names.add(token)
+    return names
 
 
 def _keyword_score(text_value: str, tokens: set[str]) -> float:
@@ -665,6 +697,15 @@ class RecallEngine:
         # 模型看得到 dim_room 却看不到 room_name，等于白召回。
         per_table = min(MAX_COLUMNS_PER_TABLE, max(4, MAX_COLUMNS // max(1, len(selected))))
         essential = {"dt", "date_key"}
+        # 指标口径引用的列与维表的名称列：属于「问题不点名但答案必须有」，一律带上。
+        essential |= _metric_columns(bundle, selected)
+        for name in selected:
+            if name.startswith("dim_"):
+                essential |= {
+                    column.name
+                    for column in allowed[name].columns
+                    if column.name.endswith(_NAME_SUFFIX)
+                }
         for path in bundle.joins:
             if path.left_table in selected:
                 essential.add(path.left_column)

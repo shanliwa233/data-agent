@@ -74,8 +74,10 @@ class LlmClient:
         payload: dict[str, Any] = {
             "model": model.model_name,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": model.params.get("temperature", 0.1),
-            "top_p": model.params.get("top_p", 0.9),
+            # 评测与线上同口径：温度 0、top_p 1，让同一题重复跑给出同一条 SQL。
+            # 之前的 0.1/0.9 让同一份 30 题在 33%~47% 之间跳，门禁阈值无从谈起。
+            "temperature": model.params.get("temperature", 0.0),
+            "top_p": model.params.get("top_p", 1.0),
             "max_tokens": model.params.get("max_tokens", 1024),
         }
         for attempt in range(2):
