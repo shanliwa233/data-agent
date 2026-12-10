@@ -19,6 +19,7 @@ from app.core.errors import ApiError
 from app.repositories import badcase as badcase_repo
 from app.repositories import feedback as repo
 from app.repositories import queries as query_repo
+from app.repositories.queries import resolve_query_ref
 from app.schemas.feedback import FeedbackCreate, FeedbackOut
 
 
@@ -75,11 +76,19 @@ class FeedbackService:
             )
 
         async with self._session_factory() as session:
-            query = await query_repo.get_query_log(
-                session, query_id=payload.query_id, subject_id=subject_id
-            )
+            # 反馈只认「自己的提问」：两种 id 形态都先归一到同一条 query_log
+            ref_kind, ref_key = resolve_query_ref(str(payload.query_id))
+            if ref_kind == "id":
+                query = await query_repo.get_query_log(
+                    session, query_id=int(ref_key), subject_id=subject_id
+                )
+            else:
+                query = await query_repo.get_query_log_by_public_id(
+                    session, public_id=ref_key, subject_id=subject_id
+                )
             if query is None:
                 raise ApiError(404, "QUERY_NOT_FOUND", "提问不存在或不属于当前用户")
+            query_id = int(query["id"])
 
             snapshot = QuerySnapshot(
                 status=str(query["status"]),
@@ -93,7 +102,7 @@ class FeedbackService:
             )
             row = await repo.upsert_feedback(
                 session,
-                query_id=payload.query_id,
+                query_id=query_id,
                 type_=payload.type,
                 reason_code=payload.reason_code,
                 comment=payload.comment,
@@ -105,7 +114,7 @@ class FeedbackService:
             if attributed_to is not None:
                 await badcase_repo.insert_from_feedback(
                     session,
-                    query_id=payload.query_id,
+                    query_id=query_id,
                     feedback_id=int(row["id"]),
                     subject_id=subject_id,
                     question=str(query["question"]),
@@ -117,15 +126,33 @@ class FeedbackService:
             await session.commit()
         return FeedbackOut(**repo.to_out(row))
 
-    async def list_for_query(self, subject_id: str, query_id: int) -> list[FeedbackOut]:
+    async def list_for_query(
+        self, subject_id: str, query_id: int | str
+    ) -> list[FeedbackOut]:
+        """按提问取我的反馈；`query_id` 两种形态都收，未知提问返回空列表。"""
+        ref_kind, ref_key = resolve_query_ref(str(query_id))
         async with self._session_factory() as session:
+            row_id: int | None
+            if ref_kind == "id":
+                row_id = int(ref_key)
+            else:
+                query = await query_repo.get_query_log_by_public_id(
+                    session, public_id=ref_key, subject_id=subject_id
+                )
+                row_id = int(query["id"]) if query is not None else None
+            if row_id is None:
+                return []
             rows = await repo.list_by_query(
-                session, query_id=query_id, subject_id=subject_id
+                session, query_id=row_id, subject_id=subject_id
             )
         return [FeedbackOut(**repo.to_out(row)) for row in rows]
 
     async def revoke(self, subject_id: str, feedback_id: int) -> None:
         async with self._session_factory() as session:
+            # 反馈可能已生成待办，先断开引用再删，否则外键冲突会变成 503
+            await badcase_repo.detach_feedback(
+                session, feedback_id=feedback_id, actor=subject_id
+            )
             deleted = await repo.delete_feedback(
                 session, feedback_id=feedback_id, subject_id=subject_id
             )

@@ -799,12 +799,17 @@ class AskService:
                 "error": error,
             }
 
-        try:
-            row_id = int(query_id)
-        except ValueError as exc:
-            raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在") from exc
+        # 前端拿的是 SSE 下发的 `uuid.hex`，历史列表给的是数字主键，两种都得能回查
+        ref_kind, ref_key = query_repo.resolve_query_ref(query_id)
         async with self._session_factory() as session:
-            row = await query_repo.get_query_log(session, query_id=row_id, subject_id=sub)
+            if ref_kind == "id":
+                row = await query_repo.get_query_log(
+                    session, query_id=int(ref_key), subject_id=sub
+                )
+            else:
+                row = await query_repo.get_query_log_by_public_id(
+                    session, public_id=ref_key, subject_id=sub
+                )
         if row is None:
             raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在")
         persisted_error: dict[str, Any] | None = None

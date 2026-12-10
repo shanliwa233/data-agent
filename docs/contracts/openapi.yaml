@@ -1766,9 +1766,11 @@ paths:
         in: query
         required: true
         schema:
-          type: integer
-          exclusiveMinimum: 0
+          type: string
+          minLength: 1
+          description: 提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）
           title: Query Id
+        description: 提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）
       responses:
         '200':
           description: Successful Response

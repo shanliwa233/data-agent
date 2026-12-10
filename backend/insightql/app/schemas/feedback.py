@@ -15,7 +15,11 @@ Attribution = Literal["semantic", "prompt", "model", "knowledge"]
 class FeedbackCreate(BaseModel):
     """一次反馈；`reason_code` 只在点踩/纠错时必填（前端四选一）。"""
 
-    query_id: int = Field(gt=0)
+    # 问数页手里只有 SSE 下发的 `query_id`（uuid hex），历史页给的是数字主键；
+    # 两种都收，否则前端只能 `Number(uuid)` 得 NaN，必然 422。
+    query_id: int | str = Field(
+        description="提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）"
+    )
     type: FeedbackType
     reason_code: ReasonCode | None = None
     comment: str | None = Field(default=None, max_length=500)

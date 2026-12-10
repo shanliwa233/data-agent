@@ -47,7 +47,13 @@ async def submit(
 async def list_feedback(
     auth: _Auth,
     service: _Service,
-    query_id: Annotated[int, Query(gt=0)],
+    query_id: Annotated[
+        str,
+        Query(
+            min_length=1,
+            description="提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）",
+        ),
+    ],
 ) -> FeedbackListOut:
     return FeedbackListOut(items=await service.list_for_query(auth.sub, query_id))
 

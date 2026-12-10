@@ -5,13 +5,18 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.main import create_app
+from app.repositories import badcase as badcase_repo
+from app.repositories import feedback as feedback_repo
+from app.repositories import queries as query_repo
 from app.schemas.feedback import FeedbackCreate, FeedbackOut
-from app.services.feedback import QuerySnapshot, attribute_feedback
+from app.services.feedback import FeedbackService, QuerySnapshot, attribute_feedback
 
 _AUTH = {"Authorization": "Bearer good-token"}
 
@@ -181,3 +186,121 @@ def test_feedback_requires_login() -> None:
         == 401
     )
     assert client.get("/api/v1/feedback", params={"query_id": 7}).status_code == 401
+
+
+_HEX = "1939d0b108724350ae95e804adea5e30"
+_DASHED = "1939d0b1-0872-4350-ae95-e804adea5e30"
+
+
+def test_query_id_accepts_every_form_the_ui_sends() -> None:
+    """SSE 下发 uuid、历史页给数字；只收 int 会让前端 `Number(uuid)` 变成 NaN → 422。"""
+    for value in (552, "552", _HEX, _DASHED):
+        assert FeedbackCreate(query_id=value, type="useful").query_id == value
+
+    with pytest.raises(ValidationError):
+        FeedbackCreate(query_id=None, type="useful")  # type: ignore[arg-type]
+
+
+class _FakeSession:
+    async def __aenter__(self) -> "_FakeSession":
+        return self
+
+    async def __aexit__(self, *exc: object) -> bool:
+        return False
+
+    async def commit(self) -> None:
+        return None
+
+
+def _fake_factory() -> _FakeSession:
+    return _FakeSession()
+
+
+def _query_row(row_id: int = 552) -> dict[str, Any]:
+    return {
+        "id": row_id,
+        "status": "success",
+        "error_code": None,
+        "rows_returned": 5,
+        "question": "昨天各主播的GMV前5名",
+        "sql_fingerprint": "abc12345",
+    }
+
+
+async def test_submit_resolves_uuid_to_numeric_query_id(monkeypatch: Any) -> None:
+    """反馈落库用数字主键：uuid 入参必须先归一，否则外键对不上。"""
+    captured: dict[str, Any] = {}
+
+    async def fake_by_public_id(session: Any, *, public_id: str, subject_id: str) -> Any:
+        # 归一后的 key 保留前端原样形态（hex 或带连字符），落库靠 CAST(... AS uuid)
+        assert public_id.replace("-", "") == _HEX
+        assert subject_id == "sub_10001"
+        return _query_row()
+
+    async def fake_upsert(session: Any, **kwargs: Any) -> dict[str, Any]:
+        captured.update(kwargs)
+        return {
+            "id": 10,
+            "query_id": kwargs["query_id"],
+            "type": kwargs["type_"],
+            "reason_code": None,
+            "comment": None,
+            "attributed_to": None,
+            "attribution_rule": "NO_ATTRIBUTION",
+            "created_at": datetime.now(UTC),
+        }
+
+    monkeypatch.setattr(query_repo, "get_query_log_by_public_id", fake_by_public_id)
+    monkeypatch.setattr(feedback_repo, "upsert_feedback", fake_upsert)
+
+    service = FeedbackService(session_factory=_fake_factory)  # type: ignore[arg-type]
+    out = await service.submit("sub_10001", FeedbackCreate(query_id=_HEX, type="useful"))
+
+    assert captured["query_id"] == 552
+    assert out.query_id == 552
+
+
+async def test_list_for_query_resolves_all_three_forms(monkeypatch: Any) -> None:
+    seen: list[int] = []
+
+    async def fake_by_public_id(session: Any, *, public_id: str, subject_id: str) -> Any:
+        return _query_row()
+
+    async def fake_list(session: Any, *, query_id: int, subject_id: str) -> list[Any]:
+        seen.append(query_id)
+        return []
+
+    monkeypatch.setattr(query_repo, "get_query_log_by_public_id", fake_by_public_id)
+    monkeypatch.setattr(feedback_repo, "list_by_query", fake_list)
+
+    service = FeedbackService(session_factory=_fake_factory)  # type: ignore[arg-type]
+    for value in (_HEX, _DASHED, "552", 552):
+        assert await service.list_for_query("sub_10001", value) == []
+    assert seen == [552, 552, 552, 552]
+
+
+async def test_list_for_query_returns_empty_for_unknown_ref(monkeypatch: Any) -> None:
+    """非法 id 不该 500，也不该泄露别人的提问存在性。"""
+    service = FeedbackService(session_factory=_fake_factory)  # type: ignore[arg-type]
+    with pytest.raises(ApiError):
+        await service.list_for_query("sub_10001", "not-an-id")
+
+
+async def test_revoke_detaches_badcase_before_delete(monkeypatch: Any) -> None:
+    """反馈可能已生成待办：不先断外键引用，DELETE 会 ForeignKeyViolation → 503。"""
+    calls: list[str] = []
+
+    async def fake_detach(session: Any, *, feedback_id: int, actor: str) -> int:
+        calls.append("detach:%d" % feedback_id)
+        return 1
+
+    async def fake_delete(session: Any, *, feedback_id: int, subject_id: str) -> bool:
+        calls.append("delete:%d" % feedback_id)
+        return True
+
+    monkeypatch.setattr(badcase_repo, "detach_feedback", fake_detach)
+    monkeypatch.setattr(feedback_repo, "delete_feedback", fake_delete)
+
+    service = FeedbackService(session_factory=_fake_factory)  # type: ignore[arg-type]
+    await service.revoke("sub_10001", 11)
+    assert calls == ["detach:11", "delete:11"]

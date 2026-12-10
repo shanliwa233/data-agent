@@ -15,7 +15,11 @@ Channel = Literal["feishu", "wecom", "email", "miniapp"]
 class DashboardCreateFromQuery(BaseModel):
     """只能从历史查询固化：不接受前端回传 SQL，避免绕过生成与守卫审计。"""
 
-    query_id: int = Field(gt=0)
+    # 问数页手里只有 SSE 下发的 `query_id`（uuid hex），历史列表给的是数字主键；
+    # 两种都收，否则前端只能把 uuid 硬转成数字（NaN）再发过来，必然 422。
+    query_id: int | str = Field(
+        description="查询主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）"
+    )
     name: str = Field(min_length=1, max_length=80)
     visibility: Visibility = "private"
     chart_type: ChartType = "table"

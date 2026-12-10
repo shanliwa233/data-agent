@@ -25,6 +25,7 @@ from app.core.kms import LocalKms
 from app.repositories import dashboard as repo
 from app.repositories import datasources as ds_repo
 from app.repositories.eval import insert_audit_event
+from app.repositories.queries import resolve_query_ref
 from app.services import channels
 from app.services.cron import next_run, validate as validate_cron
 from app.services.executor import ReadOnlyExecutor
@@ -95,10 +96,15 @@ class DashboardService:
         chart_config: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """从历史查询固化：SQL 与数据源都取查询记录，避免前端回传被改写的 SQL。"""
+        # 前端传的是问数页手里的 uuid，历史页传的是数字主键，统一收敛后再查
+        ref_kind, ref_key = resolve_query_ref(str(query_id))
+        params: dict[str, Any] = {
+            "query_id": int(ref_key) if ref_kind == "id" else ref_key
+        }
         async with self._factory() as session:
             query = (
                 await session.execute(
-                    _query_sql(), {"query_id": query_id}
+                    _query_sql(ref_kind), params
                 )
             ).mappings().one_or_none()
             if query is None:
@@ -128,7 +134,7 @@ class DashboardService:
                     "event": "dashboard.create",
                     "operator": subject_id,
                     "dashboard_id": row["id"],
-                    "query_id": query_id,
+                    "query_id": query["query_id"],
                     "visibility": visibility,
                     "occurred_at": datetime.now(UTC).isoformat(),
                 },
@@ -493,14 +499,20 @@ def _require_owner(row: dict[str, Any], subject_id: str, is_admin: bool) -> None
         raise ApiError(403, "AUTHZ_DENIED", "只有创建人或管理员可以修改该看板")
 
 
-def _query_sql() -> Any:
+def _query_sql(ref_kind: str) -> Any:
+    """按主键形态取查询记录：`id` 走数字主键，`public_id` 走 uuid 列。"""
     from sqlalchemy import text
 
+    where = (
+        "q.id = :query_id"
+        if ref_kind == "id"
+        else "q.public_id = CAST(:query_id AS uuid)"
+    )
     return text(
-        """
+        f"""
         SELECT q.id AS query_id, q.subject_id, q.question, q.sql_text, d.code AS datasource_code
         FROM t2sql.query_log q
         JOIN t2sql.datasource d ON d.id = q.datasource_id
-        WHERE q.id = :query_id
+        WHERE {where}
         """
     )

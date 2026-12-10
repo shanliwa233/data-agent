@@ -7,12 +7,40 @@ outbox 只允许 INSERT 与 relay 的状态推进，禁止 UPDATE/DELETE 审计�
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import ApiError
+
+#: SSE 下发的 `query_id` 是 `uuid.hex`，`query_log.public_id` 是 uuid 列，两种写法都认
+_PUBLIC_ID_RE = re.compile(r"[0-9a-f]{32}")
+
+_QUERY_DETAIL_COLUMNS = """
+                SELECT id, public_id, trace_id, question, status, error_code, sql_text,
+                       sql_fingerprint, rows_returned, duration_ms, step_ms, policy_hash,
+                       prompt_version, mdl_version, model_code, tokens_in, tokens_out, cost,
+                       created_at
+"""
+
+
+def resolve_query_ref(value: str) -> tuple[str, str]:
+    """把路径上的 `query_id` 收敛成可查的主键：`("id", 数字)` 或 `("public_id", 32 位 hex)`。
+
+    `/ask` 与 SSE 下发的是 `uuid.hex`（32 位无连字符），历史列表给的是数字主键。
+    只认数字时，前端拿 SSE 的 id 回查详情必然 404 —— SQL 面板就是因为这个静默消失的。
+    """
+    raw = value.strip()
+    if raw.isdigit():
+        return ("id", raw)
+    hex_id = raw.replace("-", "").lower()
+    if _PUBLIC_ID_RE.fullmatch(hex_id):
+        return ("public_id", hex_id)
+    raise ApiError(404, "QUERY_NOT_FOUND", "记录不存在")
 
 
 @dataclass(frozen=True)
@@ -125,16 +153,36 @@ async def get_query_log(
     row = (
         await session.execute(
             text(
-                """
-                SELECT id, public_id, trace_id, question, status, error_code, sql_text,
-                       sql_fingerprint, rows_returned, duration_ms, step_ms, policy_hash,
-                       prompt_version, mdl_version, model_code, tokens_in, tokens_out, cost,
-                       created_at
+                f"""
+                {_QUERY_DETAIL_COLUMNS}
                 FROM t2sql.query_log
                 WHERE id = :query_id AND subject_id = :subject_id
                 """
             ),
             {"query_id": query_id, "subject_id": subject_id},
+        )
+    ).mappings().one_or_none()
+    return dict(row) if row else None
+
+
+async def get_query_log_by_public_id(
+    session: AsyncSession, *, public_id: str, subject_id: str
+) -> dict[str, Any] | None:
+    """按 `public_id`（SSE 下发的 32 位 hex）取详情，同样按主体隔离。
+
+    `public_id` 是 uuid 列，32 位 hex 与带连字符的写法都能 CAST；
+    调用方须先用 `resolve_query_ref` 校验形态，避免非法串把 CAST 打成 500。
+    """
+    row = (
+        await session.execute(
+            text(
+                f"""
+                {_QUERY_DETAIL_COLUMNS}
+                FROM t2sql.query_log
+                WHERE public_id = CAST(:public_id AS uuid) AND subject_id = :subject_id
+                """
+            ),
+            {"public_id": public_id, "subject_id": subject_id},
         )
     ).mappings().one_or_none()
     return dict(row) if row else None

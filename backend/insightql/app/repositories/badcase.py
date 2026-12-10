@@ -68,6 +68,48 @@ async def insert_from_feedback(
     )
 
 
+async def detach_feedback(
+    session: AsyncSession, *, feedback_id: int, actor: str
+) -> int:
+    """撤销反馈前断开待办引用：未接手的自动结单，已进 SOP 的只留痕不断案。
+
+    `badcase.feedback_id` 是外键，不先处理就删反馈会 503；而待办里可能已有运营进度，
+    所以不能跟着删。
+    """
+    rows = (
+        await session.execute(
+            text(
+                """
+                UPDATE t2sql.badcase b SET
+                    status = CASE
+                        WHEN b.status = 'd0' AND b.owner_sub IS NULL THEN 'closed'
+                        ELSE b.status
+                    END,
+                    closed_at = CASE
+                        WHEN b.status = 'd0' AND b.owner_sub IS NULL THEN now()
+                        ELSE b.closed_at
+                    END,
+                    history = b.history || jsonb_build_array(jsonb_build_object(
+                        'at', now(), 'by', CAST(:actor AS text), 'action', 'withdraw',
+                        'from_status', b.status,
+                        'to_status', CASE
+                            WHEN b.status = 'd0' AND b.owner_sub IS NULL THEN 'closed'
+                            ELSE b.status
+                        END,
+                        'note', '用户撤销反馈，待办随之断开引用'
+                    )),
+                    feedback_id = NULL,
+                    updated_at = now()
+                WHERE b.feedback_id = :feedback_id
+                RETURNING b.id
+                """
+            ),
+            {"feedback_id": feedback_id, "actor": actor},
+        )
+    ).all()
+    return len(rows)
+
+
 async def create_manual(
     session: AsyncSession,
     *,
