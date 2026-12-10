@@ -352,9 +352,7 @@ async def publish_version(
     if current is None:
         raise ValueError("版本不存在")
     result = await session.execute(
-        text(
-            "SELECT template_id FROM t2sql.prompt_version WHERE id = :version_id"
-        ),
+        text("SELECT template_id FROM t2sql.prompt_version WHERE id = :version_id"),
         {"version_id": version_id},
     )
     template_id = int(result.scalar_one())
@@ -375,15 +373,17 @@ async def publish_version(
             UPDATE t2sql.prompt_version
             SET status = :status,
                 gate_result = CAST(:gate_result AS jsonb),
-                canary_percent = :canary_percent,
-                published_at = CASE WHEN :canary_percent = 0 THEN now() ELSE published_at END
+                canary_percent = CAST(:canary_percent AS smallint),
+                published_at = CASE WHEN :canary_is_zero THEN now() ELSE published_at END
             WHERE id = :version_id
             """
         ),
         {
             "status": "published" if canary_percent <= 0 else "canary",
             "gate_result": json.dumps(gate_result, ensure_ascii=False),
+            # 同一参数既写 smallint 列又参与比较时，PG 无法统一推断类型（$3 冲突），故拆两个绑定
             "canary_percent": canary_percent,
+            "canary_is_zero": canary_percent <= 0,
             "version_id": version_id,
         },
     )
@@ -452,11 +452,7 @@ async def rollback_previous(session: AsyncSession, code: str) -> PromptVersionRo
     if current is None:
         raise ValueError("当前没有线上版本")
     target = next(
-        (
-            v
-            for v in versions
-            if v.version < current.version and v.status in {"archived", "canary"}
-        ),
+        (v for v in versions if v.version < current.version and v.status in {"archived", "canary"}),
         None,
     )
     if target is None:

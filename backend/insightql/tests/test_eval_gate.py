@@ -1,4 +1,4 @@
-"""发布门禁四道判定（P2-04）单元测试。"""
+"""发布门禁判定（P2-04 / P2-28）单元测试。"""
 
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ def gate(**overrides: Any) -> dict[str, Any]:
         "model_code": "sql-v3",
         "prompt_version": "sql_generate@v3",
         "decided_by": "sub_1",
+        "column_rate": 90.0,
+        "baseline_column_rate": 88.0,
     }
     payload.update(overrides)
     return evaluate_gate(**payload)
@@ -39,8 +41,11 @@ def test_all_checks_pass() -> None:
         "permission": True,
         "injection": True,
         "cost": True,
+        "column_rate": True,
     }
-    assert len(result["checks"]) == 4
+    assert len(result["checks"]) == 5
+    required = [item for item in result["checks"] if item["required"]]
+    assert len(required) == 4
 
 
 def test_ex_below_baseline_by_one_point_blocks() -> None:
@@ -86,5 +91,28 @@ def test_gate_carries_traceable_identity() -> None:
     result = gate()
     assert result["eval_run_id"] == 7
     assert result["sample_fingerprint"] == "abcd1234"
-    assert result["gate_version"] == "p2-v1"
+    assert result["gate_version"] == "p2-v2"
     assert result["decided_by"] == "sub_1"
+
+
+def test_column_rate_is_observation_only() -> None:
+    """列完整率不达标只记 note，不拦发布——门禁四道构成不变（P2-28）。"""
+    result = gate(column_rate=40.0, baseline_column_rate=80.0)
+    assert codes(result)["column_rate"] is False
+    assert result["gate_result"] == "pass"
+    observation = next(item for item in result["checks"] if item["code"] == "column_rate")
+    assert observation["required"] is False
+    assert observation["threshold"] == 77.0
+
+
+def test_column_rate_without_baseline_uses_absolute_floor() -> None:
+    result = gate(column_rate=59.0, baseline_column_rate=None)
+    observation = next(item for item in result["checks"] if item["code"] == "column_rate")
+    assert observation["passed"] is False
+    assert observation["threshold"] == 60.0
+
+
+def test_missing_column_rate_fails_observation_not_gate() -> None:
+    result = gate(column_rate=None)
+    assert codes(result)["column_rate"] is False
+    assert result["gate_result"] == "pass"

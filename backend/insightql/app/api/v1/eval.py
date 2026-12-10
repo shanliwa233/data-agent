@@ -74,6 +74,9 @@ class RunOut(BaseModel):
     passed: int
     ex_rate: float | None
     p95_ms: int | None
+    column_rate: float | None = None
+    shape_rate: float | None = None
+    table_alt: int = 0
     triggered_by: str
     error_message: str | None
     started_at: str
@@ -104,6 +107,7 @@ class GateCheckOut(BaseModel):
     code: str
     label: str
     passed: bool
+    required: bool = True
     actual: Any
     threshold: Any
     note: str = ""
@@ -136,6 +140,9 @@ class RunSummaryOut(BaseModel):
     passed: int
     ex_rate: float | None
     p95_ms: int | None
+    column_rate: float | None = None
+    shape_rate: float | None = None
+    table_alt: int = 0
     started_at: str
     finished_at: str | None
 
@@ -165,6 +172,9 @@ class CaseDetailOut(BaseModel):
     expected_rows: int | None
     actual_rows: int | None
     duration_ms: int | None
+    column_covered: bool | None = None
+    shape_ok: bool | None = None
+    table_alt: bool = False
 
 
 class EvalReportOut(BaseModel):
@@ -311,6 +321,8 @@ async def gate(
         model_code=run.model_code,
         prompt_version=run.prompt_version,
         decided_by=auth.sub,
+        column_rate=run.column_rate,
+        baseline_column_rate=baseline.column_rate if baseline else None,
     )
     if payload.prompt_version_id is not None:
         version = await prompt_repo.get_version(session, payload.prompt_version_id)

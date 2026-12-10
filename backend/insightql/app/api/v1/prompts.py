@@ -210,6 +210,8 @@ async def _gate_from_run(
         model_code=run.model_code,
         prompt_version=run.prompt_version,
         decided_by=operator,
+        column_rate=run.column_rate,
+        baseline_column_rate=baseline.column_rate if baseline else None,
     )
     await prompt_repo.set_gate_result(session, version_id, gate_result)
     await eval_repo.insert_audit_event(
@@ -230,7 +232,11 @@ async def _gate_from_run(
     )
     if gate_result["gate_result"] != "pass":
         await session.commit()
-        failed = [item["code"] for item in gate_result["checks"] if not item["passed"]]
+        failed = [
+            item["code"]
+            for item in gate_result["checks"]
+            if item.get("required", True) and not item["passed"]
+        ]
         raise ApiError(
             422,
             "INVALID_ARGUMENT",

@@ -72,10 +72,56 @@ def test_empty_result_is_empty() -> None:
     assert outcome.error_type == "empty"
 
 
-def test_wrong_table_is_table_miss() -> None:
+def test_alternative_table_with_same_rows_passes_and_is_flagged() -> None:
+    """值对得上就不算错：换更优的表只是标记，不判 table_miss（P2-28）。"""
     outcome = run_compare(pred_sql="SELECT sum(gmv) FROM dws_anchor_day")
+    assert outcome.passed
+    assert outcome.error_type == "none"
+    assert outcome.table_alt is True
+    assert "替代表" in outcome.detail
+
+
+def test_wrong_table_with_wrong_value_is_table_miss() -> None:
+    outcome = run_compare(
+        pred_sql="SELECT sum(gmv) FROM dws_anchor_day", actual_rows=[[88.0]]
+    )
     assert not outcome.passed
     assert outcome.error_type == "table_miss"
+    assert outcome.table_alt is True
+
+
+def test_missing_column_is_column_miss_and_not_covered() -> None:
+    """期望两列只给一列：单列能靠位置对齐蒙过，两列就不行了。"""
+    outcome = run_compare(
+        expected_columns=["gmv", "pay_order_cnt"],
+        gold_columns=["gmv", "pay_order_cnt"],
+        gold_rows=[[100.0, 3]],
+        actual_columns=["gmv"],
+        actual_rows=[[100.0]],
+    )
+    assert not outcome.passed
+    assert outcome.error_type == "column_miss"
+    assert outcome.column_covered is False
+    assert outcome.shape_ok is False
+
+
+def test_extra_helper_column_is_covered_but_shape_differs() -> None:
+    outcome = run_compare(actual_columns=["anchor_id", "gmv"], actual_rows=[[7, 100.0]])
+    assert outcome.passed
+    assert outcome.column_covered is True
+    assert outcome.shape_ok is False
+
+
+def test_shape_ok_when_columns_are_identical() -> None:
+    outcome = run_compare()
+    assert outcome.column_covered is True
+    assert outcome.shape_ok is True
+
+
+def test_pipeline_failure_leaves_shape_metrics_uncollected() -> None:
+    outcome = run_compare(pipeline_status="failed", pipeline_error="DB_TIMEOUT")
+    assert outcome.column_covered is None
+    assert outcome.shape_ok is None
 
 
 def test_pipeline_failure_is_pipeline() -> None:

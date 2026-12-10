@@ -766,6 +766,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/audit/reconcile/reports:
+    get:
+      tags:
+      - audit
+      summary: 对账报表：每日全量与巡检快照（差异非 0 的行 frozen=true）
+      operationId: reconcile_reports_api_v1_audit_reconcile_reports_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: 返回最近多少行
+          default: 14
+          title: Limit
+        description: 返回最近多少行
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReconcileReportOut'
+                title: Response Reconcile Reports Api V1 Audit Reconcile Reports Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/authz/batch-check:
     post:
       tags:
@@ -2050,6 +2084,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ModelHealthOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/observability/config:
+    get:
+      tags:
+      - observability
+      summary: 观测页配置与指标口径
+      operationId: observability_config_api_v1_observability_config_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityConfigOut'
+  /api/v1/observability/trace/{trace_id}:
+    get:
+      tags:
+      - observability
+      summary: 按 trace_id 取链路（代理 Tempo，避免前端跨域）
+      operationId: observability_trace_api_v1_observability_trace__trace_id__get
+      parameters:
+      - name: trace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Trace Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceOut'
         '422':
           description: Validation Error
           content:
@@ -5943,6 +6016,22 @@ components:
           - type: integer
           - type: 'null'
           title: P95 Ms
+        column_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Column Rate
+          default: null
+        shape_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Shape Rate
+          default: null
+        table_alt:
+          type: integer
+          title: Table Alt
+          default: 0
         triggered_by:
           type: string
           title: Triggered By
@@ -6072,6 +6161,22 @@ components:
           - type: integer
           - type: 'null'
           title: Duration Ms
+        column_covered:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Column Covered
+          default: null
+        shape_ok:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Shape Ok
+          default: null
+        table_alt:
+          type: boolean
+          title: Table Alt
+          default: false
       type: object
       required:
       - case_no
@@ -6166,6 +6271,10 @@ components:
         passed:
           type: boolean
           title: Passed
+        required:
+          type: boolean
+          title: Required
+          default: true
         actual:
           title: Actual
         threshold:
@@ -6315,6 +6424,22 @@ components:
           - type: integer
           - type: 'null'
           title: P95 Ms
+        column_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Column Rate
+          default: null
+        shape_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Shape Rate
+          default: null
+        table_alt:
+          type: integer
+          title: Table Alt
+          default: 0
         started_at:
           type: string
           title: Started At
@@ -7191,4 +7316,165 @@ components:
           title: Enabled
       type: object
       title: SubscriptionUpdate
+    MetricDoc:
+      properties:
+        name:
+          type: string
+          title: Name
+        type:
+          type: string
+          title: Type
+        labels:
+          type: string
+          title: Labels
+        meaning:
+          type: string
+          title: Meaning
+      type: object
+      required:
+      - name
+      - type
+      - labels
+      - meaning
+      title: MetricDoc
+    ObservabilityConfigOut:
+      properties:
+        grafana_url:
+          type: string
+          title: Grafana Url
+        langfuse_url:
+          type: string
+          title: Langfuse Url
+        loki_url:
+          type: string
+          title: Loki Url
+        tempo_url:
+          type: string
+          title: Tempo Url
+        dashboards:
+          additionalProperties:
+            type: string
+          type: object
+          title: Dashboards
+        audit_note:
+          type: string
+          title: Audit Note
+        metrics:
+          items:
+            $ref: '#/components/schemas/MetricDoc'
+          type: array
+          title: Metrics
+      type: object
+      required:
+      - grafana_url
+      - langfuse_url
+      - loki_url
+      - tempo_url
+      - dashboards
+      - audit_note
+      - metrics
+      title: ObservabilityConfigOut
+    ReconcileReportOut:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        scope:
+          type: string
+          title: Scope
+        total_diff:
+          type: integer
+          title: Total Diff
+        pending:
+          type: integer
+          title: Pending
+        lag_seconds:
+          type: number
+          title: Lag Seconds
+        frozen:
+          type: boolean
+          title: Frozen
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        detail:
+          additionalProperties: true
+          type: object
+          title: Detail
+      type: object
+      required:
+      - day
+      - scope
+      - total_diff
+      - pending
+      - lag_seconds
+      - frozen
+      - updated_at
+      - detail
+      title: ReconcileReportOut
+    SpanOut:
+      properties:
+        span_id:
+          type: string
+          title: Span Id
+        parent_span_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Span Id
+        name:
+          type: string
+          title: Name
+        start_ms:
+          type: number
+          title: Start Ms
+        duration_ms:
+          type: number
+          title: Duration Ms
+        status:
+          type: string
+          title: Status
+        attributes:
+          additionalProperties: true
+          type: object
+          title: Attributes
+      type: object
+      required:
+      - span_id
+      - parent_span_id
+      - name
+      - start_ms
+      - duration_ms
+      - status
+      - attributes
+      title: SpanOut
+    TraceOut:
+      properties:
+        trace_id:
+          type: string
+          title: Trace Id
+        root_service:
+          type: string
+          title: Root Service
+        span_count:
+          type: integer
+          title: Span Count
+        total_ms:
+          type: number
+          title: Total Ms
+        spans:
+          items:
+            $ref: '#/components/schemas/SpanOut'
+          type: array
+          title: Spans
+      type: object
+      required:
+      - trace_id
+      - root_service
+      - span_count
+      - total_ms
+      - spans
+      title: TraceOut
   tags: []

@@ -161,6 +161,11 @@ class EvalService:
     ) -> None:
         durations: list[int] = []
         passed = 0
+        covered = 0
+        covered_known = 0
+        shaped = 0
+        shaped_known = 0
+        table_alt = 0
         try:
             async with self._session_factory() as session:
                 datasource = await ds_repo.get_datasource(session, dataset.datasource_id)
@@ -174,6 +179,14 @@ class EvalService:
                 durations.append(duration_ms)
                 if outcome["passed"]:
                     passed += 1
+                if outcome["table_alt"]:
+                    table_alt += 1
+                if outcome["column_covered"] is not None:
+                    covered_known += 1
+                    covered += 1 if outcome["column_covered"] else 0
+                if outcome["shape_ok"] is not None:
+                    shaped_known += 1
+                    shaped += 1 if outcome["shape_ok"] else 0
                 async with self._session_factory() as session:
                     await eval_repo.insert_case_result(
                         session,
@@ -187,6 +200,9 @@ class EvalService:
                         actual_rows=outcome["actual_rows"],
                         duration_ms=duration_ms,
                         error_message=outcome["error_message"],
+                        column_covered=outcome["column_covered"],
+                        shape_ok=outcome["shape_ok"],
+                        table_alt=outcome["table_alt"],
                     )
                     await eval_repo.update_run_progress(session, run_id, passed=passed)
                     await session.commit()
@@ -198,6 +214,11 @@ class EvalService:
                     passed=passed,
                     total=len(cases),
                     p95_ms=_p95(durations),
+                    column_covered=covered,
+                    column_known=covered_known,
+                    shape_ok=shaped,
+                    shape_known=shaped_known,
+                    table_alt=table_alt,
                 )
                 await eval_repo.insert_audit_event(
                     session,
@@ -208,6 +229,13 @@ class EvalService:
                         "passed": passed,
                         "total": len(cases),
                         "ex_rate": round(passed * 100.0 / len(cases), 2),
+                        "column_rate": round(covered * 100.0 / covered_known, 2)
+                        if covered_known
+                        else None,
+                        "shape_rate": round(shaped * 100.0 / shaped_known, 2)
+                        if shaped_known
+                        else None,
+                        "table_alt": table_alt,
                         "occurred_at": datetime.now(UTC).isoformat(),
                     },
                 )
@@ -285,6 +313,9 @@ class EvalService:
                 "expected_rows": None,
                 "actual_rows": len(actual_rows),
                 "error_message": gold_error,
+                "column_covered": None,
+                "shape_ok": None,
+                "table_alt": False,
             }
 
         outcome = compare_result(
@@ -308,4 +339,7 @@ class EvalService:
             "expected_rows": len(gold_rows),
             "actual_rows": len(actual_rows),
             "error_message": outcome.detail,
+            "column_covered": outcome.column_covered,
+            "shape_ok": outcome.shape_ok,
+            "table_alt": outcome.table_alt,
         }

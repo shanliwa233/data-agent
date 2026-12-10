@@ -1,10 +1,18 @@
-"""评测比对与抽样：EX 口径、六类错误归因、固定冒烟样本（P2-02 / P2-03）。
+"""评测比对与抽样：EX 口径、六类错误归因、固定冒烟样本（P2-02 / P2-03 / P2-28）。
 
-EX 口径与 `docs/eval/README.md` 一致：
-- 列名归一后按 `expected_columns` 投影，行集合（多重集）逐值比较；
-- 数值容差 0.01（四舍五入到分），日期统一 ISO 文本，None 保持 None；
+EX 口径（v2，2026-12-10 拆分）与 `docs/eval/README.md` 一致：
+
+**EX 只判「数对不对」，不判「形态像不像」。**
+- 先比值：列名归一后按 `expected_columns` 投影，行集合（多重集）逐值比较；
+- 值一致即通过，即使模型用了**另一张更优的表**（如直接查 `ads_*` 排名表）——这类情况
+  记 `table_alt=True` 供诊断，不再判 `table_miss`。判错的前提是「值不对」；
 - 列名不一致但行集一致 → 通过并标 `column_mismatch`，不把别名差异当错答；
-- 行数不一致 / 值不一致 / 空结果分别归到 `wrong_filter` / `wrong_agg` / `empty`。
+- 行数不一致 / 值不一致 / 空结果分别归到 `wrong_filter` / `wrong_agg` / `empty`；
+- 表不重叠且值也不对 → `table_miss`；值对得上但列缺 → `column_miss`。
+
+除通过与否，另记两个形态指标（不进 EX，供「形态对不对」单独观察）：
+- `column_covered`：`expected_columns` 一个不缺（允许多带辅助列）——列完整率的分母口径；
+- `shape_ok`：实际列集合与期望列集合**完全相等**（不多不少，忽略顺序）——形态一致率。
 
 样本选择是**确定性**的：同一评测集、同一题号集合，任何时候都选出同一组题，
 禁止每次随机重抽（P2 计划 §3.5）。
@@ -44,6 +52,12 @@ class CompareOutcome:
     error_type: str
     column_mismatch: bool
     detail: str
+    #: 期望列一个不缺（允许多带辅助列）；流水线级失败时为 None（未采集）
+    column_covered: bool | None = None
+    #: 实际列集合与期望列集合完全相等（忽略顺序）；流水线级失败时为 None
+    shape_ok: bool | None = None
+    #: 值一致但用了另一张表（替代表），只作诊断，不影响 passed
+    table_alt: bool = False
 
 
 def _norm(value: Any) -> Any:
@@ -105,7 +119,11 @@ def compare_result(
     pipeline_status: str = "success",
     pipeline_error: str = "",
 ) -> CompareOutcome:
-    """把一次模型结果与 gold 结果比对，返回是否通过 + 错误类型。"""
+    """把一次模型结果与 gold 结果比对，返回是否通过 + 错误类型 + 形态标记。
+
+    判定顺序固定：**先比值，再归因**。表不重叠只作为归因线索与诊断标记，
+    不构成「判错」的理由——否则「用更优的表算对了值」会被算成错答（P2-28）。
+    """
     if pipeline_status != "success":
         if pipeline_status == "denied":
             return CompareOutcome(False, "pipeline", False, pipeline_error or "denied")
@@ -113,38 +131,53 @@ def compare_result(
 
     tables = _expected_tables(expected_tables) or sql_tables(gold_sql)
     pred_tables = sql_tables(pred_sql)
-    if tables and pred_tables and not (tables & pred_tables):
+    table_alt = bool(tables and pred_tables and not (tables & pred_tables))
+    table_note = (
+        f"表不匹配：期望 {sorted(tables)}，实际 {sorted(pred_tables)}" if table_alt else ""
+    )
+
+    target = [c for c in expected_columns if c] or gold_columns
+    target_keys = {c.lower() for c in target}
+    actual_keys = {c.lower() for c in actual_columns}
+    column_covered = bool(actual_keys) and target_keys <= actual_keys
+    shape_ok = bool(actual_keys) and actual_keys == target_keys
+    column_mismatch = [c.lower() for c in actual_columns] != [c.lower() for c in gold_columns]
+
+    def outcome(
+        passed: bool, error_type: str, detail: str, *, mism: bool = column_mismatch
+    ) -> CompareOutcome:
         return CompareOutcome(
-            False,
-            "table_miss",
-            False,
-            f"表不匹配：期望 {sorted(tables)}，实际 {sorted(pred_tables)}",
+            passed,
+            error_type,
+            mism,
+            detail,
+            column_covered=column_covered,
+            shape_ok=shape_ok,
+            table_alt=table_alt,
         )
 
     if not actual_rows and gold_rows:
-        return CompareOutcome(False, "empty", False, f"空结果，期望 {len(gold_rows)} 行")
+        return outcome(False, "empty", f"空结果，期望 {len(gold_rows)} 行")
 
-    target = [c for c in expected_columns if c] or gold_columns
     gold = _project(gold_rows, gold_columns, target)
     if gold is None:
         target = gold_columns
         gold = gold_rows
-    column_mismatch = [c.lower() for c in actual_columns] != [c.lower() for c in gold_columns]
 
     if len(actual_rows) != len(gold):
-        return CompareOutcome(
-            False,
-            "wrong_filter",
-            column_mismatch,
-            f"行数不一致：期望 {len(gold)}，实际 {len(actual_rows)}",
-        )
+        return outcome(False, "wrong_filter", f"行数不一致：期望 {len(gold)}，实际 {len(actual_rows)}")
 
     projected = _project(actual_rows, actual_columns, target)
     if projected is not None:
         if rows_counter(projected) == rows_counter(gold):
-            return CompareOutcome(True, "none", column_mismatch, "")
-        return CompareOutcome(
-            False, _value_error_type(pred_sql), column_mismatch, "行数一致但取值不一致"
+            return outcome(
+                True, "none", f"表不匹配但结果一致（替代表）| {table_note}" if table_alt else ""
+            )
+        # 值不一致时表不重叠才算归因线索：换个表算出来的数不对，就是表选错了
+        return outcome(
+            False,
+            "table_miss" if table_alt else _value_error_type(pred_sql),
+            "行数一致但取值不一致" + (f" | {table_note}" if table_note else ""),
         )
 
     # 模型常多带 id/名称等辅助列且别名不同：按列位置枚举同列数组合，找到一组对得上即算通过。
@@ -154,12 +187,12 @@ def compare_result(
                 [row[i] for i in idxs] for row in actual_rows if len(row) == len(actual_columns)
             ]
             if rows_counter(subset) == rows_counter(gold):
-                return CompareOutcome(True, "none", True, "列名不匹配但按列位置对齐")
-    return CompareOutcome(
-        False,
-        "column_miss",
-        True,
-        f"列不匹配：期望 {target}，实际 {actual_columns}",
+                return outcome(True, "none", "列名不匹配但按列位置对齐", mism=True)
+
+    if table_alt and not column_covered:
+        return outcome(False, "table_miss", table_note)
+    return outcome(
+        False, "column_miss", f"列不匹配：期望 {target}，实际 {actual_columns}"
     )
 
 

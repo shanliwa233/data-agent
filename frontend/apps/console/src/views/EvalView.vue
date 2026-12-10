@@ -40,6 +40,7 @@ const runColumns: TableColumn[] = [
   { key: "mode", label: "模式", width: "86px" },
   { key: "status", label: "状态", width: "92px" },
   { key: "ex_rate", label: "EX", align: "right", width: "90px" },
+  { key: "column_rate", label: "列完整", align: "right", width: "90px" },
   { key: "sample", label: "样本", width: "150px" },
   { key: "p95_ms", label: "P95", align: "right", width: "90px" },
   { key: "started_at", label: "开始时间" },
@@ -48,6 +49,7 @@ const runColumns: TableColumn[] = [
 const failureColumns: TableColumn[] = [
   { key: "case_no", label: "题号", width: "72px" },
   { key: "error_type", label: "错误类型", width: "118px" },
+  { key: "shape", label: "形态", width: "96px" },
   { key: "metric", label: "指标", width: "130px" },
   { key: "rows", label: "行数", width: "90px" },
   { key: "question", label: "问句" },
@@ -85,6 +87,18 @@ function deltaText(reportValue: EvalReport): string {
   if (delta === null || delta === undefined) return "无同指纹基线";
   const sign = delta >= 0 ? "+" : "";
   return `${sign}${delta.toFixed(2)} pt（基线 ${pct(reportValue.baseline?.ex_rate)}）`;
+}
+
+/** 形态标记：缺列 / 替代表 / 形态不同，三者在 P2-28 后都不再单独判错。 */
+function shapeTag(item: {
+  column_covered?: boolean | null;
+  shape_ok?: boolean | null;
+  table_alt?: boolean;
+}): string {
+  if (item.column_covered === false) return "缺列";
+  if (item.table_alt) return "替代表";
+  if (item.shape_ok === false) return "形态不同";
+  return "形态一致";
 }
 
 async function loadDatasets(): Promise<void> {
@@ -303,6 +317,9 @@ onUnmounted(() => {
                 {{ run.ex_rate === null ? "—" : `${run.ex_rate.toFixed(1)}%` }}
                 <span class="muted">({{ run.passed }}/{{ run.total }})</span>
               </td>
+              <td class="num">
+                {{ pct(run.column_rate) }}
+              </td>
               <td>
                 {{ run.sample_size }} 题
                 <code>{{ run.sample_fingerprint ?? "—" }}</code>
@@ -341,6 +358,11 @@ onUnmounted(() => {
             <span>P95</span>
             <strong>{{ report.run.p95_ms ?? "—" }} ms</strong>
             <small>{{ modeLabel(report.run.mode) }}</small>
+          </div>
+          <div>
+            <span>列完整率 / 形态一致率</span>
+            <strong>{{ pct(report.run.column_rate) }} / {{ pct(report.run.shape_rate) }}</strong>
+            <small>替代表 {{ report.run.table_alt }} 题（值对但换了表，不计错）</small>
           </div>
         </div>
 
@@ -401,6 +423,13 @@ onUnmounted(() => {
               <td>
                 <QStatusTag tone="danger">
                   {{ item.error_type }}
+                </QStatusTag>
+              </td>
+              <td>
+                <QStatusTag
+                  :tone="item.column_covered === false ? 'danger' : 'neutral'"
+                >
+                  {{ shapeTag(item) }}
                 </QStatusTag>
               </td>
               <td>{{ item.metric }}</td>
@@ -504,9 +533,12 @@ onUnmounted(() => {
             <li
               v-for="check in gateResult.checks"
               :key="check.code"
-              :class="{ failed: !check.passed }"
+              :class="{ failed: check.required !== false && !check.passed }"
             >
-              <span>{{ check.passed ? "✓" : "✗" }} {{ check.label }}</span>
+              <span>
+                {{ check.passed ? "✓" : "✗" }} {{ check.label }}
+                <em v-if="check.required === false">（观察项，不拦发布）</em>
+              </span>
               <code>实际 {{ check.actual }} / 阈值 {{ check.threshold }}</code>
               <small>{{ check.note }}</small>
             </li>

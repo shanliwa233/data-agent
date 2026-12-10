@@ -1567,6 +1567,15 @@ export interface components {
             actual_rows: number | null;
             /** Duration Ms */
             duration_ms: number | null;
+            /** Column Covered */
+            column_covered?: boolean | null;
+            /** Shape Ok */
+            shape_ok?: boolean | null;
+            /**
+             * Table Alt
+             * @default false
+             */
+            table_alt: boolean;
         };
         /** CaseOut */
         CaseOut: {
@@ -2066,6 +2075,11 @@ export interface components {
             label: string;
             /** Passed */
             passed: boolean;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
             /** Actual */
             actual: unknown;
             /** Threshold */
@@ -2992,6 +3006,15 @@ export interface components {
             ex_rate: number | null;
             /** P95 Ms */
             p95_ms: number | null;
+            /** Column Rate */
+            column_rate?: number | null;
+            /** Shape Rate */
+            shape_rate?: number | null;
+            /**
+             * Table Alt
+             * @default 0
+             */
+            table_alt: number;
             /** Triggered By */
             triggered_by: string;
             /** Error Message */
@@ -3064,6 +3087,15 @@ export interface components {
             ex_rate: number | null;
             /** P95 Ms */
             p95_ms: number | null;
+            /** Column Rate */
+            column_rate?: number | null;
+            /** Shape Rate */
+            shape_rate?: number | null;
+            /**
+             * Table Alt
+             * @default 0
+             */
+            table_alt: number;
             /** Started At */
             started_at: string;
             /** Finished At */

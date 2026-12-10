@@ -55,6 +55,12 @@ class EvalRunRow:
     passed: int
     ex_rate: float | None
     p95_ms: int | None
+    #: 列完整率：期望列一个不缺的题数占比（P2-28 新增，未采集批次为 NULL）
+    column_rate: float | None
+    #: 形态一致率：列集合与期望完全相等的题数占比
+    shape_rate: float | None
+    #: 值一致但换了表的题数（替代表），不进 EX，只作诊断
+    table_alt: int
     triggered_by: str
     error_message: str | None
     started_at: str
@@ -97,6 +103,11 @@ def _run_row(mapping: dict[str, Any]) -> EvalRunRow:
         passed=int(mapping.get("passed") or 0),
         ex_rate=float(mapping["ex_rate"]) if mapping.get("ex_rate") is not None else None,
         p95_ms=cast(int | None, mapping.get("p95_ms")),
+        column_rate=float(mapping["column_rate"])
+        if mapping.get("column_rate") is not None
+        else None,
+        shape_rate=float(mapping["shape_rate"]) if mapping.get("shape_rate") is not None else None,
+        table_alt=int(mapping.get("table_alt") or 0),
         triggered_by=str(mapping.get("triggered_by") or ""),
         error_message=cast(str | None, mapping.get("error_message")),
         started_at=_iso(mapping["started_at"]) or "",
@@ -284,16 +295,21 @@ async def insert_case_result(
     actual_rows: int | None,
     duration_ms: int,
     error_message: str,
+    column_covered: bool | None = None,
+    shape_ok: bool | None = None,
+    table_alt: bool = False,
 ) -> None:
     await session.execute(
         text(
             """
             INSERT INTO t2sql.eval_case_result (
                 run_id, case_id, passed, pred_sql, error_type, column_mismatch,
-                expected_rows, actual_rows, duration_ms, error_message
+                expected_rows, actual_rows, duration_ms, error_message,
+                column_covered, shape_ok, table_alt
             ) VALUES (
                 :run_id, :case_id, :passed, :pred_sql, :error_type, :column_mismatch,
-                :expected_rows, :actual_rows, :duration_ms, :error_message
+                :expected_rows, :actual_rows, :duration_ms, :error_message,
+                :column_covered, :shape_ok, :table_alt
             )
             """
         ),
@@ -308,6 +324,9 @@ async def insert_case_result(
             "actual_rows": actual_rows,
             "duration_ms": duration_ms,
             "error_message": error_message[:255],
+            "column_covered": column_covered,
+            "shape_ok": shape_ok,
+            "table_alt": table_alt,
         },
     )
 
@@ -331,14 +350,23 @@ async def finalize_run(
     p95_ms: int | None,
     status: str = "finished",
     error_message: str | None = None,
+    column_covered: int = 0,
+    column_known: int = 0,
+    shape_ok: int = 0,
+    shape_known: int = 0,
+    table_alt: int = 0,
 ) -> None:
     ex_rate = round(passed * 100.0 / total, 2) if total else None
+    column_rate = round(column_covered * 100.0 / column_known, 2) if column_known else None
+    shape_rate = round(shape_ok * 100.0 / shape_known, 2) if shape_known else None
     await session.execute(
         text(
             """
             UPDATE t2sql.eval_run
             SET status = :status, passed = :passed, ex_rate = :ex_rate,
-                p95_ms = :p95_ms, error_message = :error_message, finished_at = now()
+                p95_ms = :p95_ms, error_message = :error_message, finished_at = now(),
+                column_rate = :column_rate, shape_rate = :shape_rate,
+                table_alt = :table_alt
             WHERE id = :run_id
             """
         ),
@@ -349,6 +377,9 @@ async def finalize_run(
             "ex_rate": ex_rate,
             "p95_ms": p95_ms,
             "error_message": (error_message or "")[:255] or None,
+            "column_rate": column_rate,
+            "shape_rate": shape_rate,
+            "table_alt": table_alt,
         },
     )
 
@@ -403,6 +434,9 @@ def failure_row(item: dict[str, Any]) -> dict[str, Any]:
         "expected_rows": item["expected_rows"],
         "actual_rows": item["actual_rows"],
         "duration_ms": item["duration_ms"],
+        "column_covered": item.get("column_covered"),
+        "shape_ok": item.get("shape_ok"),
+        "table_alt": bool(item.get("table_alt")),
     }
 
 
@@ -420,6 +454,9 @@ def detail_row(item: dict[str, Any]) -> dict[str, Any]:
         "expected_rows": item["expected_rows"],
         "actual_rows": item["actual_rows"],
         "duration_ms": item["duration_ms"],
+        "column_covered": item.get("column_covered"),
+        "shape_ok": item.get("shape_ok"),
+        "table_alt": bool(item.get("table_alt")),
     }
 
 
@@ -441,6 +478,7 @@ async def report(session: AsyncSession, run_id: int) -> dict[str, Any] | None:
             """
             SELECT cr.case_id, cr.passed, cr.pred_sql, cr.error_type, cr.column_mismatch,
                    cr.expected_rows, cr.actual_rows, cr.duration_ms, cr.error_message,
+                   cr.column_covered, cr.shape_ok, cr.table_alt,
                    c.case_no, c.question, c.metric, c.tables, c.difficulty
             FROM t2sql.eval_case_result cr
             JOIN t2sql.eval_case c ON c.id = cr.case_id
@@ -491,6 +529,9 @@ async def report(session: AsyncSession, run_id: int) -> dict[str, Any] | None:
             "passed": run.passed,
             "ex_rate": run.ex_rate,
             "p95_ms": run.p95_ms,
+            "column_rate": run.column_rate,
+            "shape_rate": run.shape_rate,
+            "table_alt": run.table_alt,
             "started_at": run.started_at,
             "finished_at": run.finished_at,
         },

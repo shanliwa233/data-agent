@@ -66,6 +66,13 @@ MAX_TABLES: Final = 8
 #: 会被裁掉，模型只能在可见列里凑，于是 13/30 条错在 column_miss（见 W12 诊断）。
 MAX_COLUMNS_PER_TABLE: Final = 14
 MAX_COLUMNS: Final = 40
+#: 列级召回（P2-29）：每张表在「必带列」之外只留分数靠前的若干列，且必须过相对门槛。
+#: 之前是「只要分数 > 0 就留」，宽表能把预算吃满，一次三表 Join 塞进 40 列，
+#: 上下文变大 → prefill 变慢（P95 从 17.1s 涨到 20.3s）。必带列（指标口径列、维表名称列、
+#: Join 键、日期列）不受这两个阈值约束，因此不会把「答案需要的列」裁掉。
+COLUMN_TOP_PER_TABLE: Final = 6
+COLUMN_RELATIVE_FLOOR: Final = 0.35
+COLUMN_MIN_SCORE: Final = 0.02
 MAX_EXAMPLES: Final = 5
 MAX_METRICS: Final = 4
 MAX_VALUES: Final = 4
@@ -724,7 +731,16 @@ class RecallEngine:
             kept = [column for column in ranked if column_scores.get((name, column.name), 0) > 0]
             # Join 键与日期列是生成 SQL 的硬依赖，哪怕问题里没出现也要带上。
             must = [column for column in candidates if column.name in essential]
-            kept = must + [column for column in kept if column not in must]
+            optional = [column for column in kept if column not in must]
+            if optional:
+                top_score = column_scores.get((name, optional[0].name), 0.0)
+                floor = max(COLUMN_MIN_SCORE, top_score * COLUMN_RELATIVE_FLOOR)
+                optional = [
+                    column
+                    for column in optional
+                    if column_scores.get((name, column.name), 0.0) >= floor
+                ][:COLUMN_TOP_PER_TABLE]
+            kept = must + optional
             if len(kept) < 4:
                 # 关键词/向量都没命中也至少给主键与核心列，避免模型缺 Join 键
                 for column in candidates:
