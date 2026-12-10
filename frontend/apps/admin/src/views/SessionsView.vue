@@ -251,12 +251,13 @@ onMounted(() => {
 
 <style scoped>
 .hint {
-  margin: 0 0 var(--iq-space-3);
-  font-size: var(--iq-font-size-sm);
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .summary {
-  font-size: var(--iq-font-size-sm);
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -268,18 +269,20 @@ onMounted(() => {
 .ua {
   max-width: 240px;
   overflow: hidden;
+  color: var(--iq-color-text-muted);
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--iq-font-size-xs);
 }
 
 .pager {
   justify-content: flex-end;
-  margin-top: var(--iq-space-3);
+  margin-top: 11px;
 }
 
 .btn-danger {
-  border-color: var(--iq-color-danger, #dc2626);
-  color: var(--iq-color-danger, #dc2626);
+  border-color: var(--iq-color-danger-border);
+  color: var(--iq-color-danger);
 }
 </style>

@@ -275,46 +275,55 @@ onMounted(() => {
 
 <style scoped>
 .hint {
-  margin: 0 0 var(--iq-space-3);
-  font-size: var(--iq-font-size-sm);
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .summary {
-  font-size: var(--iq-font-size-sm);
+  font-size: 11px;
   font-weight: 400;
 }
 
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--iq-space-3);
-  margin-bottom: var(--iq-space-3);
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .kpi {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--iq-space-2);
-  padding: var(--iq-space-2) var(--iq-space-3);
+  gap: 6px;
+  padding: 10px 12px;
   border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-sm);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .kpi-label {
-  font-size: var(--iq-font-size-xs);
   color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
 
 .kpi strong {
-  font-size: var(--iq-font-size-lg);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kpi .muted {
+  font-size: 10.5px;
 }
 
 .kpi .ok {
-  color: var(--iq-color-success, #10b981);
+  color: var(--iq-color-success);
 }
 
 .kpi .bad {
-  color: var(--iq-color-danger, #dc2626);
+  color: var(--iq-color-danger);
 }
 
 .grow {
@@ -325,13 +334,21 @@ onMounted(() => {
 .ua {
   max-width: 240px;
   overflow: hidden;
+  color: var(--iq-color-text-muted);
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--iq-font-size-xs);
 }
 
 .pager {
   justify-content: flex-end;
-  margin-top: var(--iq-space-3);
+  margin-top: 11px;
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

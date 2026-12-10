@@ -318,12 +318,14 @@ onMounted(() => {
 
 <style scoped>
 .hint {
-  margin: 0 0 var(--iq-space-3);
-  font-size: var(--iq-font-size-sm);
+  margin: 0 0 10px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .summary {
-  font-size: var(--iq-font-size-sm);
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -332,31 +334,43 @@ onMounted(() => {
 }
 
 .block {
-  margin-bottom: var(--iq-space-3);
+  margin-bottom: 12px;
 }
 
 .field textarea {
-  padding: 6px 8px;
+  padding: 8px 9px;
   border: 1px solid var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-sm);
-  font: inherit;
+  border-radius: 7px;
+  background: #fff;
   color: var(--iq-color-text);
-  background: var(--iq-color-surface);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  outline: none;
   resize: vertical;
+}
+
+.field textarea:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
 .scope-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--iq-space-4);
-  margin-bottom: var(--iq-space-3);
+  gap: 16px;
+  margin-bottom: 12px;
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: var(--iq-space-1);
-  font-size: var(--iq-font-size-sm);
+  gap: 5px;
+  font-size: 11px;
+}
+
+.check input {
+  accent-color: var(--iq-color-primary);
 }
 
 .grow {

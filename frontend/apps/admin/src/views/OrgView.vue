@@ -132,8 +132,7 @@ onMounted(() => {
       组织架构
       <span
         class="muted"
-        style="font-size: 13px; font-weight: 400"
-      >
+        >
         共 {{ orgs.length }} 个节点，path 决定「含下级」的数据范围
       </span>
     </h2>
@@ -301,3 +300,21 @@ onMounted(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.card-title .muted {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sub-title {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+td .btn-link + .btn-link {
+  margin-left: 8px;
+}
+</style>

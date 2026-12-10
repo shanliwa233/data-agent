@@ -178,8 +178,7 @@ onMounted(() => {
         角色
         <span
           class="muted"
-          style="font-size: 13px; font-weight: 400"
-        >共 {{ roles.length }} 个</span>
+          >共 {{ roles.length }} 个</span>
       </h2>
 
       <table>
@@ -233,7 +232,7 @@ onMounted(() => {
         还没有角色
       </div>
 
-      <h3 style="margin: 24px 0 8px; font-size: 15px">
+      <h3 class="sub-title">
         新建角色
       </h3>
       <div class="toolbar">
@@ -342,7 +341,7 @@ onMounted(() => {
 
         <p
           class="muted"
-          style="font-size: 13px; margin: 8px 0"
+          style="font-size: 11.5px; margin: 8px 0"
         >
           {{ selected.code }} · 已勾选 {{ draft.permissions.length }} / {{ permissions.length }} 个权限点
         </p>
@@ -365,7 +364,7 @@ onMounted(() => {
           </label>
         </div>
 
-        <h3 style="margin: 16px 0 6px; font-size: 14px">
+        <h3 class="sub-title">
           可见菜单预览
         </h3>
         <p
@@ -417,3 +416,21 @@ onMounted(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.card-title .muted {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sub-title {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+td .btn-link + .btn-link {
+  margin-left: 8px;
+}
+</style>

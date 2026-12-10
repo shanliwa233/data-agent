@@ -203,8 +203,7 @@ onMounted(async () => {
       用户
       <span
         class="muted"
-        style="font-size: 13px; font-weight: 400"
-      >共 {{ total }} 人</span>
+        >共 {{ total }} 人</span>
     </h2>
 
     <div class="toolbar">
@@ -447,8 +446,7 @@ onMounted(async () => {
       角色授权：{{ editingRoles.display_name }}
       <span
         class="muted"
-        style="font-size: 13px; font-weight: 400"
-      >{{ editingRoles.username }}</span>
+        >{{ editingRoles.username }}</span>
     </h2>
     <p
       class="muted"
@@ -492,3 +490,21 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.card-title .muted {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sub-title {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+td .btn-link + .btn-link {
+  margin-left: 8px;
+}
+</style>
