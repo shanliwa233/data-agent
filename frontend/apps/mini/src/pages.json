@@ -1,0 +1,42 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": { "navigationBarTitleText": "InsightQL" }
+    },
+    {
+      "path": "pages/chat/index",
+      "style": { "navigationBarTitleText": "问数" }
+    },
+    {
+      "path": "pages/result/index",
+      "style": { "navigationBarTitleText": "结果" }
+    },
+    {
+      "path": "pages/boards/index",
+      "style": { "navigationBarTitleText": "看板" }
+    },
+    {
+      "path": "pages/me/index",
+      "style": { "navigationBarTitleText": "我的" }
+    }
+  ],
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#4f46e5",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页" },
+      { "pagePath": "pages/chat/index", "text": "问数" },
+      { "pagePath": "pages/boards/index", "text": "看板" },
+      { "pagePath": "pages/me/index", "text": "我的" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "InsightQL",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f4f6f8"
+  }
+}

@@ -1,5 +1,7 @@
 /**
- * 微信小程序工程占位（uni-app 3）：P1 只做问数、看结果、订阅；建模/权限/评测不上移动端。
- * W1 仅建立包边界，不接小程序构建链。
+ * 微信小程序范围常量（uni-app 3）。
+ *
+ * 五屏在 `pages.json`，这里只保留「小程序能做哪些事」的口径，供页面与文档引用：
+ * 问数、看结果、看板订阅；建模 / 权限 / 评测不上移动端。
  */
-export const MINI_SCOPE = ["ask", "result", "subscription"] as const;
+export const MINI_SCOPE = ["ask", "result", "dashboard", "subscription"] as const;

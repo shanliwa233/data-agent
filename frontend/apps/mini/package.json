@@ -3,5 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" }
+  "scripts": {
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:h5": "uni",
+    "build:h5": "uni build",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208002",
+    "@dcloudio/uni-components": "3.0.0-5030920261208002",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208002",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208002",
+    "@insightql/api": "workspace:*",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "typescript": "~5.7.3",
+    "vue-tsc": "^2.2.0"
+  }
 }

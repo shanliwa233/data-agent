@@ -1,0 +1,28 @@
+{
+  "name": "InsightQL 问数",
+  "appid": "",
+  "description": "InsightQL 小程序：一句话问数、结果卡、看板订阅",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "vueVersion": "3",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true,
+      "postcss": true
+    },
+    "usingComponents": true,
+    "permission": {
+      "scope.record": {
+        "desc": "用于语音提问"
+      }
+    }
+  },
+  "h5": {
+    "title": "InsightQL 问数",
+    "router": { "mode": "hash" }
+  }
+}
