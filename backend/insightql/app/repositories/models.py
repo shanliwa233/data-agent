@@ -1,4 +1,10 @@
-"""模型注册仓储：`model_config` 为线上真相，缺记录时用注册表默认值兜底。"""
+"""模型注册仓储：`.env` 是身份字段的唯一真相，`model_config` 是它的镜像。
+
+「身份字段」= provider / endpoint / model_name / capability / secret_ref，启动时由 `.env`
+单向同步进库；`weight` / `status` / `params` / `price_*` / `concurrency` / `timeout_ms`
+属于运营字段，仍由配置页维护，同步不碰。这样配置页显示的一定是正在服务的那个模型，
+不会再出现「页面写着 A、实际跑 B」。
+"""
 
 from __future__ import annotations
 
@@ -47,17 +53,15 @@ class ModelUsageRow:
 _STATUSES = frozenset({"active", "canary", "disabled"})
 
 
-async def ensure_model_seed(
+async def sync_model_config(
     session: AsyncSession, models: list[ModelConfig] | None = None
 ) -> None:
-    """幂等灌入主/轻量两条注册；参数与价格后续在模型配置页维护。"""
+    """按 `.env` 同步模型身份字段；运营字段（权重/状态/参数/价格）保持库内值。
+
+    缺记录时插入；已有记录只在身份字段真的变了才更新（避免每次启动刷 `updated_at`，
+    让「最近一次配置变更」这个信号失效）。
+    """
     for model in models or default_models():
-        exists = await session.execute(
-            text("SELECT 1 FROM t2sql.model_config WHERE code = :code"),
-            {"code": model.code},
-        )
-        if exists.first() is not None:
-            continue
         await session.execute(
             text(
                 """
@@ -68,6 +72,18 @@ async def ensure_model_seed(
                     :code, :provider, :endpoint, :model_name, :capability, CAST(:params AS jsonb),
                     8, :timeout_ms, :secret_ref, 'active', 100
                 )
+                ON CONFLICT (code) DO UPDATE
+                SET provider = EXCLUDED.provider,
+                    endpoint = EXCLUDED.endpoint,
+                    model_name = EXCLUDED.model_name,
+                    capability = EXCLUDED.capability,
+                    secret_ref = EXCLUDED.secret_ref,
+                    updated_at = now()
+                WHERE t2sql.model_config.provider IS DISTINCT FROM EXCLUDED.provider
+                   OR t2sql.model_config.endpoint IS DISTINCT FROM EXCLUDED.endpoint
+                   OR t2sql.model_config.model_name IS DISTINCT FROM EXCLUDED.model_name
+                   OR t2sql.model_config.capability IS DISTINCT FROM EXCLUDED.capability
+                   OR t2sql.model_config.secret_ref IS DISTINCT FROM EXCLUDED.secret_ref
                 """
             ),
             {

@@ -49,7 +49,7 @@ from app.core.metrics import (
 from app.core.middleware import AuthMiddleware, TraceMiddleware
 from app.core.security import JwtVerifier
 from app.core.telemetry import setup_logs, setup_telemetry
-from app.repositories.models import ensure_model_seed
+from app.repositories.models import sync_model_config
 from app.repositories.prompts import ensure_prompt_seed
 from app.repositories.semantic import DbSemanticStore
 from app.retrieval.embedding import build_embedder
@@ -92,10 +92,10 @@ async def _seed_defaults(
     semantic: SemanticService,
     store: DbSemanticStore,
 ) -> None:
-    """幂等灌入 6 个模板 v1、两条模型注册与 MDL v1；已有记录不覆盖。"""
+    """幂等灌入 6 个模板 v1、两条模型注册与 MDL v1；已有记录不覆盖身份字段以外的值。"""
     async with factory() as session:
         await ensure_prompt_seed(session, created_by="system")
-        await ensure_model_seed(session, models)
+        await sync_model_config(session, models)
         await session.commit()
     await ensure_semantic_seed(factory, semantic, store)
 

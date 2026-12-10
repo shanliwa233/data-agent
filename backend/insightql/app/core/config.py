@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     llm_provider: str = "qwen"
     #: 在线厂商 OpenAI 兼容端点根地址，末尾不带 /chat/completions；由 `.env` 注入。
     llm_base_url: str = ""
-    #: 主/轻量模型名；留空时用注册表内置兜底名。真实值可被 DB `model_config` 覆盖。
+    #: 主/轻量模型名；这里是唯一真相，启动时单向同步进 `model_config`（库不反向覆盖）。
     llm_primary_model: str = ""
     llm_lite_model: str = ""
     #: 为空只在本进程采集 span；配置后按 OTLP/HTTP 批量导出（docs/03 §8.3）
