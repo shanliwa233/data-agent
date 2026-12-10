@@ -1,0 +1,234 @@
+{
+  "mode": "live",
+  "total": 2,
+  "passed": 2,
+  "ex": 1.0,
+  "failures": [],
+  "cases": [
+    {
+      "case_id": "Q021",
+      "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+      "gold_sql": "SELECT p.product_name, d.gmv, d.pay_item_cnt FROM dws_product_day d JOIN dim_product p ON p.product_id = d.product_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.gmv DESC LIMIT 10",
+      "expected_columns": [
+        "product_name",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "极感手机通讯智能手机",
+          20519.49,
+          7
+        ],
+        [
+          "极感手机通讯智能手机",
+          14645.2,
+          4
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          11852.37,
+          4
+        ],
+        [
+          "青禾智能设备摄像头",
+          7911.53,
+          3
+        ],
+        [
+          "青禾智能设备摄像头",
+          7687.89,
+          3
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          5777.74,
+          3
+        ],
+        [
+          "织言内衣袜子",
+          5748.66,
+          7
+        ],
+        [
+          "有间女装连衣裙",
+          5247.18,
+          5
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          4164.0,
+          1
+        ],
+        [
+          "有间女装连衣裙",
+          3635.11,
+          3
+        ]
+      ],
+      "gold_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "model_rows": [
+        [
+          73,
+          "极感手机通讯智能手机",
+          "20519.49"
+        ],
+        [
+          79,
+          "极感手机通讯智能手机",
+          "14645.20"
+        ],
+        [
+          89,
+          "声谷影音娱乐蓝牙音箱",
+          "11852.37"
+        ],
+        [
+          90,
+          "青禾智能设备摄像头",
+          "7911.53"
+        ],
+        [
+          75,
+          "青禾智能设备摄像头",
+          "7687.89"
+        ],
+        [
+          83,
+          "声谷影音娱乐蓝牙音箱",
+          "5777.74"
+        ],
+        [
+          51,
+          "织言内衣袜子",
+          "5748.66"
+        ],
+        [
+          49,
+          "有间女装连衣裙",
+          "5247.18"
+        ],
+        [
+          86,
+          "声谷影音娱乐蓝牙音箱",
+          "4164.00"
+        ],
+        [
+          52,
+          "有间女装连衣裙",
+          "3635.11"
+        ]
+      ],
+      "model_columns": [
+        "product_id",
+        "product_name",
+        "gmv_paid"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 4547,
+      "error": ""
+    },
+    {
+      "case_id": "Q024",
+      "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+      "gold_sql": "SELECT room_id, hour_no, gmv, uv FROM dws_room_hour WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY gmv DESC LIMIT 5",
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          17,
+          20,
+          15245.47,
+          361
+        ],
+        [
+          20,
+          10,
+          7396.98,
+          621
+        ],
+        [
+          14,
+          19,
+          7201.57,
+          396
+        ],
+        [
+          1,
+          21,
+          6396.84,
+          142
+        ],
+        [
+          26,
+          21,
+          6293.19,
+          92
+        ]
+      ],
+      "gold_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "model_rows": [
+        [
+          17,
+          "山野集官方旗舰店直播间",
+          20,
+          "15245.47"
+        ],
+        [
+          20,
+          "白露的带货直播间",
+          10,
+          "7396.98"
+        ],
+        [
+          14,
+          "阿彬的带货直播间",
+          19,
+          "7201.57"
+        ],
+        [
+          1,
+          "花漾官方旗舰店直播间",
+          21,
+          "6396.84"
+        ],
+        [
+          26,
+          "可可的带货直播间",
+          21,
+          "6293.19"
+        ]
+      ],
+      "model_columns": [
+        "room_id",
+        "room_name",
+        "hour_no",
+        "gmv_paid"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 8726,
+      "error": ""
+    }
+  ]
+}

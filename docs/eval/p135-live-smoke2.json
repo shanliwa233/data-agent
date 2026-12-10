@@ -1,0 +1,929 @@
+{
+  "mode": "live",
+  "total": 10,
+  "passed": 0,
+  "ex": 0.0,
+  "failures": [
+    {
+      "case_id": "Q011",
+      "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+      "attribution": "value_mismatch",
+      "error": "",
+      "gold_rows": 10,
+      "model_rows": 10,
+      "gold_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "gmv_paid"
+      ]
+    },
+    {
+      "case_id": "Q012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['metric']",
+      "gold_rows": 5,
+      "model_rows": 0,
+      "gold_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "attribution": "pipeline:error",
+      "error": "UPSTREAM_UNAVAILABLE: 模型返回为空",
+      "gold_rows": 5,
+      "model_rows": 0,
+      "gold_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['metric']",
+      "gold_rows": 5,
+      "model_rows": 0,
+      "gold_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q015",
+      "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 5,
+      "model_rows": 0,
+      "gold_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q019",
+      "question": "昨天支付 GMV 最高的 10 个一级类目是哪些？",
+      "attribution": "pipeline:error",
+      "error": "UPSTREAM_UNAVAILABLE: 模型返回为空",
+      "gold_rows": 10,
+      "model_rows": 0,
+      "gold_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q021",
+      "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+      "attribution": "value_mismatch",
+      "error": "",
+      "gold_rows": 10,
+      "model_rows": 10,
+      "gold_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "model_columns": [
+        "product_id",
+        "product_name",
+        "gmv_paid"
+      ]
+    },
+    {
+      "case_id": "Q023",
+      "question": "昨天开播总时长和平均场次时长是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension', 'metric']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "total_live_minutes",
+        "session_cnt",
+        "avg_session_minutes"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q024",
+      "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+      "attribution": "value_mismatch",
+      "error": "",
+      "gold_rows": 5,
+      "model_rows": 5,
+      "gold_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "model_columns": [
+        "room_id",
+        "room_name",
+        "hour_no",
+        "gmv_paid"
+      ]
+    },
+    {
+      "case_id": "Q026",
+      "question": "昨天直播漏斗各层人数、进入率和支付转化率是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "model_columns": []
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "Q011",
+      "question": "昨天支付 GMV 最高的 10 位主播是谁？",
+      "gold_sql": "SELECT rank_no, anchor_name, gmv FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY rank_no LIMIT 10",
+      "expected_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          1,
+          "哈哈",
+          19298.84
+        ],
+        [
+          1,
+          "南风",
+          4320.57
+        ],
+        [
+          1,
+          "白露",
+          22030.73
+        ],
+        [
+          1,
+          "大鹏",
+          10898.0
+        ],
+        [
+          2,
+          "阿彬",
+          10431.13
+        ],
+        [
+          2,
+          "老周",
+          3969.66
+        ],
+        [
+          2,
+          "小满",
+          9869.53
+        ],
+        [
+          3,
+          "小鹿",
+          7291.31
+        ],
+        [
+          3,
+          "可可",
+          6293.19
+        ],
+        [
+          3,
+          "柚子",
+          2406.57
+        ]
+      ],
+      "gold_columns": [
+        "rank_no",
+        "anchor_name",
+        "gmv"
+      ],
+      "model_rows": [
+        [
+          20,
+          "白露",
+          "22030.73"
+        ],
+        [
+          17,
+          "哈哈",
+          "19298.84"
+        ],
+        [
+          7,
+          "大鹏",
+          "10898.00"
+        ],
+        [
+          14,
+          "阿彬",
+          "10431.13"
+        ],
+        [
+          15,
+          "小满",
+          "9869.53"
+        ],
+        [
+          1,
+          "小鹿",
+          "7291.31"
+        ],
+        [
+          6,
+          "可可",
+          "6293.19"
+        ],
+        [
+          11,
+          "南风",
+          "4320.57"
+        ],
+        [
+          4,
+          "老周",
+          "3969.66"
+        ],
+        [
+          2,
+          "阿蓝",
+          "3548.28"
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "gmv_paid"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "value_mismatch",
+      "column_mismatch": false,
+      "elapsed_ms": 5810,
+      "error": ""
+    },
+    {
+      "case_id": "Q012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "gold_sql": "SELECT anchor_name, gmv, uv, gpm FROM ads_anchor_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND gpm IS NOT NULL ORDER BY gpm DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "哈哈",
+          19298.84,
+          900,
+          21443.16
+        ],
+        [
+          "南风",
+          4320.57,
+          221,
+          19550.09
+        ],
+        [
+          "小鹿",
+          7291.31,
+          398,
+          18319.87
+        ],
+        [
+          "小满",
+          9869.53,
+          565,
+          17468.19
+        ],
+        [
+          "阿彬",
+          10431.13,
+          808,
+          12909.81
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2076,
+      "error": "clarify:['metric']"
+    },
+    {
+      "case_id": "Q013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_id, a.anchor_name, d.avg_price, d.gmv FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.avg_price IS NOT NULL ORDER BY d.avg_price DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          6,
+          "可可",
+          3146.6,
+          6293.19
+        ],
+        [
+          15,
+          "小满",
+          2467.38,
+          9869.53
+        ],
+        [
+          1,
+          "小鹿",
+          2430.44,
+          7291.31
+        ],
+        [
+          17,
+          "哈哈",
+          2412.36,
+          19298.84
+        ],
+        [
+          13,
+          "米粒",
+          2336.86,
+          2336.86
+        ]
+      ],
+      "gold_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "error",
+      "passed": false,
+      "attribution": "pipeline:error",
+      "column_mismatch": false,
+      "elapsed_ms": 16523,
+      "error": "UPSTREAM_UNAVAILABLE: 模型返回为空"
+    },
+    {
+      "case_id": "Q014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_name, d.session_cnt, d.live_minutes FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.session_cnt DESC, d.live_minutes DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "大鹏",
+          2,
+          390
+        ],
+        [
+          "白露",
+          2,
+          330
+        ],
+        [
+          "米粒",
+          2,
+          270
+        ],
+        [
+          "阿蓝",
+          2,
+          270
+        ],
+        [
+          "可可",
+          2,
+          270
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2078,
+      "error": "clarify:['metric']"
+    },
+    {
+      "case_id": "Q015",
+      "question": "昨天支付 GMV 最高的 5 个直播场次是哪些？",
+      "gold_sql": "SELECT s.session_id, r.room_name, a.anchor_name, s.gmv FROM dws_live_session_stat s JOIN dim_room r ON r.room_id = s.room_id JOIN dim_anchor a ON a.anchor_id = s.anchor_id WHERE s.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY s.gmv DESC LIMIT 5",
+      "expected_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          575,
+          "山野集官方旗舰店直播间",
+          "哈哈",
+          19298.84
+        ],
+        [
+          576,
+          "白露的带货直播间",
+          "白露",
+          12199.6
+        ],
+        [
+          572,
+          "阿彬的带货直播间",
+          "阿彬",
+          10431.13
+        ],
+        [
+          573,
+          "宅野官方旗舰店直播间",
+          "小满",
+          9869.53
+        ],
+        [
+          577,
+          "白露的带货直播间",
+          "白露",
+          9831.13
+        ]
+      ],
+      "gold_columns": [
+        "session_id",
+        "room_name",
+        "anchor_name",
+        "gmv"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2066,
+      "error": "clarify:['dimension']"
+    },
+    {
+      "case_id": "Q019",
+      "question": "昨天支付 GMV 最高的 10 个一级类目是哪些？",
+      "gold_sql": "SELECT rank_no, category_l1, category_l2, gmv FROM ads_category_rank_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY rank_no LIMIT 10",
+      "expected_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          1,
+          "数码",
+          "手机通讯",
+          44348.84
+        ],
+        [
+          2,
+          "数码",
+          "影音娱乐",
+          26627.53
+        ],
+        [
+          3,
+          "数码",
+          "智能设备",
+          24224.83
+        ],
+        [
+          4,
+          "服饰",
+          "女装",
+          15949.71
+        ],
+        [
+          5,
+          "服饰",
+          "男装",
+          8105.53
+        ],
+        [
+          6,
+          "服饰",
+          "内衣",
+          7330.14
+        ],
+        [
+          7,
+          "家居",
+          "厨房用品",
+          6918.88
+        ],
+        [
+          8,
+          "美妆",
+          "面部护肤",
+          4997.6
+        ],
+        [
+          9,
+          "美妆",
+          "香水",
+          4909.35
+        ],
+        [
+          10,
+          "美妆",
+          "彩妆",
+          3802.79
+        ]
+      ],
+      "gold_columns": [
+        "rank_no",
+        "category_l1",
+        "category_l2",
+        "gmv"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "error",
+      "passed": false,
+      "attribution": "pipeline:error",
+      "column_mismatch": false,
+      "elapsed_ms": 13343,
+      "error": "UPSTREAM_UNAVAILABLE: 模型返回为空"
+    },
+    {
+      "case_id": "Q021",
+      "question": "昨天支付 GMV 最高的 10 个商品是哪些？",
+      "gold_sql": "SELECT p.product_name, d.gmv, d.pay_item_cnt FROM dws_product_day d JOIN dim_product p ON p.product_id = d.product_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.gmv DESC LIMIT 10",
+      "expected_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "极感手机通讯智能手机",
+          20519.49,
+          7
+        ],
+        [
+          "极感手机通讯智能手机",
+          14645.2,
+          4
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          11852.37,
+          4
+        ],
+        [
+          "青禾智能设备摄像头",
+          7911.53,
+          3
+        ],
+        [
+          "青禾智能设备摄像头",
+          7687.89,
+          3
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          5777.74,
+          3
+        ],
+        [
+          "织言内衣袜子",
+          5748.66,
+          7
+        ],
+        [
+          "有间女装连衣裙",
+          5247.18,
+          5
+        ],
+        [
+          "声谷影音娱乐蓝牙音箱",
+          4164.0,
+          1
+        ],
+        [
+          "有间女装连衣裙",
+          3635.11,
+          3
+        ]
+      ],
+      "gold_columns": [
+        "product_name",
+        "gmv",
+        "pay_item_cnt"
+      ],
+      "model_rows": [
+        [
+          73,
+          "极感手机通讯智能手机",
+          "20519.49"
+        ],
+        [
+          79,
+          "极感手机通讯智能手机",
+          "14645.20"
+        ],
+        [
+          89,
+          "声谷影音娱乐蓝牙音箱",
+          "11852.37"
+        ],
+        [
+          90,
+          "青禾智能设备摄像头",
+          "7911.53"
+        ],
+        [
+          75,
+          "青禾智能设备摄像头",
+          "7687.89"
+        ],
+        [
+          83,
+          "声谷影音娱乐蓝牙音箱",
+          "5777.74"
+        ],
+        [
+          51,
+          "织言内衣袜子",
+          "5748.66"
+        ],
+        [
+          49,
+          "有间女装连衣裙",
+          "5247.18"
+        ],
+        [
+          86,
+          "声谷影音娱乐蓝牙音箱",
+          "4164.00"
+        ],
+        [
+          52,
+          "有间女装连衣裙",
+          "3635.11"
+        ]
+      ],
+      "model_columns": [
+        "product_id",
+        "product_name",
+        "gmv_paid"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "value_mismatch",
+      "column_mismatch": false,
+      "elapsed_ms": 5010,
+      "error": ""
+    },
+    {
+      "case_id": "Q023",
+      "question": "昨天开播总时长和平均场次时长是多少？",
+      "gold_sql": "SELECT SUM(live_minutes) AS total_live_minutes, SUM(session_cnt) AS session_cnt, ROUND(SUM(live_minutes) / NULLIF(SUM(session_cnt), 0), 2) AS avg_session_minutes FROM dws_anchor_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "total_live_minutes",
+        "session_cnt",
+        "avg_session_minutes"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          3540.0,
+          22.0,
+          160.91
+        ]
+      ],
+      "gold_columns": [
+        "total_live_minutes",
+        "session_cnt",
+        "avg_session_minutes"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2078,
+      "error": "clarify:['dimension', 'metric']"
+    },
+    {
+      "case_id": "Q024",
+      "question": "昨天支付 GMV 最高的 5 个直播间小时段是哪些？",
+      "gold_sql": "SELECT room_id, hour_no, gmv, uv FROM dws_room_hour WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY gmv DESC LIMIT 5",
+      "expected_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          17,
+          20,
+          15245.47,
+          361
+        ],
+        [
+          20,
+          10,
+          7396.98,
+          621
+        ],
+        [
+          14,
+          19,
+          7201.57,
+          396
+        ],
+        [
+          1,
+          21,
+          6396.84,
+          142
+        ],
+        [
+          26,
+          21,
+          6293.19,
+          92
+        ]
+      ],
+      "gold_columns": [
+        "room_id",
+        "hour_no",
+        "gmv",
+        "uv"
+      ],
+      "model_rows": [
+        [
+          17,
+          "山野集官方旗舰店直播间",
+          20,
+          "15245.47"
+        ],
+        [
+          20,
+          "白露的带货直播间",
+          10,
+          "7396.98"
+        ],
+        [
+          14,
+          "阿彬的带货直播间",
+          19,
+          "7201.57"
+        ],
+        [
+          1,
+          "花漾官方旗舰店直播间",
+          21,
+          "6396.84"
+        ],
+        [
+          26,
+          "可可的带货直播间",
+          21,
+          "6293.19"
+        ]
+      ],
+      "model_columns": [
+        "room_id",
+        "room_name",
+        "hour_no",
+        "gmv_paid"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "value_mismatch",
+      "column_mismatch": false,
+      "elapsed_ms": 5700,
+      "error": ""
+    },
+    {
+      "case_id": "Q026",
+      "question": "昨天直播漏斗各层人数、进入率和支付转化率是多少？",
+      "gold_sql": "SELECT exposure_uv, enter_uv, interact_uv, add_cart_uv, order_uv, pay_uv, enter_rate, pay_rate FROM dws_funnel_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          10037,
+          5071,
+          2664,
+          610,
+          103,
+          94,
+          0.51,
+          0.02
+        ]
+      ],
+      "gold_columns": [
+        "exposure_uv",
+        "enter_uv",
+        "interact_uv",
+        "add_cart_uv",
+        "order_uv",
+        "pay_uv",
+        "enter_rate",
+        "pay_rate"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2087,
+      "error": "clarify:['dimension']"
+    }
+  ]
+}

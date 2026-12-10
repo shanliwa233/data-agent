@@ -1,0 +1,130 @@
+{
+  "started_at": "2026-12-10T04:42:43.867581+00:00",
+  "checks": {
+    "ask": {
+      "ok": true,
+      "query_id": "3cd7cca9708444e0859341087ed2e2a7",
+      "status": "done",
+      "elapsed_ms": null,
+      "cache_hit": null,
+      "error": null
+    },
+    "tempo": {
+      "ok": true,
+      "trace_id": "3878a05a360d3c74ba904da38f17e559",
+      "spans": [
+        "t2sql.http",
+        "t2sql.authz",
+        "t2sql.schema_link",
+        "t2sql.prompt_render",
+        "t2sql.generate",
+        "t2sql.guard",
+        "t2sql.exec",
+        "t2sql.insight",
+        "t2sql.ask"
+      ],
+      "missing": []
+    },
+    "scrub": {
+      "ok": true,
+      "length": 64,
+      "sha256_hex": true,
+      "span": "t2sql.generate",
+      "tempo_content_leaks": []
+    },
+    "loki_service": {
+      "ok": true,
+      "streams": 46,
+      "lines": 50
+    },
+    "loki_trace": {
+      "ok": true,
+      "streams": 2,
+      "lines": 5
+    },
+    "langfuse": {
+      "ok": true,
+      "found": true,
+      "observations": 9,
+      "generations": 1,
+      "with_input": 1,
+      "with_output": 1,
+      "model": null,
+      "input_preview": "[{\"role\": \"user\", \"content\": \"你是直播电商数仓的 SQL 生成器，只输",
+      "usage": true
+    },
+    "prometheus": {
+      "ok": true,
+      "missing": [],
+      "metrics": {
+        "t2sql_ask_total": {
+          "series": 2,
+          "sample": "1"
+        },
+        "t2sql_ask_seconds_bucket": {
+          "series": 28,
+          "sample": "1"
+        },
+        "t2sql_pipeline_step_seconds_bucket": {
+          "series": 84,
+          "sample": "28"
+        },
+        "t2sql_sql_exec_seconds_bucket": {
+          "series": 12,
+          "sample": "27"
+        },
+        "t2sql_llm_tokens_total": {
+          "series": 4,
+          "sample": "25102"
+        },
+        "t2sql_authz_deny_total": {
+          "series": 1,
+          "sample": "1"
+        },
+        "t2sql_eval_ex_ratio": {
+          "series": 1,
+          "sample": "0.4"
+        },
+        "t2sql_audit_outbox_pending": {
+          "series": 1,
+          "sample": "1"
+        },
+        "t2sql_audit_relay_lag_seconds": {
+          "series": 1,
+          "sample": "22.754188"
+        },
+        "t2sql_audit_reconcile_diff": {
+          "series": 1,
+          "sample": "0"
+        }
+      }
+    },
+    "alerts": {
+      "ok": true,
+      "rules": [
+        {
+          "name": "T2sqlPipelineP95Slow",
+          "state": "inactive",
+          "health": "ok"
+        },
+        {
+          "name": "T2sqlAuthzDenySurge",
+          "state": "inactive",
+          "health": "ok"
+        },
+        {
+          "name": "T2sqlAuditRelayBacklog",
+          "state": "inactive",
+          "health": "ok"
+        },
+        {
+          "name": "T2sqlAuditReconcileDiff",
+          "state": "inactive",
+          "health": "ok"
+        }
+      ]
+    }
+  },
+  "trace_id": "3878a05a360d3c74ba904da38f17e559",
+  "finished_at": "2026-12-10T04:43:37.884556+00:00"
+}

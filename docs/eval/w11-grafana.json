@@ -1,0 +1,134 @@
+{
+  "checked_at": "2026-12-10T12:29:37+0800",
+  "ok": true,
+  "failures": [],
+  "dashboards": {
+    "t2sql-business": {
+      "panels": 6,
+      "queries": [
+        {
+          "panel": "提问量（5m 速率，按终态）",
+          "expr": "sum by (status) (rate(t2sql_ask_total[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "端到端 P95（目标 ≤ 4s）",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(t2sql_ask_seconds_bucket[5m])))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "成功率（近 1h）",
+          "expr": "sum(increase(t2sql_ask_total{status=\"success\"}[1h])) / clamp_min(sum(increase(t2sql_ask_total[1h])), 1)",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "Token 速率（按模型 / 方向）",
+          "expr": "sum by (model, direction) (rate(t2sql_llm_tokens_total[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 2
+        },
+        {
+          "panel": "评测 EX（按数据集，回写批次值）",
+          "expr": "t2sql_eval_ex_ratio",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "SQL 执行 P95（区分模型慢还是库慢）",
+          "expr": "histogram_quantile(0.95, sum by (le, datasource) (rate(t2sql_sql_exec_seconds_bucket[5m])))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        }
+      ]
+    },
+    "t2sql-pipeline": {
+      "panels": 5,
+      "queries": [
+        {
+          "panel": "7 步耗时热力图（step × 时间）",
+          "expr": "sum by (le, step) (rate(t2sql_pipeline_step_seconds_bucket[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 84
+        },
+        {
+          "panel": "各步 P95",
+          "expr": "histogram_quantile(0.95, sum by (le, step) (rate(t2sql_pipeline_step_seconds_bucket[5m])))",
+          "status": 200,
+          "ok": true,
+          "frames": 7
+        },
+        {
+          "panel": "各步调用速率（步间落差＝提前失败）",
+          "expr": "sum by (step) (rate(t2sql_pipeline_step_seconds_count[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 7
+        },
+        {
+          "panel": "服务图（Tempo metrics-generator）",
+          "expr": "sum by (client, server) (rate(traces_service_graph_request_total[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        }
+      ]
+    },
+    "t2sql-security": {
+      "panels": 7,
+      "queries": [
+        {
+          "panel": "越权拒绝（按原因，5m 增量）",
+          "expr": "sum by (reason) (increase(t2sql_authz_deny_total[5m]))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "越权拒绝 24h 总量",
+          "expr": "sum(increase(t2sql_authz_deny_total[24h]))",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "审计 outbox 积压（告警线 5000）",
+          "expr": "t2sql_audit_outbox_pending",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "审计 relay 延迟（告警线 300s）",
+          "expr": "t2sql_audit_relay_lag_seconds",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "每日对账差异（非 0 即 P1）",
+          "expr": "t2sql_audit_reconcile_diff",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        },
+        {
+          "panel": "当前告警（Prometheus ALERTS）",
+          "expr": "ALERTS{alertstate=\"firing\"}",
+          "status": 200,
+          "ok": true,
+          "frames": 1
+        }
+      ]
+    }
+  }
+}

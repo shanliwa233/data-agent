@@ -1,0 +1,96 @@
+{
+  "mode": "live",
+  "total": 1,
+  "passed": 1,
+  "ex": 1.0,
+  "failures": [],
+  "cases": [
+    {
+      "case_id": "Q032",
+      "question": "昨天人均支付金额（GMV/支付人数）最高的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_name, d.gmv, d.pay_user_cnt, ROUND(d.gmv / NULLIF(d.pay_user_cnt, 0), 2) AS arpu FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.pay_user_cnt > 0 ORDER BY arpu DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "arpu"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "可可",
+          6293.19,
+          2,
+          3146.6
+        ],
+        [
+          "小满",
+          9869.53,
+          4,
+          2467.38
+        ],
+        [
+          "小鹿",
+          7291.31,
+          3,
+          2430.44
+        ],
+        [
+          "哈哈",
+          19298.84,
+          8,
+          2412.36
+        ],
+        [
+          "米粒",
+          2336.86,
+          1,
+          2336.86
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "gmv",
+        "pay_user_cnt",
+        "arpu"
+      ],
+      "model_rows": [
+        [
+          6,
+          "可可",
+          "3146.595000"
+        ],
+        [
+          15,
+          "小满",
+          "2467.382500"
+        ],
+        [
+          1,
+          "小鹿",
+          "2430.436667"
+        ],
+        [
+          17,
+          "哈哈",
+          "2412.355000"
+        ],
+        [
+          13,
+          "米粒",
+          "2336.860000"
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_paid_amount"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 8376,
+      "error": ""
+    }
+  ]
+}

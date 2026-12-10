@@ -1,0 +1,488 @@
+{
+  "mode": "live",
+  "total": 6,
+  "passed": 3,
+  "ex": 0.5,
+  "failures": [
+    {
+      "case_id": "Q012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "attribution": "column_count",
+      "error": "",
+      "gold_rows": 5,
+      "model_rows": 5,
+      "gold_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "gpm"
+      ]
+    },
+    {
+      "case_id": "Q014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "attribution": "column_count",
+      "error": "",
+      "gold_rows": 5,
+      "model_rows": 5,
+      "gold_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "session_cnt"
+      ]
+    },
+    {
+      "case_id": "Q035",
+      "question": "昨天峰值同时在线最高的 5 位主播是谁？",
+      "attribution": "column_count",
+      "error": "",
+      "gold_rows": 5,
+      "model_rows": 5,
+      "gold_columns": [
+        "anchor_name",
+        "peak_online",
+        "uv",
+        "gmv"
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "peak_online"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "Q001",
+      "question": "昨天全站支付 GMV、支付订单数和支付人数是多少？",
+      "gold_sql": "SELECT SUM(gmv) AS gmv, SUM(pay_order_cnt) AS pay_order_cnt, SUM(pay_user_cnt) AS pay_user_cnt FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          156376.29,
+          94.0,
+          94.0
+        ]
+      ],
+      "gold_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "model_rows": [
+        [
+          "156376.29",
+          "94",
+          "94"
+        ]
+      ],
+      "model_columns": [
+        "gmv_paid",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 6665,
+      "error": ""
+    },
+    {
+      "case_id": "Q005",
+      "question": "昨天全站进入直播间的总 UV 是多少？",
+      "gold_sql": "SELECT enter_uv FROM dws_funnel_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "enter_uv"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          5071
+        ]
+      ],
+      "gold_columns": [
+        "enter_uv"
+      ],
+      "model_rows": [
+        [
+          "5071"
+        ]
+      ],
+      "model_columns": [
+        "uv_enter"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 24599,
+      "error": ""
+    },
+    {
+      "case_id": "Q012",
+      "question": "昨天 GPM 最高的 5 位主播是谁？",
+      "gold_sql": "SELECT d.anchor_name, SUM(a.gmv) AS gmv, SUM(a.uv) AS uv, ROUND(SUM(a.gmv) / NULLIF(SUM(a.uv), 0) * 1000, 2) AS gpm FROM dws_anchor_day a JOIN dim_anchor d ON a.anchor_id = d.anchor_id WHERE a.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) GROUP BY d.anchor_id, d.anchor_name HAVING gpm IS NOT NULL ORDER BY gpm DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "哈哈",
+          19298.84,
+          900.0,
+          21443.16
+        ],
+        [
+          "南风",
+          4320.57,
+          221.0,
+          19550.09
+        ],
+        [
+          "小鹿",
+          7291.31,
+          398.0,
+          18319.87
+        ],
+        [
+          "小满",
+          9869.53,
+          565.0,
+          17468.19
+        ],
+        [
+          "阿彬",
+          10431.13,
+          808.0,
+          12909.81
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "gmv",
+        "uv",
+        "gpm"
+      ],
+      "model_rows": [
+        [
+          17,
+          "哈哈",
+          "21443.16"
+        ],
+        [
+          11,
+          "南风",
+          "19550.09"
+        ],
+        [
+          1,
+          "小鹿",
+          "18319.87"
+        ],
+        [
+          15,
+          "小满",
+          "17468.19"
+        ],
+        [
+          14,
+          "阿彬",
+          "12909.81"
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "gpm"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "column_count",
+      "column_mismatch": true,
+      "elapsed_ms": 7855,
+      "error": ""
+    },
+    {
+      "case_id": "Q013",
+      "question": "昨天客单价最高的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_id, a.anchor_name, d.avg_price, d.gmv FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.avg_price IS NOT NULL ORDER BY d.avg_price DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          6,
+          "可可",
+          3146.6,
+          6293.19
+        ],
+        [
+          15,
+          "小满",
+          2467.38,
+          9869.53
+        ],
+        [
+          1,
+          "小鹿",
+          2430.44,
+          7291.31
+        ],
+        [
+          17,
+          "哈哈",
+          2412.36,
+          19298.84
+        ],
+        [
+          13,
+          "米粒",
+          2336.86,
+          2336.86
+        ]
+      ],
+      "gold_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price",
+        "gmv"
+      ],
+      "model_rows": [
+        [
+          6,
+          "可可",
+          "3146.60"
+        ],
+        [
+          15,
+          "小满",
+          "2467.38"
+        ],
+        [
+          1,
+          "小鹿",
+          "2430.44"
+        ],
+        [
+          17,
+          "哈哈",
+          "2412.36"
+        ],
+        [
+          13,
+          "米粒",
+          "2336.86"
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "avg_price"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 6911,
+      "error": ""
+    },
+    {
+      "case_id": "Q014",
+      "question": "昨天开播场次最多的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_name, d.session_cnt, d.live_minutes FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) ORDER BY d.session_cnt DESC, d.live_minutes DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "大鹏",
+          2,
+          390
+        ],
+        [
+          "白露",
+          2,
+          330
+        ],
+        [
+          "米粒",
+          2,
+          270
+        ],
+        [
+          "阿蓝",
+          2,
+          270
+        ],
+        [
+          "可可",
+          2,
+          270
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "session_cnt",
+        "live_minutes"
+      ],
+      "model_rows": [
+        [
+          2,
+          "阿蓝",
+          2
+        ],
+        [
+          20,
+          "白露",
+          2
+        ],
+        [
+          13,
+          "米粒",
+          2
+        ],
+        [
+          7,
+          "大鹏",
+          2
+        ],
+        [
+          6,
+          "可可",
+          2
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "session_cnt"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "column_count",
+      "column_mismatch": true,
+      "elapsed_ms": 7065,
+      "error": ""
+    },
+    {
+      "case_id": "Q035",
+      "question": "昨天峰值同时在线最高的 5 位主播是谁？",
+      "gold_sql": "SELECT a.anchor_name, d.peak_online, d.uv, d.gmv FROM dws_anchor_day d JOIN dim_anchor a ON a.anchor_id = d.anchor_id WHERE d.dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) AND d.peak_online IS NOT NULL ORDER BY d.peak_online DESC LIMIT 5",
+      "expected_columns": [
+        "anchor_name",
+        "peak_online",
+        "uv",
+        "gmv"
+      ],
+      "difficulty": "2",
+      "gold_rows": [
+        [
+          "大鹏",
+          282,
+          1715,
+          10898.0
+        ],
+        [
+          "白露",
+          264,
+          1800,
+          22030.73
+        ],
+        [
+          "阿彬",
+          242,
+          808,
+          10431.13
+        ],
+        [
+          "哈哈",
+          233,
+          900,
+          19298.84
+        ],
+        [
+          "老周",
+          172,
+          501,
+          3969.66
+        ]
+      ],
+      "gold_columns": [
+        "anchor_name",
+        "peak_online",
+        "uv",
+        "gmv"
+      ],
+      "model_rows": [
+        [
+          7,
+          "大鹏",
+          282
+        ],
+        [
+          20,
+          "白露",
+          264
+        ],
+        [
+          14,
+          "阿彬",
+          242
+        ],
+        [
+          17,
+          "哈哈",
+          233
+        ],
+        [
+          4,
+          "老周",
+          172
+        ]
+      ],
+      "model_columns": [
+        "anchor_id",
+        "anchor_name",
+        "peak_online"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": false,
+      "attribution": "column_count",
+      "column_mismatch": true,
+      "elapsed_ms": 8110,
+      "error": ""
+    }
+  ]
+}

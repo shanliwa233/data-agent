@@ -1,0 +1,226 @@
+{
+  "mode": "live",
+  "total": 5,
+  "passed": 1,
+  "ex": 0.2,
+  "failures": [
+    {
+      "case_id": "Q001",
+      "question": "昨天全站支付 GMV、支付订单数和支付人数是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q002",
+      "question": "昨天全站客单价是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q003",
+      "question": "昨天全站退款金额和退款率是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "model_columns": []
+    },
+    {
+      "case_id": "Q004",
+      "question": "昨天全站直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "attribution": "pipeline:clarify",
+      "error": "clarify:['dimension']",
+      "gold_rows": 1,
+      "model_rows": 0,
+      "gold_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "model_columns": []
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "Q001",
+      "question": "昨天全站支付 GMV、支付订单数和支付人数是多少？",
+      "gold_sql": "SELECT SUM(gmv) AS gmv, SUM(pay_order_cnt) AS pay_order_cnt, SUM(pay_user_cnt) AS pay_user_cnt FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          156376.29,
+          94.0,
+          94.0
+        ]
+      ],
+      "gold_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "pay_user_cnt"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2226,
+      "error": "clarify:['dimension']"
+    },
+    {
+      "case_id": "Q002",
+      "question": "昨天全站客单价是多少？",
+      "gold_sql": "SELECT SUM(gmv) AS gmv, SUM(pay_order_cnt) AS pay_order_cnt, ROUND(SUM(gmv) / NULLIF(SUM(pay_order_cnt), 0), 2) AS avg_order_value FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          156376.29,
+          94.0,
+          1663.58
+        ]
+      ],
+      "gold_columns": [
+        "gmv",
+        "pay_order_cnt",
+        "avg_order_value"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2055,
+      "error": "clarify:['dimension']"
+    },
+    {
+      "case_id": "Q003",
+      "question": "昨天全站退款金额和退款率是多少？",
+      "gold_sql": "SELECT SUM(refund_amount) AS refund_amount, ROUND(SUM(refund_amount) / NULLIF(SUM(gmv), 0), 4) AS refund_rate, SUM(gmv) AS gmv FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          22280.03,
+          0.14,
+          156376.29
+        ]
+      ],
+      "gold_columns": [
+        "refund_amount",
+        "refund_rate",
+        "gmv"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2081,
+      "error": "clarify:['dimension']"
+    },
+    {
+      "case_id": "Q004",
+      "question": "昨天全站直播 GMV、非直播 GMV 和直播 GMV 占比是多少？",
+      "gold_sql": "SELECT SUM(live_gmv) AS live_gmv, SUM(shelf_gmv) AS shelf_gmv, ROUND(SUM(live_gmv) / NULLIF(SUM(gmv), 0), 4) AS live_gmv_ratio FROM ads_gmv_overview_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          110584.04,
+          45792.25,
+          0.71
+        ]
+      ],
+      "gold_columns": [
+        "live_gmv",
+        "shelf_gmv",
+        "live_gmv_ratio"
+      ],
+      "model_rows": [],
+      "model_columns": [],
+      "model_sql": "",
+      "status": "clarify",
+      "passed": false,
+      "attribution": "pipeline:clarify",
+      "column_mismatch": false,
+      "elapsed_ms": 2082,
+      "error": "clarify:['dimension']"
+    },
+    {
+      "case_id": "Q005",
+      "question": "昨天全站进入直播间的总 UV 是多少？",
+      "gold_sql": "SELECT enter_uv FROM dws_funnel_day WHERE dt = DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY) LIMIT 100",
+      "expected_columns": [
+        "enter_uv"
+      ],
+      "difficulty": "1",
+      "gold_rows": [
+        [
+          5071
+        ]
+      ],
+      "gold_columns": [
+        "enter_uv"
+      ],
+      "model_rows": [
+        [
+          5071
+        ]
+      ],
+      "model_columns": [
+        "uv_enter"
+      ],
+      "model_sql": "",
+      "status": "done",
+      "passed": true,
+      "attribution": "",
+      "column_mismatch": true,
+      "elapsed_ms": 15609,
+      "error": ""
+    }
+  ]
+}
