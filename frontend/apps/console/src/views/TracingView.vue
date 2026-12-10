@@ -6,6 +6,8 @@ import { observabilityConfig, observabilityTrace } from "@insightql/api";
 import type { ObservabilityConfig, TraceDetail } from "@insightql/api";
 import { QEmptyState } from "@insightql/ui";
 
+import { lokiExploreUrl, tempoExploreUrl } from "../utils/grafana";
+
 const route = useRoute();
 const traceId = ref<string>(String(route.query.trace_id ?? route.query.query_id ?? ""));
 const detail = ref<TraceDetail | null>(null);
@@ -57,8 +59,13 @@ async function load(): Promise<void> {
 
 function lokiUrl(): string {
   if (!config.value) return "";
-  const query = `{service_name="insightql"} | trace_id="${traceId.value.trim()}"`;
-  return `${config.value.loki_url}/graph?query=${encodeURIComponent(query)}`;
+  // Loki 没有自带页面，只能经 Grafana Explore 打开（旧写法 pointer 到 :13101/graph，命中 404）
+  return lokiExploreUrl(config.value.grafana_url, traceId.value);
+}
+
+function tempoUrl(): string {
+  if (!config.value) return "";
+  return tempoExploreUrl(config.value.grafana_url, traceId.value);
 }
 
 function langfuseUrl(): string {
@@ -80,6 +87,15 @@ function langfuseUrl(): string {
         rel="noreferrer"
       >
         同一 trace 的日志
+      </a>
+      <a
+        v-if="detail && config"
+        class="btn sm"
+        :href="tempoUrl()"
+        target="_blank"
+        rel="noreferrer"
+      >
+        在 Grafana 打开这条链路
       </a>
       <a
         v-if="detail && config"

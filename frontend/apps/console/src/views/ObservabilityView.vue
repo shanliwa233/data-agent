@@ -6,6 +6,7 @@ import type { ObservabilityConfig, ReconcileReport } from "@insightql/api";
 import { QEmptyState, QErrorState, QStatusTag } from "@insightql/ui";
 
 import { formatDateTime } from "../utils/format";
+import { lokiExploreUrl, tempoExploreUrl } from "../utils/grafana";
 
 const config = ref<ObservabilityConfig | null>(null);
 const reports = ref<ReconcileReport[]>([]);
@@ -22,6 +23,10 @@ const boards = computed(() => {
 });
 
 const frozen = computed(() => reports.value.filter((item) => item.frozen));
+
+/** 日志与链路都不在 Loki/Tempo 自带页面里，入口统一走 Grafana Explore 深链。 */
+const lokiUrl = computed(() => (config.value ? lokiExploreUrl(config.value.grafana_url) : ""));
+const tempoUrl = computed(() => (config.value ? tempoExploreUrl(config.value.grafana_url) : ""));
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -101,23 +106,23 @@ onMounted(load);
         </a>
         <a
           class="board"
-          :href="config.loki_url"
+          :href="lokiUrl"
           target="_blank"
           rel="noreferrer"
         >
           <span class="board__title">日志</span>
-          <span class="board__desc">按 trace_id 精确捞同一次问数</span>
-          <span class="board__src">Loki</span>
+          <span class="board__desc">按 trace_id 精确捞同一次问数（存储 API 在 :13101，无页面）</span>
+          <span class="board__src">Grafana Explore · Loki</span>
         </a>
         <a
           class="board"
-          :href="config.tempo_url"
+          :href="tempoUrl"
           target="_blank"
           rel="noreferrer"
         >
           <span class="board__title">链路存储</span>
-          <span class="board__desc">span 树与耗时，30 天</span>
-          <span class="board__src">Tempo</span>
+          <span class="board__desc">span 树与耗时，30 天（存储 API 在 :3201，无页面）</span>
+          <span class="board__src">Grafana Explore · Tempo</span>
         </a>
       </div>
 
