@@ -23,32 +23,33 @@ onMounted(async () => {
 
 <template>
   <main class="forbidden">
+    <div class="forbidden__icon">!</div>
     <h1>没有访问权限</h1>
-    <p class="subtitle">
+    <p class="forbidden__sub">
       当前账号未被授予该页面所需的权限点，页面不会渲染任何内容。
     </p>
     <p
       v-if="missing"
-      class="code"
+      class="forbidden__code"
     >
       <QStatusTag
         tone="danger"
         :label="missing"
       />
     </p>
-    <p class="hint">
+    <p class="forbidden__hint">
       权限点由认证中心统一管理，平台不存储角色。请联系管理员在 UniAuth 中为你的角色授予该权限，
       授权后本页最多 60 秒内自动生效。
     </p>
-    <div class="actions">
+    <div class="forbidden__actions">
       <RouterLink
-        class="btn"
+        class="btn pri"
         to="/dashboard"
       >
         回到工作台
       </RouterLink>
       <a
-        class="btn btn--ghost"
+        class="btn"
         href="/"
         @click.prevent="router.back()"
       >返回上一页</a>
@@ -58,55 +59,65 @@ onMounted(async () => {
 
 <style scoped>
 .forbidden {
-  max-width: 560px;
+  max-width: 520px;
   margin: 12vh auto 0;
-  padding: var(--iq-space-6);
+  padding: 26px 28px;
   border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-md);
+  border-radius: var(--iq-radius-lg);
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
+  text-align: center;
+}
+
+.forbidden__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 14px;
+  border: 1px solid #fecaca;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: var(--iq-color-danger);
+  font-size: 18px;
+  font-weight: 600;
+  place-items: center;
 }
 
 h1 {
-  margin: 0 0 var(--iq-space-2);
-  font-size: var(--iq-font-size-xl);
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
 }
 
-.subtitle {
-  margin: 0 0 var(--iq-space-3);
+.forbidden__sub {
+  margin: 0;
   color: var(--iq-color-text-muted);
-}
-
-.code {
-  margin: 0 0 var(--iq-space-3);
-}
-
-.hint {
-  margin: 0 0 var(--iq-space-5);
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
+  font-size: 12px;
   line-height: 1.7;
 }
 
-.actions {
-  display: flex;
-  gap: var(--iq-space-3);
+.forbidden__code {
+  margin: 12px 0 0;
 }
 
-.btn {
-  display: inline-block;
-  border: 1px solid transparent;
+.forbidden__hint {
+  margin: 14px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--iq-color-border-soft);
   border-radius: var(--iq-radius-sm);
-  padding: 9px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  text-decoration: none;
+  background: #fbfcfd;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
+  line-height: 1.75;
+  text-align: left;
 }
 
-.btn--ghost {
-  background: transparent;
-  border-color: var(--iq-color-border-strong);
-  color: var(--iq-color-text);
+.forbidden__actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.forbidden__actions a {
+  text-decoration: none;
 }
 </style>

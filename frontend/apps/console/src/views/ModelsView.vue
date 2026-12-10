@@ -97,16 +97,12 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="page">
-    <header class="hero">
-      <div>
-        <h1>模型配置</h1>
-        <p class="muted">
-          Key 只保存 KMS 引用，页面不回显明文；权重用于同能力多模型分流，单价用于成本核算。
-        </p>
-      </div>
+  <section class="stack">
+    <header class="page-actions">
+      <span class="xs muted">Key 只存 KMS 引用，页面不回显明文；权重用于分流，单价用于成本核算</span>
+      <div class="spacer" />
       <div class="chain">
-        <span class="muted">降级链</span>
+        <span class="faint xs">降级链</span>
         <template
           v-for="(code, index) in chain"
           :key="code"
@@ -147,22 +143,23 @@ onMounted(load);
       <article
         v-for="model in items"
         :key="model.code"
-        class="card"
+        class="card model"
       >
-        <header class="card-head">
-          <div>
-            <div class="title-row">
-              <h2>{{ model.code }}</h2>
-              <QStatusTag :tone="statusTone(model.status)">
-                {{ model.status }}
-              </QStatusTag>
-            </div>
-            <p class="muted">
-              {{ model.provider }} · {{ model.model_name || "未配置模型名" }}
-            </p>
+        <header class="model__head">
+          <div class="model__title">
+            <h2>{{ model.code }}</h2>
+            <QStatusTag :tone="statusTone(model.status)">
+              {{ model.status }}
+            </QStatusTag>
+          </div>
+          <div class="model__sub">
+            <span>{{ model.provider }}</span>
+            <span class="faint">·</span>
+            <span>{{ model.model_name || "未配置模型名" }}</span>
           </div>
           <button
             type="button"
+            class="btn sm model__check"
             :disabled="busyCode === model.code"
             @click="check(model)"
           >
@@ -172,7 +169,7 @@ onMounted(load);
 
         <dl class="facts">
           <div><dt>端点</dt><dd>{{ model.endpoint || "未配置" }}</dd></div>
-          <div><dt>Key 引用</dt><dd><code>{{ model.secret_ref || "未配置" }}</code>（只读）</dd></div>
+          <div><dt>Key 引用</dt><dd><code>{{ model.secret_ref || "未配置" }}</code></dd></div>
           <div><dt>能力</dt><dd>{{ model.capability }}</dd></div>
           <div><dt>近 7 天</dt><dd>{{ model.usage.calls_7d }} 次 · {{ money(model.usage.cost_7d) }}</dd></div>
           <div><dt>单次成本</dt><dd>{{ money(model.usage.cost_per_call) }}</dd></div>
@@ -187,7 +184,7 @@ onMounted(load);
               </QStatusTag>
               <span
                 v-else
-                class="muted"
+                class="faint"
               >未检查</span>
             </dd>
           </div>
@@ -253,14 +250,15 @@ onMounted(load);
           </label>
         </div>
 
-        <footer class="card-actions">
+        <footer class="model__foot">
           <span
             v-if="model.fallback_code"
-            class="muted"
+            class="faint xs"
           >降级到 {{ model.fallback_code }}</span>
+          <span class="spacer" />
           <button
             type="button"
-            class="primary"
+            class="btn pri sm"
             :disabled="busyCode === model.code"
             @click="save(model)"
           >
@@ -273,148 +271,175 @@ onMounted(load);
 </template>
 
 <style scoped>
-.page {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-}
-h1 {
-  margin: 0 0 6px;
-  font-size: 22px;
-}
-h2 {
-  margin: 0;
-  font-size: 17px;
-}
-.muted {
-  color: var(--muted);
-  font-size: 13px;
-}
-.chain {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.chain code,
-.facts code {
-  background: #f1f5f9;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-.arrow {
-  color: #94a3b8;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-  gap: 16px;
-}
-.card {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
+.stack {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.card-head {
+
+.chain {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: flex-start;
-}
-.title-row {
-  display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
 }
-.facts {
+
+.chain code {
+  padding: 2px 6px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 5px;
+  background: #f8fafc;
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  color: var(--iq-color-text);
+}
+
+.arrow {
+  color: var(--iq-color-text-faint);
+  font-size: 11px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 12px;
+}
+
+.model {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.model__head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 64px;
+}
+
+.model__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model__title h2 {
   margin: 0;
+  font-family: var(--iq-font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.model__sub {
+  display: flex;
+  gap: 5px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+}
+
+.model__check {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: var(--iq-radius-sm);
+  background: #fbfcfd;
 }
+
 .facts div {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
+
 dt {
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
+
 dd {
   margin: 0;
-  font-size: 13px;
+  color: var(--iq-color-text);
+  font-size: 11.5px;
   word-break: break-all;
 }
+
+.facts code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  color: var(--iq-color-text-muted);
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 12px;
+  gap: 9px 11px;
 }
-label {
+
+.form-grid label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
-  color: #475569;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
-input,
-select {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 8px;
-}
-.card-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px dashed var(--line);
-  padding-top: 10px;
-}
-button {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
+
+.form-grid input,
+.form-grid select {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
   background: #fff;
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
+  color: var(--iq-color-text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
 }
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+
+.form-grid input:focus,
+.form-grid select:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+
+.model__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--iq-color-border-soft);
 }
+
 .alert {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
   background: #fef2f2;
-  color: var(--danger);
+  color: var(--iq-color-danger);
+  font-size: 11.5px;
 }
+
 .notice {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: var(--iq-radius-sm);
   background: #ecfdf5;
-  color: #047857;
+  color: var(--iq-color-success);
+  font-size: 11.5px;
 }
 </style>

@@ -7,6 +7,7 @@ import { useSessionStore } from "@insightql/auth";
 import App from "./App.vue";
 import { router } from "./router";
 import "@insightql/ui/tokens.css";
+import "@insightql/ui/base.css";
 import "./styles.css";
 
 const app = createApp(App);

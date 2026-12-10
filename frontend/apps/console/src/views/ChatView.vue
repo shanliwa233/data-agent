@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { RouterLink } from "vue-router";
 
 import {
   askQuestion,
+  createDashboard,
   getQuery,
   listFeedback,
+  listQueries,
   revokeFeedback,
   streamAsk,
   submitClarify,
@@ -15,6 +18,7 @@ import type {
   FeedbackOut,
   FeedbackReason,
   QueryCell,
+  QueryLogItem,
   SseFrame,
 } from "@insightql/api";
 import { PERMISSIONS, useSessionStore } from "@insightql/auth";
@@ -23,12 +27,15 @@ import type { ChartData, ChartSpec } from "@insightql/charts";
 import { QErrorState, QTable } from "@insightql/ui";
 import type { TableColumn } from "@insightql/ui";
 
+import NavIcon from "../components/NavIcon.vue";
+
 type StepStatus = "pending" | "active" | "done" | "error";
 
 interface Step {
   key: string;
   label: string;
   status: StepStatus;
+  durationMs?: number;
 }
 
 interface ClarifyState {
@@ -36,6 +43,15 @@ interface ClarifyState {
   options: string[];
   missing: string[];
   round: number;
+}
+
+interface RecallState {
+  tables: string[];
+  terms: string[];
+  metrics: string[];
+  examples: number;
+  values: number;
+  confidence: number | null;
 }
 
 interface ResultState {
@@ -50,18 +66,23 @@ interface ResultState {
   chartReason: string;
 }
 
+interface SqlToken {
+  cls: "" | "k" | "k2" | "s" | "c";
+  text: string;
+}
+
 const session = useSessionStore();
 
 const question = ref("");
+const askedQuestion = ref("");
 const questionInput = ref<HTMLTextAreaElement | null>(null);
+const streamEl = ref<HTMLElement | null>(null);
 const busy = ref(false);
 const queryId = ref<string | null>(null);
 const lastSeq = ref(0);
 const clarifyText = ref("");
 const page = ref(1);
-const view = ref<"chart" | "table">("table");
 const lowConfidence = ref(false);
-const confidence = ref<number | null>(null);
 const applyOpen = ref(false);
 const applyReason = ref("");
 const applySubmitted = ref(false);
@@ -72,15 +93,24 @@ const feedbackReason = ref<FeedbackReason | null>(null);
 const feedbackComment = ref("");
 const feedbackBusy = ref(false);
 const feedbackError = ref("");
+const history = ref<QueryLogItem[]>([]);
+const recall = ref<RecallState | null>(null);
+const modelCode = ref<string | null>(null);
+const elapsedMs = ref<number | null>(null);
+const sqlCopied = ref(false);
+const boardUrl = ref<string | null>(null);
+const boardError = ref("");
+const boardBusy = ref(false);
 let abortController: AbortController | null = null;
 let pendingBullets: string[] = [];
 let pendingChart: ChartSpec | null = null;
+let startedAt = 0;
 
 const steps = ref<Step[]>([
   { key: "intent", label: "意图识别", status: "pending" },
   { key: "recall", label: "上下文召回", status: "pending" },
   { key: "generate", label: "SQL 生成", status: "pending" },
-  { key: "guard", label: "安全校验", status: "pending" },
+  { key: "guard", label: "AST 校验", status: "pending" },
   { key: "execute", label: "数据执行", status: "pending" },
   { key: "insight", label: "结果洞察", status: "pending" },
 ]);
@@ -94,9 +124,15 @@ const PAGE_SIZE = 10;
 /** SQL 面板只按 `text2sql:sql:view` 权限点渲染；判定来源是后端下发的权限点。 */
 const canViewSql = computed(() => session.hasPermission(PERMISSIONS.sqlView));
 
-const columns = computed<TableColumn[]>(() =>
-  (result.value?.columns ?? []).map((column) => ({ key: column, label: column })),
-);
+const columns = computed<TableColumn[]>(() => {
+  const names = result.value?.columns ?? [];
+  const first = result.value?.rows[0] ?? [];
+  return names.map((column, index) => ({
+    key: column,
+    label: column,
+    align: typeof first[index] === "number" ? "right" : "left",
+  }));
+});
 
 const pageRows = computed<Record<string, unknown>[]>(() => {
   if (!result.value) {
@@ -106,15 +142,213 @@ const pageRows = computed<Record<string, unknown>[]>(() => {
   return result.value.rows.slice(start, start + PAGE_SIZE).map((row) => {
     const record: Record<string, unknown> = {};
     result.value?.columns.forEach((column, index) => {
-      record[column] = row[index] ?? null;
+      record[column] = formatCell(row[index] ?? null);
     });
     return record;
   });
 });
 
+/** 数值加千分位，跟原型的金额展示对齐；不改值，只改显示。 */
+function formatCell(value: QueryCell): unknown {
+  if (typeof value === "number") {
+    return value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+  }
+  return value;
+}
+
+/** 同比/环比这类增减列在原型里是绿涨红跌的小 tag，这里按列名识别，不改原始数值。 */
+function isDeltaColumn(key: string): boolean {
+  return /同比|环比|增长率|增速|增幅|变化率/.test(key);
+}
+
+function deltaNumber(value: unknown): number | null {
+  const text = String(value ?? "").replace(/[,\s%+]/g, "");
+  if (!text) {
+    return null;
+  }
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function deltaTone(value: unknown): "g" | "r" | "n" {
+  const parsed = deltaNumber(value);
+  if (parsed === null || parsed === 0) {
+    return "n";
+  }
+  return parsed > 0 ? "g" : "r";
+}
+
+function deltaLabel(value: unknown): string {
+  const parsed = deltaNumber(value);
+  if (parsed === null) {
+    return String(value ?? "—");
+  }
+  const sign = parsed > 0 ? "▲ " : parsed < 0 ? "▼ " : "";
+  const abs = Math.abs(parsed);
+  const body = abs.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+  return `${sign}${body}${String(value).includes("%") ? "%" : ""}`;
+}
+
 const totalPages = computed(() =>
   result.value ? Math.max(1, Math.ceil(result.value.rowCount / PAGE_SIZE)) : 1,
 );
+
+const userInitial = computed(() => (session.name || "我").slice(0, 1));
+
+const stepsWithState = computed(() =>
+  steps.value.map((step) => ({
+    ...step,
+    badge:
+      step.status === "done"
+        ? "✓"
+        : step.status === "error"
+          ? "!"
+          : step.status === "active"
+            ? "…"
+            : "·",
+  })),
+);
+
+/** 召回上下文右栏：表 / 指标 / 字段 / 样例分组，不虚构单条相关度，只给聚合置信度。 */
+const recallCards = computed(() => {
+  const data = recall.value;
+  if (!data) {
+    return [] as { name: string; type: string; tone: string; detail: string }[];
+  }
+  const cards = data.tables.slice(0, 5).map((name) => ({
+    name,
+    type: "表",
+    tone: "n",
+    detail: "Schema 命中，进入 Prompt 前已按权限裁剪字段",
+  }));
+  data.metrics.slice(0, 3).forEach((code) => {
+    cards.push({
+      name: code,
+      type: "指标",
+      tone: "v",
+      detail: "口径取自语义层已发布版本",
+    });
+  });
+  if (data.terms.length > 0) {
+    cards.push({
+      name: "字段召回",
+      type: "字段",
+      tone: "g",
+      detail: data.terms.slice(0, 6).join(", "),
+    });
+  }
+  if (data.examples > 0 || data.values > 0) {
+    cards.push({
+      name: "样例与值",
+      type: "样例",
+      tone: "g",
+      detail: `${data.examples} 条问答样例 · ${data.values} 个值样例`,
+    });
+  }
+  return cards;
+});
+
+const recallSummary = computed(() => {
+  const data = recall.value;
+  if (!data) {
+    return "";
+  }
+  return `共召回 ${data.tables.length} 表 / ${data.terms.length} 字段 / ${data.examples} 条样例`;
+});
+
+const confidencePercent = computed(() =>
+  recall.value?.confidence === null || recall.value?.confidence === undefined
+    ? null
+    : Math.round(recall.value.confidence * 100),
+);
+
+/** 调用链只展示真实阶段与真实耗时，拿不到耗时的阶段显示状态。 */
+const chain = computed(() =>
+  steps.value.map((step, index) => ({
+    key: step.key,
+    index: index + 1,
+    name: `${step.key}/${
+      { intent: "parse", recall: "recall", generate: "generate", guard: "ast", execute: "readonly", insight: "render" }[
+        step.key
+      ] ?? "step"
+    }`,
+    value:
+      step.durationMs !== undefined
+        ? formatMs(step.durationMs)
+        : step.status === "done"
+          ? "done"
+          : step.status === "error"
+            ? "failed"
+            : step.status === "active"
+              ? "running"
+              : "—",
+    tone: step.status,
+  })),
+);
+
+const chatGroups = computed(() => {
+  const today: QueryLogItem[] = [];
+  const yesterday: QueryLogItem[] = [];
+  const earlier: QueryLogItem[] = [];
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  history.value.forEach((item) => {
+    const created = new Date(item.created_at).getTime();
+    if (Number.isNaN(created) || created < todayStart - 86_400_000) {
+      earlier.push(item);
+    } else if (created >= todayStart) {
+      today.push(item);
+    } else {
+      yesterday.push(item);
+    }
+  });
+  return [
+    { label: "今天", items: today },
+    { label: "昨天", items: yesterday },
+    { label: "更早", items: earlier },
+  ].filter((bucket) => bucket.items.length > 0);
+});
+
+const SQL_KEYWORDS =
+  "SELECT|FROM|WHERE|GROUP BY|ORDER BY|HAVING|LEFT JOIN|RIGHT JOIN|INNER JOIN|JOIN|LIMIT|UNION|WITH|ON|AND|OR|NOT|AS|IN|BETWEEN|LIKE|IS|NULL|DESC|ASC|DISTINCT|CASE|WHEN|THEN|ELSE|END|INTERVAL";
+const SQL_FUNCTIONS =
+  "SUM|COUNT|AVG|MIN|MAX|ROUND|COALESCE|IFNULL|CAST|CONVERT|DATE_FORMAT|DATE_SUB|DATE_ADD|NOW|CONCAT|SUBSTR|ABS|ROW_NUMBER|RANK|OVER|PARTITION";
+
+/** 纯文本分词后按 span 渲染，不用 v-html，避免把模型输出的 SQL 当 HTML 执行。 */
+const sqlTokens = computed<SqlToken[]>(() => {
+  const sql = result.value?.sqlText;
+  if (!sql) {
+    return [];
+  }
+  const pattern = new RegExp(
+    `(--[^\\n]*)|('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*")|\\b(${SQL_KEYWORDS})\\b|\\b(${SQL_FUNCTIONS})\\b`,
+    "gi",
+  );
+  const tokens: SqlToken[] = [];
+  let last = 0;
+  for (let match = pattern.exec(sql); match; match = pattern.exec(sql)) {
+    if (match.index > last) {
+      tokens.push({ cls: "", text: sql.slice(last, match.index) });
+    }
+    const cls: SqlToken["cls"] = match[1]
+      ? "c"
+      : match[2]
+        ? "s"
+        : match[3]
+          ? "k"
+          : "k2";
+    tokens.push({ cls, text: match[0] });
+    last = match.index + match[0].length;
+  }
+  if (last < sql.length) {
+    tokens.push({ cls: "", text: sql.slice(last) });
+  }
+  return tokens;
+});
+
+function formatMs(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+}
 
 function setStep(key: string, status: StepStatus): void {
   const step = steps.value.find((item) => item.key === key);
@@ -126,11 +360,32 @@ function setStep(key: string, status: StepStatus): void {
 function resetSteps(): void {
   steps.value.forEach((step) => {
     step.status = "pending";
+    delete step.durationMs;
   });
+}
+
+/** 阶段耗时只认 SSE 帧里的真实值，拿不到就不显示，避免本地估算冒充指标。 */
+function setDuration(step: Step | undefined, raw: unknown): void {
+  if (!step) {
+    return;
+  }
+  const ms = Number(raw ?? 0);
+  if (Number.isFinite(ms) && ms > 0) {
+    step.durationMs = ms;
+  }
 }
 
 function describeError(cause: unknown): string {
   return cause instanceof Error ? cause.message : "请求失败，请稍后重试";
+}
+
+function scrollToEnd(): void {
+  void nextTick(() => {
+    const el = streamEl.value;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  });
 }
 
 function handleFrame(frame: SseFrame): void {
@@ -138,24 +393,60 @@ function handleFrame(frame: SseFrame): void {
   const payload = frame.payload;
 
   switch (frame.event) {
-    case "recall":
-      setStep("intent", "done");
-      setStep("recall", "done");
+    case "recall": {
+      const tables = (payload["tables"] as string[]) ?? [];
+      const terms = (payload["terms"] as string[]) ?? [];
+      const metrics = (payload["metrics"] as string[]) ?? [];
+      recall.value = {
+        tables,
+        terms,
+        metrics,
+        examples: Number(payload["examples"] ?? 0),
+        values: Number(payload["values"] ?? 0),
+        confidence:
+          typeof payload["confidence"] === "number" ? payload["confidence"] : null,
+      };
       lowConfidence.value = payload["low_confidence"] === true;
-      confidence.value =
-        typeof payload["confidence"] === "number" ? payload["confidence"] : null;
+      const recallStep = steps.value.find((item) => item.key === "recall");
+      if (recallStep) {
+        recallStep.status = "done";
+        recallStep.label = tables.length > 0 ? `Schema 召回 ${tables.length} 表` : "上下文召回";
+        setDuration(recallStep, payload["duration_ms"]);
+      }
+      setStep("intent", "done");
+      setStep("generate", "active");
       break;
-    case "generate":
-      setStep("generate", "done");
+    }
+    case "generate": {
+      const step = steps.value.find((item) => item.key === "generate");
+      if (step) {
+        step.status = "done";
+        setDuration(step, payload["duration_ms"]);
+      }
+      if (typeof payload["model"] === "string") {
+        modelCode.value = payload["model"];
+      }
+      setStep("guard", "active");
       break;
-    case "guard":
-      setStep("guard", payload["passed"] === false ? "error" : "done");
+    }
+    case "guard": {
+      const failed = payload["passed"] === false;
+      setStep("guard", failed ? "error" : "done");
+      if (!failed) {
+        setStep("execute", "active");
+      }
       break;
-    case "execute":
-      setStep("execute", "done");
+    }
+    case "execute": {
+      const step = steps.value.find((item) => item.key === "execute");
+      if (step) {
+        step.status = "done";
+        setDuration(step, payload["duration_ms"]);
+      }
+      setStep("insight", "active");
       break;
+    }
     case "insight":
-      setStep("insight", "done");
       // insight 帧先于 done 到达，结果对象还没建；先暂存，done 时一次装配。
       pendingBullets = (payload["bullets"] as string[]) ?? [];
       pendingChart = (payload["chart"] as ChartSpec | null) ?? null;
@@ -167,6 +458,7 @@ function handleFrame(frame: SseFrame): void {
         missing: (payload["missing"] as string[]) ?? [],
         round: Number(payload["round"] ?? 1),
       };
+      scrollToEnd();
       break;
     case "done": {
       const columns = (payload["columns"] as string[]) ?? [];
@@ -184,12 +476,18 @@ function handleFrame(frame: SseFrame): void {
         chartData: built.ok ? built.data : null,
         chartReason: built.ok ? "" : built.reason,
       };
-      view.value = built.ok ? "chart" : "table";
+      elapsedMs.value = startedAt > 0 ? Date.now() - startedAt : null;
       steps.value.forEach((step) => {
         step.status = "done";
       });
+      const insightStep = steps.value.find((item) => item.key === "insight");
+      if (insightStep && elapsedMs.value !== null) {
+        insightStep.durationMs = elapsedMs.value;
+      }
       void loadResult();
       void loadFeedback();
+      void loadHistory();
+      scrollToEnd();
       break;
     }
     case "error": {
@@ -203,11 +501,18 @@ function handleFrame(frame: SseFrame): void {
       applyOpen.value = false;
       applySubmitted.value = false;
       applyReason.value = "";
+      steps.value
+        .filter((step) => step.status === "active")
+        .forEach((step) => {
+          step.status = "error";
+        });
+      scrollToEnd();
       break;
     }
     default:
       break;
   }
+  scrollToEnd();
 }
 
 const ATTRIBUTION_LABEL: Record<FeedbackAttribution, string> = {
@@ -224,12 +529,28 @@ const REASON_OPTIONS: { value: FeedbackReason; label: string }[] = [
   { value: "NO_PERM", label: "看不到该看的数据" },
 ];
 
+const FOLLOW_UPS = ["换成周维度", "按渠道拆解", "补上同比口径"];
+
 function resetFeedback(): void {
   feedback.value = null;
   feedbackOpen.value = false;
   feedbackReason.value = null;
   feedbackComment.value = "";
   feedbackError.value = "";
+}
+
+function resetBoard(): void {
+  boardUrl.value = null;
+  boardError.value = "";
+}
+
+async function loadHistory(): Promise<void> {
+  try {
+    const { items } = await listQueries(20);
+    history.value = items;
+  } catch {
+    // 历史列表是辅助信息，取不到不影响问数主流程。
+  }
 }
 
 async function loadFeedback(): Promise<void> {
@@ -332,21 +653,84 @@ async function loadResult(): Promise<void> {
   }
 }
 
+async function copySql(): Promise<void> {
+  const sql = result.value?.sqlText;
+  if (!sql) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(sql);
+    sqlCopied.value = true;
+    window.setTimeout(() => {
+      sqlCopied.value = false;
+    }, 1600);
+  } catch {
+    sqlCopied.value = false;
+  }
+}
+
+function downloadSql(): void {
+  const sql = result.value?.sqlText;
+  if (!sql) {
+    return;
+  }
+  const blob = new Blob([sql], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `insightql-${queryId.value ?? "query"}.sql`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function saveBoard(): Promise<void> {
+  if (!queryId.value || boardBusy.value) {
+    return;
+  }
+  boardBusy.value = true;
+  boardError.value = "";
+  try {
+    const payload: Parameters<typeof createDashboard>[0] = {
+      query_id: Number(queryId.value),
+      name: (askedQuestion.value || "问数结果").slice(0, 60),
+      visibility: "private",
+    };
+    const chartType = result.value?.chart?.type;
+    if (chartType) {
+      payload.chart_type = chartType;
+    }
+    await createDashboard(payload);
+    boardUrl.value = "/boards";
+  } catch (cause) {
+    boardError.value = describeError(cause);
+  } finally {
+    boardBusy.value = false;
+  }
+}
+
 async function submit(answer?: string, optionId?: string | null): Promise<void> {
   if (busy.value) {
     return;
+  }
+  if (answer === undefined) {
+    askedQuestion.value = question.value.trim();
   }
   // 提交防抖：同步置位，避免回车连点/重复点击触发并发请求。
   busy.value = true;
   abortController?.abort();
   abortController = new AbortController();
+  startedAt = Date.now();
   error.value = null;
   clarify.value = null;
   result.value = null;
   clarifyText.value = "";
   page.value = 1;
   lowConfidence.value = false;
-  confidence.value = null;
+  recall.value = null;
+  modelCode.value = null;
+  elapsedMs.value = null;
+  sqlCopied.value = false;
+  resetBoard();
   applyOpen.value = false;
   applySubmitted.value = false;
   applyReason.value = "";
@@ -355,6 +739,7 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
   pendingBullets = [];
   pendingChart = null;
   resetSteps();
+  setStep("intent", "active");
 
   try {
     const accepted =
@@ -367,6 +752,10 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
       { onFrame: handleFrame },
       { lastEventId: lastSeq.value, signal: abortController.signal },
     );
+    if (answer === undefined) {
+      // 问题已经进入对话流，输入框回到占位符；失败时保留原文方便直接重试。
+      question.value = "";
+    }
   } catch (cause) {
     if (!(cause instanceof DOMException && cause.name === "AbortError")) {
       error.value = { code: "UPSTREAM_UNAVAILABLE", message: describeError(cause) };
@@ -375,6 +764,10 @@ async function submit(answer?: string, optionId?: string | null): Promise<void> 
     busy.value = false;
   }
 }
+
+onMounted(() => {
+  void loadHistory();
+});
 
 onUnmounted(() => {
   abortController?.abort();
@@ -392,15 +785,55 @@ async function askAgain(): Promise<void> {
   result.value = null;
   error.value = null;
   clarify.value = null;
+  recall.value = null;
+  elapsedMs.value = null;
   lowConfidence.value = false;
-  confidence.value = null;
   applyOpen.value = false;
   resetFeedback();
+  resetBoard();
   pendingBullets = [];
   pendingChart = null;
   resetSteps();
   await nextTick();
   questionInput.value?.focus();
+}
+
+const EXAMPLES = [
+  "近 7 天各主播的销售额排行",
+  "10 月华东区各品类销售额同比",
+  "本周退款率最高的 3 个品类",
+  "对比今年和去年双十一的 GMV 与退货金额",
+];
+
+/** 首屏无会话时展示引导；一旦提问或出结果就切到对话流。 */
+const showGreeting = computed(
+  () => !askedQuestion.value && !result.value && !error.value && !clarify.value && !busy.value,
+);
+
+async function newChat(): Promise<void> {
+  await askAgain();
+  question.value = "";
+  askedQuestion.value = "";
+}
+
+function useExample(text: string): void {
+  question.value = text;
+  void submit();
+}
+
+function useFollowUp(text: string): void {
+  question.value = askedQuestion.value ? `${askedQuestion.value}，${text}` : text;
+  void nextTick(() => questionInput.value?.focus());
+}
+
+/** 左栏历史只是最近问过的原问题：点一下带回输入框重问，不复现旧结果（结果集不落库）。 */
+function reuseQuestion(item: QueryLogItem): void {
+  question.value = item.question;
+  void nextTick(() => questionInput.value?.focus());
+}
+
+function isCurrent(item: QueryLogItem): boolean {
+  return queryId.value !== null && String(item.query_id) === queryId.value;
 }
 
 function submitApply(): void {
@@ -409,9 +842,6 @@ function submitApply(): void {
 }
 
 const denied = computed(() => error.value?.code === "AUTHZ_DENIED");
-const confidencePercent = computed(() =>
-  confidence.value === null ? null : Math.round(confidence.value * 100),
-);
 
 function prevPage(): void {
   page.value = Math.max(1, page.value - 1);
@@ -423,593 +853,969 @@ function nextPage(): void {
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div>
-        <h1>问数</h1>
-        <p class="page-head__hint">
-          用一句话描述想看的指标与维度；流水线按 意图 → 召回 → 生成 → 校验 → 执行 → 洞察
-          逐步推进，结果只在执行完成后下发。
-        </p>
-      </div>
-    </header>
-
-    <form
-      class="ask-box"
-      @submit.prevent="submit()"
-    >
-      <textarea
-        ref="questionInput"
-        v-model="question"
-        class="ask-box__input"
-        rows="3"
-        placeholder="例如：近 7 天各主播的销售额排行"
-        :disabled="busy"
-      />
-      <button
-        type="submit"
-        class="btn"
-        :disabled="busy || !question.trim()"
-      >
-        {{ busy ? "处理中…" : "提问" }}
-      </button>
-    </form>
-
-    <ol
-      v-if="queryId"
-      class="timeline"
-      aria-label="流水线步骤"
-    >
-      <li
-        v-for="step in steps"
-        :key="step.key"
-        class="timeline__item"
-        :class="`timeline__item--${step.status}`"
-      >
-        <span class="timeline__dot" />
-        <span class="timeline__label">{{ step.label }}</span>
-      </li>
-    </ol>
-
-    <QErrorState
-      v-if="error"
-      :title="error.code"
-      :message="error.message"
-      :retryable="!denied"
-      @retry="submit()"
-    />
-
-    <div
-      v-if="denied && !applyOpen"
-      class="apply-entry"
-    >
+  <section class="chat">
+    <aside class="col col--l">
       <button
         type="button"
-        class="btn btn--ghost"
-        @click="applyOpen = true"
+        class="btn pri new-chat"
+        @click="newChat"
       >
-        申请权限
+        + 新建对话
       </button>
-      <span class="apply-entry__hint">审批由认证中心管理员处理，通过后重新提问即可生效。</span>
-    </div>
 
-    <section
-      v-if="denied && applyOpen"
-      class="card apply"
-      aria-label="申请权限"
-    >
-      <h2 class="card__title">
-        申请访问权限
-      </h2>
-      <p class="hint">
-        当前策略<template v-if="applyPolicyHash">
-          （{{ applyPolicyHash }}）
-        </template>拒绝了本次查询。
-        提交后由管理员在认证中心审批并下发数据范围，重新提问即可生效。
-      </p>
-      <template v-if="!applySubmitted">
-        <textarea
-          v-model="applyReason"
-          class="apply__input"
-          rows="3"
-          placeholder="说明业务用途与所需数据范围"
-        />
-        <div class="apply__actions">
+      <template
+        v-for="group in chatGroups"
+        :key="group.label"
+      >
+        <p class="colhead">
+          {{ group.label }}
+        </p>
+        <div class="chatlist">
           <button
+            v-for="item in group.items"
+            :key="item.query_id"
             type="button"
-            class="btn btn--ghost"
-            @click="applyOpen = false"
+            class="chatlist__item"
+            :class="{ on: isCurrent(item) }"
+            :title="`${item.question}（点击带回输入框重问）`"
+            @click="reuseQuestion(item)"
           >
-            取消
-          </button>
-          <button
-            type="button"
-            class="btn"
-            :disabled="!applyReason.trim()"
-            @click="submitApply"
-          >
-            提交申请
+            {{ item.question }}
           </button>
         </div>
       </template>
+
       <p
-        v-else
-        class="apply__done"
+        v-if="chatGroups.length === 0"
+        class="colempty xs muted"
       >
-        申请已记录，待管理员审批；审批期间可用更窄的维度重试。
+        还没有历史会话，提问后会出现在这里。
       </p>
-    </section>
 
-    <section
-      v-if="clarify"
-      class="card clarify"
-      aria-live="polite"
-    >
-      <h2 class="card__title">
-        需要补充信息（第 {{ clarify.round }} 轮）
-      </h2>
-      <p class="hint">
-        {{ clarify.question }}
+      <div class="sep" />
+      <p class="scope xs muted">
+        本会话可访问：<b>Doris 营销分析</b>，行级策略与可见列由认证中心下发（policy
+        <code class="mono">{{ session.policyHash || "—" }}</code>）。
       </p>
-      <div class="clarify__options">
-        <button
-          v-for="option in clarify.options"
-          :key="option"
-          type="button"
-          class="btn btn--ghost"
-          :disabled="busy"
-          @click="pickOption(option)"
-        >
-          {{ option }}
-        </button>
-      </div>
-      <form
-        class="clarify__free"
-        @submit.prevent="submit(clarifyText)"
-      >
-        <input
-          v-model="clarifyText"
-          class="clarify__input"
-          placeholder="或自行补充时间、维度、口径"
-          :disabled="busy"
-        >
-        <button
-          type="submit"
-          class="btn"
-          :disabled="busy || !clarifyText.trim()"
-        >
-          继续
-        </button>
-      </form>
-    </section>
+    </aside>
 
-    <section
-      v-if="lowConfidence"
-      class="notice"
-      role="status"
-    >
-      <span class="notice__dot" />
-      <p class="notice__text">
-        召回置信度偏低<template v-if="confidencePercent !== null">
-          （{{ confidencePercent }}%）
-        </template>，
-        结果可能与你的口径有偏差：补上时间范围、指标名或维度能让检索更准。
-      </p>
-      <button
-        type="button"
-        class="link-btn"
-        @click="askAgain"
-      >
-        换个问法
-      </button>
-    </section>
-
-    <section
-      v-if="result"
-      class="card"
-    >
-      <div class="card__head">
-        <h2 class="card__title">
-          结果 · {{ result.rowCount }} 行
-        </h2>
-        <span
-          v-if="result.truncated"
-          class="card__meta"
-        >已按行数上限截断</span>
-      </div>
-
-      <ul
-        v-if="result.bullets.length"
-        class="insight"
-      >
-        <li
-          v-for="(bullet, index) in result.bullets"
-          :key="bullet"
-        >
-          <span class="insight__index">结论 {{ index + 1 }}</span>
-          <span>{{ bullet }}</span>
-        </li>
-      </ul>
-
-      <details
-        v-if="canViewSql && result.sqlText"
-        class="sql"
-      >
-        <summary>查看生成的 SQL</summary>
-        <pre class="sql__code">{{ result.sqlText }}</pre>
-      </details>
-
+    <div class="chatmain">
       <div
-        v-if="result.chartData"
-        class="view-toggle"
-        role="tablist"
-        aria-label="结果视图"
+        ref="streamEl"
+        class="stream"
       >
-        <button
-          type="button"
-          role="tab"
-          class="view-toggle__btn"
-          :class="{ 'view-toggle__btn--on': view === 'chart' }"
-          :aria-selected="view === 'chart'"
-          @click="view = 'chart'"
+        <div
+          v-if="showGreeting"
+          class="greet"
         >
-          图表
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="view-toggle__btn"
-          :class="{ 'view-toggle__btn--on': view === 'table' }"
-          :aria-selected="view === 'table'"
-          @click="view = 'table'"
-        >
-          表格
-        </button>
-        <span class="view-toggle__hint">切换视图不重跑查询</span>
-      </div>
-
-      <p
-        v-else
-        class="chart-fallback"
-      >
-        图表已降级为表格：{{ result.chartReason || "结果形状不适合绘图" }}
-      </p>
-
-      <QChart
-        v-if="result.chartData && view === 'chart'"
-        :data="result.chartData"
-      />
-
-      <QTable
-        v-else
-        :columns="columns"
-        :rows="pageRows"
-        empty-text="结果集为空"
-        dense
-      >
-        <template #footer>
-          <div class="pager">
+          <span class="greet__logo">IQ</span>
+          <h2>用一句话问业务数据</h2>
+          <p class="greet__lead">
+            流水线按 意图 → 召回 → 生成 → 校验 → 执行 → 洞察 推进，结果只在执行完成后下发；
+            行级权限在生成前注入，无权限列不进模型上下文。
+          </p>
+          <div class="greet__chips">
             <button
+              v-for="example in EXAMPLES"
+              :key="example"
               type="button"
-              class="link-btn"
-              :disabled="page <= 1"
-              @click="prevPage"
+              class="chip"
+              @click="useExample(example)"
             >
-              上一页
-            </button>
-            <span>第 {{ page }} / {{ totalPages }} 页</span>
-            <button
-              type="button"
-              class="link-btn"
-              :disabled="page >= totalPages"
-              @click="nextPage"
-            >
-              下一页
+              {{ example }}
             </button>
           </div>
-        </template>
-      </QTable>
-
-      <div class="feedback">
-        <div class="feedback__row">
-          <span class="feedback__label">这个结果对你有帮助吗？</span>
-          <button
-            type="button"
-            class="btn btn--ghost"
-            :class="{ 'feedback__btn--on': feedback?.type === 'useful' }"
-            :disabled="feedbackBusy"
-            @click="voteUseful"
-          >
-            有用
-          </button>
-          <button
-            type="button"
-            class="btn btn--ghost"
-            :class="{ 'feedback__btn--on': feedback?.type === 'wrong' }"
-            :disabled="feedbackBusy"
-            @click="openDownvote"
-          >
-            不准确
-          </button>
-          <button
-            v-if="feedback"
-            type="button"
-            class="link-btn"
-            :disabled="feedbackBusy"
-            @click="undoFeedback"
-          >
-            撤销
-          </button>
         </div>
 
-        <p
-          v-if="feedback"
-          class="feedback__status"
+        <div
+          v-if="askedQuestion"
+          class="msg msg--u"
         >
-          {{ feedbackSummary(feedback) }}
+          <div class="bubble bubble--u">
+            {{ askedQuestion }}
+          </div>
+          <span class="who who--u">{{ userInitial }}</span>
+        </div>
+
+        <div
+          v-if="askedQuestion || queryId"
+          class="msg msg--a"
+        >
+          <span class="who who--a">IQ</span>
+          <div class="bubble">
+            <div
+              v-if="queryId"
+              class="steps"
+            >
+              <span
+                v-for="step in stepsWithState"
+                :key="step.key"
+                class="step"
+                :class="`step--${step.status}`"
+              >
+                <i>{{ step.badge }}</i>
+                {{ step.label }}
+                <em
+                  v-if="step.key === 'insight' && step.durationMs"
+                  class="step__ms"
+                >{{ formatMs(step.durationMs) }}</em>
+              </span>
+            </div>
+
+            <QErrorState
+              v-if="error"
+              class="blk"
+              :title="error.code"
+              :message="error.message"
+              :retryable="!denied"
+              @retry="submit()"
+            />
+
+            <div
+              v-if="denied && !applyOpen"
+              class="apply-entry blk"
+            >
+              <button
+                type="button"
+                class="btn sm"
+                @click="applyOpen = true"
+              >
+                申请权限
+              </button>
+              <span class="xs muted">审批由认证中心管理员处理，通过后重新提问即可生效。</span>
+            </div>
+
+            <section
+              v-if="denied && applyOpen"
+              class="card apply blk"
+              aria-label="申请权限"
+            >
+              <h2 class="apply__title">
+                申请访问权限
+              </h2>
+              <p class="hint">
+                当前策略<template v-if="applyPolicyHash">
+                  （<code class="mono">{{ applyPolicyHash }}</code>）
+                </template>拒绝了本次查询。
+                提交后由管理员在认证中心审批并下发数据范围，重新提问即可生效。
+              </p>
+              <template v-if="!applySubmitted">
+                <textarea
+                  v-model="applyReason"
+                  class="apply__input"
+                  rows="3"
+                  placeholder="说明业务用途与所需数据范围"
+                />
+                <div class="apply__actions">
+                  <button
+                    type="button"
+                    class="btn sm"
+                    @click="applyOpen = false"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    class="btn sm pri"
+                    :disabled="!applyReason.trim()"
+                    @click="submitApply"
+                  >
+                    提交申请
+                  </button>
+                </div>
+              </template>
+              <p
+                v-else
+                class="apply__done"
+              >
+                申请已记录，待管理员审批；审批期间可用更窄的维度重试。
+              </p>
+            </section>
+
+            <section
+              v-if="clarify"
+              class="card clarify blk"
+              aria-live="polite"
+            >
+              <h2 class="clarify__title">
+                需要补充信息（第 {{ clarify.round }} 轮）
+              </h2>
+              <p class="hint">
+                {{ clarify.question }}
+              </p>
+              <div class="clarify__options">
+                <button
+                  v-for="option in clarify.options"
+                  :key="option"
+                  type="button"
+                  class="chip"
+                  :disabled="busy"
+                  @click="pickOption(option)"
+                >
+                  {{ option }}
+                </button>
+              </div>
+              <form
+                class="clarify__free"
+                @submit.prevent="submit(clarifyText)"
+              >
+                <input
+                  v-model="clarifyText"
+                  class="clarify__input"
+                  placeholder="或自行补充时间、维度、口径"
+                  :disabled="busy"
+                >
+                <button
+                  type="submit"
+                  class="btn sm pri"
+                  :disabled="busy || !clarifyText.trim()"
+                >
+                  继续
+                </button>
+              </form>
+            </section>
+
+            <section
+              v-if="lowConfidence"
+              class="notice blk"
+              role="status"
+            >
+              <span class="dot y" />
+              <p class="notice__text">
+                召回置信度偏低<template v-if="confidencePercent !== null">
+                  （{{ confidencePercent }}%）
+                </template>，
+                结果可能与你的口径有偏差：补上时间范围、指标名或维度能让检索更准。
+              </p>
+              <button
+                type="button"
+                class="link-btn"
+                @click="askAgain"
+              >
+                换个问法
+              </button>
+            </section>
+
+            <section
+              v-if="canViewSql && result?.sqlText"
+              class="card sq"
+            >
+              <div class="sqhead">
+                <span class="mono">doris_sales · MySQL 8.0 方言</span>
+                <div class="spacer" />
+                <span class="tag n">只读连接</span>
+                <span class="tag g">AST 校验通过</span>
+                <button
+                  type="button"
+                  class="btn sm"
+                  @click="copySql"
+                >
+                  {{ sqlCopied ? "已复制" : "复制" }}
+                </button>
+                <button
+                  type="button"
+                  class="btn sm"
+                  @click="downloadSql"
+                >
+                  下载 .sql
+                </button>
+              </div>
+              <pre class="code"><span
+                v-for="(token, index) in sqlTokens"
+                :key="index"
+                :class="token.cls"
+              >{{ token.text }}</span></pre>
+            </section>
+
+            <div
+              v-if="result"
+              class="tblbar"
+            >
+              <NavIcon
+                name="shield"
+                :size="13"
+              />
+              权限：行级过滤已按策略注入（policy
+              <span class="mono">{{ session.policyHash || "—" }}</span>）；无权限列未进入模型上下文，也不在结果集中。
+            </div>
+
+            <section
+              v-if="result"
+              class="card sq"
+            >
+              <div class="sqhead">
+                <b class="b">结果</b>
+                <span class="tag n">{{ result.rowCount }} 行</span>
+                <span
+                  v-if="result.truncated"
+                  class="tag y"
+                >已按上限截断</span>
+                <div class="spacer" />
+              </div>
+
+              <QTable
+                :columns="columns"
+                :rows="pageRows"
+                empty-text="结果集为空"
+                dense
+              >
+                <template
+                  v-for="column in columns.filter((item) => isDeltaColumn(item.key))"
+                  :key="column.key"
+                  #[`cell-${column.key}`]="{ value }"
+                >
+                  <span
+                    class="tag"
+                    :class="deltaTone(value)"
+                  >{{ deltaLabel(value) }}</span>
+                </template>
+                <template #footer>
+                  <div class="pager">
+                    <button
+                      type="button"
+                      class="link-btn"
+                      :disabled="page <= 1"
+                      @click="prevPage"
+                    >
+                      上一页
+                    </button>
+                    <span>第 {{ page }} / {{ totalPages }} 页</span>
+                    <button
+                      type="button"
+                      class="link-btn"
+                      :disabled="page >= totalPages"
+                      @click="nextPage"
+                    >
+                      下一页
+                    </button>
+                  </div>
+                </template>
+              </QTable>
+
+              <div
+                v-if="result.chartData"
+                class="resultchart"
+              >
+                <QChart :data="result.chartData" />
+              </div>
+
+              <p
+                v-else
+                class="chart-fallback"
+              >
+                图表已降级为表格：{{ result.chartReason || "结果形状不适合绘图" }}
+              </p>
+            </section>
+
+            <section
+              v-if="result && result.bullets.length"
+              class="card sq insightcard"
+            >
+              <div class="insightcard__title b sm">
+                洞察
+              </div>
+              <ul class="insight">
+                <li
+                  v-for="bullet in result.bullets"
+                  :key="bullet"
+                >
+                  <span class="insight__dot">·</span>
+                  <span>{{ bullet }}</span>
+                </li>
+              </ul>
+              <div class="chips">
+                <span class="xs muted">继续追问：</span>
+                <button
+                  v-for="text in FOLLOW_UPS"
+                  :key="text"
+                  type="button"
+                  class="chip"
+                  @click="useFollowUp(text)"
+                >
+                  {{ text }}
+                </button>
+              </div>
+            </section>
+
+            <div
+              v-if="result"
+              class="resultfoot"
+            >
+              <button
+                type="button"
+                class="btn sm"
+                :class="{ 'btn--on': feedback?.type === 'useful' }"
+                :disabled="feedbackBusy"
+                @click="voteUseful"
+              >
+                👍 准确
+              </button>
+              <button
+                type="button"
+                class="btn sm"
+                :class="{ 'btn--on': feedback?.type === 'wrong' }"
+                :disabled="feedbackBusy"
+                @click="openDownvote"
+              >
+                👎 有误
+              </button>
+              <button
+                v-if="!boardUrl"
+                type="button"
+                class="btn sm"
+                :disabled="boardBusy"
+                @click="saveBoard"
+              >
+                {{ boardBusy ? "保存中…" : "转存为看板" }}
+              </button>
+              <RouterLink
+                v-else
+                to="/boards"
+                class="link-btn"
+              >
+                已存为看板 · 去配置订阅
+              </RouterLink>
+              <button
+                v-if="feedback"
+                type="button"
+                class="link-btn"
+                :disabled="feedbackBusy"
+                @click="undoFeedback"
+              >
+                撤销
+              </button>
+              <div class="spacer" />
+              <span class="xs">模型 {{ modelCode || "insight-sql-v3" }}<template
+                v-if="elapsedMs !== null"
+              > · 用时 {{ (elapsedMs / 1000).toFixed(1) }}s</template> · {{ result.rowCount }} 行</span>
+            </div>
+
+            <p
+              v-if="feedback"
+              class="feedback__status"
+            >
+              {{ feedbackSummary(feedback) }}
+            </p>
+            <p
+              v-if="boardError"
+              class="feedback__error"
+              role="alert"
+            >
+              {{ boardError }}
+            </p>
+
+            <div
+              v-if="feedbackOpen"
+              class="feedback__panel"
+            >
+              <div class="feedback__reasons">
+                <label
+                  v-for="option in REASON_OPTIONS"
+                  :key="option.value"
+                  class="feedback__reason"
+                >
+                  <input
+                    v-model="feedbackReason"
+                    type="radio"
+                    :value="option.value"
+                  >
+                  {{ option.label }}
+                </label>
+              </div>
+              <textarea
+                v-model="feedbackComment"
+                class="feedback__comment"
+                rows="2"
+                maxlength="500"
+                placeholder="补充说明（选填，500 字以内）"
+              />
+              <div class="feedback__actions">
+                <button
+                  type="button"
+                  class="btn sm"
+                  @click="feedbackOpen = false"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  class="btn sm pri"
+                  :disabled="feedbackBusy || !feedbackReason"
+                  @click="submitDownvote"
+                >
+                  提交反馈
+                </button>
+              </div>
+            </div>
+
+            <p
+              v-if="feedbackError"
+              class="feedback__error"
+              role="alert"
+            >
+              {{ feedbackError }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form
+        class="composer"
+        @submit.prevent="submit()"
+      >
+        <div class="composer__box">
+          <textarea
+            ref="questionInput"
+            v-model="question"
+            class="composer__input"
+            rows="2"
+            placeholder="用一句话描述你想看的数据，例如：对比今年和去年双十一的 GMV 与退货金额"
+            :disabled="busy"
+            @keydown.enter.exact.prevent="submit()"
+          />
+          <div class="composer__bar">
+            <span class="tag n">Doris 营销分析</span>
+            <span class="tag n">insight-sql-v3</span>
+            <span class="tag g"><i class="dot" />行级权限已生效</span>
+            <div class="spacer" />
+            <span class="xs muted composer__hint">Enter 发送 / Shift+Enter 换行</span>
+            <button
+              type="submit"
+              class="btn pri"
+              :disabled="busy || !question.trim()"
+            >
+              {{ busy ? "处理中…" : "发送" }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <aside class="col col--r">
+      <div class="row">
+        <div class="b sm">
+          召回上下文
+        </div>
+        <div class="spacer" />
+        <span class="tag n">RAG</span>
+      </div>
+
+      <template v-if="recall">
+        <p class="xs muted railhint">
+          {{ recallSummary }}
         </p>
 
         <div
-          v-if="feedbackOpen"
-          class="feedback__panel"
+          v-for="card in recallCards"
+          :key="`${card.type}-${card.name}`"
+          class="ctx"
         >
-          <div class="feedback__reasons">
-            <label
-              v-for="option in REASON_OPTIONS"
-              :key="option.value"
-              class="feedback__reason"
-            >
-              <input
-                v-model="feedbackReason"
-                type="radio"
-                :value="option.value"
-              >
-              {{ option.label }}
-            </label>
+          <div class="row">
+            <b class="ctx__name">{{ card.name }}</b>
+            <div class="spacer" />
+            <span
+              class="tag"
+              :class="card.tone"
+            >{{ card.type }}</span>
           </div>
-          <textarea
-            v-model="feedbackComment"
-            class="feedback__comment"
-            rows="2"
-            maxlength="500"
-            placeholder="补充说明（选填，500 字以内）"
-          />
-          <div class="feedback__actions">
-            <button
-              type="button"
-              class="btn btn--ghost"
-              @click="feedbackOpen = false"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :disabled="feedbackBusy || !feedbackReason"
-              @click="submitDownvote"
-            >
-              提交反馈
-            </button>
+          <div class="ctx__detail mono">
+            {{ card.detail }}
           </div>
         </div>
 
-        <p
-          v-if="feedbackError"
-          class="feedback__error"
-          role="alert"
-        >
-          {{ feedbackError }}
-        </p>
+        <template v-if="confidencePercent !== null">
+          <div class="bar">
+            <i
+              :style="{ width: `${confidencePercent}%` }"
+            />
+          </div>
+          <div class="ctx__rel xs muted">
+            相关度 {{ (confidencePercent / 100).toFixed(2) }}
+          </div>
+        </template>
+      </template>
+
+      <p
+        v-else
+        class="xs muted railhint"
+      >
+        提问后这里会列出本次召回的 Schema、指标口径与样例；召回上下文只来自已发布语义层。
+      </p>
+
+      <div class="sep" />
+      <div class="b sm">
+        本次调用链
       </div>
-    </section>
+      <div class="chain">
+        <div
+          v-for="item in chain"
+          :key="item.key"
+          class="chain__row mono"
+        >
+          {{ item.index }} · {{ item.name }}
+          <span
+            class="chain__val"
+            :class="`chain__val--${item.tone}`"
+          >{{ item.value }}</span>
+        </div>
+      </div>
+    </aside>
   </section>
 </template>
 
 <style scoped>
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--iq-space-4);
-}
-
-.page-head h1 {
-  margin: 0;
-  font-size: var(--iq-font-size-xl);
-}
-
-.page-head__hint {
-  margin: var(--iq-space-1) 0 0;
-  max-width: 68ch;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
-  line-height: 1.6;
-}
-
-.ask-box {
-  display: flex;
-  gap: var(--iq-space-3);
-  align-items: flex-end;
-  padding: var(--iq-space-4);
-  border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-md);
-  background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
-}
-
-.ask-box__input {
+/* 对话页按原型 .chat 三栏：212 会话列表 / 1fr 对话流 / 268 召回上下文 */
+.chat {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr) 268px;
   flex: 1;
-  resize: vertical;
-  border: 1px solid var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-sm);
-  padding: var(--iq-space-3);
-  background: var(--iq-color-bg);
-  color: var(--iq-color-text);
-  font-size: var(--iq-font-size-sm);
+  min-height: 0;
+  overflow: hidden;
 }
 
-.btn {
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  cursor: pointer;
+.col {
+  overflow: auto;
 }
 
-.btn--ghost {
-  background: var(--iq-color-surface);
-  border-color: var(--iq-color-border-strong);
-  color: var(--iq-color-text);
+.col--l {
+  padding: 10px;
+  border-right: 1px solid var(--iq-color-border);
+  background: #fbfcfe;
 }
 
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.col--r {
+  padding: 12px;
+  border-left: 1px solid var(--iq-color-border);
+  background: #fbfcfe;
 }
 
-.timeline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--iq-space-4);
+.new-chat {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.colhead {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline__item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
-}
-
-.timeline__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--iq-color-border-strong);
-}
-
-.timeline__item--active .timeline__dot {
-  background: var(--iq-color-primary);
-}
-
-.timeline__item--done .timeline__dot {
-  background: var(--iq-color-success);
-}
-
-.timeline__item--error .timeline__dot {
-  background: var(--iq-color-danger);
-}
-
-.timeline__item--done {
-  color: var(--iq-color-success);
-}
-
-.timeline__item--error {
-  color: var(--iq-color-danger);
-}
-
-.card {
-  padding: var(--iq-space-4) var(--iq-space-5);
-  border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-md);
-  background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
-}
-
-.card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--iq-space-3);
-}
-
-.card__title {
-  margin: 0;
-  font-size: var(--iq-font-size-md);
-  font-weight: 600;
-}
-
-.card__meta {
-  color: var(--iq-color-text-muted);
+  padding: 4px 8px;
+  color: var(--iq-color-text-faint);
   font-size: var(--iq-font-size-xs);
 }
 
+.chatlist {
+  display: flex;
+  flex-direction: column;
+}
+
+.chatlist__item {
+  display: block;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.chatlist__item:hover {
+  background: #eef2f7;
+}
+
+.chatlist__item.on {
+  background: #e8edf8;
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.colempty {
+  margin: 8px 8px 0;
+  line-height: 1.6;
+}
+
+.scope {
+  margin: 0;
+  padding: 0 8px;
+  line-height: 1.7;
+}
+
+.scope b {
+  color: var(--iq-color-text);
+  font-weight: 600;
+}
+
+.chatmain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stream {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 20px 26px 8px;
+  overflow: auto;
+}
+
+/* ---------- 空状态 ---------- */
+.greet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 16px 26px;
+  text-align: center;
+}
+
+.greet__logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--iq-gradient-brand);
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.28);
+  color: #fff;
+  font-size: var(--iq-font-size-sm);
+  font-weight: 700;
+}
+
+.greet h2 {
+  margin: 4px 0 0;
+  font-size: var(--iq-font-size-xl);
+  letter-spacing: -0.2px;
+}
+
+.greet__lead {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--iq-color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.greet__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------- 消息 ---------- */
+.msg {
+  display: flex;
+  gap: 12px;
+}
+
+.msg--u {
+  justify-content: flex-end;
+}
+
+.who {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: var(--iq-font-size-xs);
+  font-weight: 600;
+}
+
+.who--u {
+  order: 2;
+  background: #0f172a;
+}
+
+.who--a {
+  background: var(--iq-gradient-brand);
+}
+
+.bubble {
+  flex: 1;
+  min-width: 0;
+}
+
+.bubble--u {
+  flex: 0 1 auto;
+  max-width: 76%;
+  padding: 10px 13px;
+  border: 1px solid var(--iq-color-primary-border);
+  border-radius: 10px;
+  background: var(--iq-color-primary-soft);
+  color: #1e293b;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.blk {
+  margin-top: 8px;
+}
+
+/* ---------- 步骤条 ---------- */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+  background: #fcfdff;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--iq-color-neutral);
+  font-size: 10.5px;
+}
+
+.step i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--iq-color-neutral-soft);
+  color: var(--iq-color-text-faint);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.step--done i {
+  background: #dcfce7;
+  color: var(--iq-color-success);
+}
+
+.step--active {
+  border-color: #c7d2fe;
+  color: var(--iq-color-primary-strong);
+}
+
+.step--active i {
+  background: var(--iq-color-primary-border);
+  color: var(--iq-color-primary-strong);
+}
+
+.step--error {
+  border-color: var(--iq-color-danger-border);
+  color: var(--iq-color-danger);
+}
+
+.step--error i {
+  background: #fee2e2;
+  color: var(--iq-color-danger);
+}
+
+.step__ms {
+  color: var(--iq-color-text-faint);
+  font-style: normal;
+}
+
+/* ---------- 澄清 / 申请 / 提示 ---------- */
+.card.apply,
+.card.clarify {
+  padding: 12px 14px;
+}
+
+.apply__title,
+.clarify__title {
+  margin: 0 0 4px;
+  font-size: var(--iq-font-size-sm);
+  font-weight: 600;
+}
+
 .hint {
-  margin: var(--iq-space-2) 0;
+  margin: 4px 0 8px;
   color: var(--iq-color-text-muted);
   font-size: var(--iq-font-size-sm);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .clarify__options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--iq-space-2);
-  margin: var(--iq-space-3) 0;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.clarify__options .chip {
+  cursor: pointer;
 }
 
 .clarify__free {
   display: flex;
-  gap: var(--iq-space-2);
+  gap: 8px;
 }
 
 .clarify__input {
   flex: 1;
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--iq-color-border-strong);
   border-radius: var(--iq-radius-sm);
-  padding: 8px 12px;
-  background: var(--iq-color-bg);
+  background: #fff;
   color: var(--iq-color-text);
-  font-size: var(--iq-font-size-sm);
+  font-size: 12.5px;
+  outline: none;
 }
 
-.insight {
-  display: flex;
-  flex-direction: column;
-  gap: var(--iq-space-2);
-  margin: var(--iq-space-3) 0;
-  padding: var(--iq-space-3);
-  list-style: none;
-  border-left: 3px solid var(--iq-color-primary);
+.clarify__input:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
+}
+
+.apply__input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--iq-color-border-strong);
   border-radius: var(--iq-radius-sm);
-  background: var(--iq-color-surface);
+  background: #fff;
   color: var(--iq-color-text);
-  font-size: var(--iq-font-size-sm);
-  line-height: 1.7;
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
 }
 
-.insight li {
+.apply__actions {
   display: flex;
-  gap: var(--iq-space-2);
-  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.insight__index {
-  flex: none;
-  color: var(--iq-color-primary);
-  font-size: var(--iq-font-size-xs);
+.apply__done {
+  margin: 0;
+  color: var(--iq-color-success);
+  font-size: var(--iq-font-size-sm);
 }
 
 .notice {
   display: flex;
   align-items: center;
-  gap: var(--iq-space-3);
-  padding: var(--iq-space-3) var(--iq-space-4);
-  border: 1px solid var(--iq-color-warning, #f59e0b);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--iq-color-warning-border);
   border-radius: var(--iq-radius-md);
-  background: var(--iq-color-warning-soft, #fffbeb);
-}
-
-.notice__dot {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--iq-color-warning, #f59e0b);
+  background: var(--iq-color-warning-soft);
 }
 
 .notice__text {
@@ -1020,190 +1826,360 @@ function nextPage(): void {
   line-height: 1.6;
 }
 
-.view-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--iq-space-2);
-  margin: var(--iq-space-3) 0;
-}
-
-.view-toggle__btn {
-  border: 1px solid var(--iq-color-border-strong);
-  border-radius: 999px;
-  padding: 4px 14px;
-  background: var(--iq-color-surface);
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
-  cursor: pointer;
-}
-
-.view-toggle__btn--on {
-  border-color: var(--iq-color-primary);
-  background: var(--iq-color-primary);
-  color: #fff;
-}
-
-.view-toggle__hint {
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
-}
-
-.chart-fallback {
-  margin: var(--iq-space-3) 0 0;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
-}
-
-.apply {
-  display: flex;
-  flex-direction: column;
-  gap: var(--iq-space-3);
-}
-
 .apply-entry {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--iq-space-3);
+  gap: 10px;
 }
 
-.apply-entry__hint {
+/* ---------- SQL / 结果卡 ---------- */
+.card.sq {
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.sqhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+  background: var(--iq-color-surface-muted);
   color: var(--iq-color-text-muted);
+  font-size: 11.5px;
+}
+
+pre.code {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
+  font-family: var(--iq-font-mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+pre.code .k {
+  color: #a5b4fc;
+  font-weight: 600;
+}
+
+pre.code .k2 {
+  color: #67e8f9;
+}
+
+pre.code .s {
+  color: #fcd34d;
+}
+
+pre.code .c {
+  color: #64748b;
+  font-style: italic;
+}
+
+.tblbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-left: 2px solid var(--iq-color-primary);
+  border-radius: 0 6px 6px 0;
+  background: #f8f9ff;
+  color: var(--iq-color-primary-strong);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.resultchart {
+  padding: 4px 14px 10px;
+  border-top: 1px solid var(--iq-color-border-soft);
+}
+
+.chart-fallback {
+  margin: 0;
+  padding: 8px 14px 0;
+  color: var(--iq-color-text-faint);
   font-size: var(--iq-font-size-xs);
 }
 
-.apply__input {
-  resize: vertical;
-  border: 1px solid var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-sm);
-  padding: var(--iq-space-3);
-  background: var(--iq-color-bg);
-  color: var(--iq-color-text);
-  font-size: var(--iq-font-size-sm);
+.result :deep(.iq-table-shell),
+.card.sq :deep(.iq-table-shell) {
+  border: 0;
+  border-radius: 0;
 }
 
-.apply__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--iq-space-2);
-}
-
-.apply__done {
-  margin: 0;
-  color: var(--iq-color-success);
-  font-size: var(--iq-font-size-sm);
-}
-
-.sql {
-  margin: var(--iq-space-3) 0;
-  border: 1px dashed var(--iq-color-border);
-  border-radius: var(--iq-radius-sm);
-}
-
-.sql__code {
-  margin: 0;
-  padding: var(--iq-space-3);
-  overflow-x: auto;
-  font-family: var(--iq-font-mono);
-  font-size: 12px;
-  white-space: pre-wrap;
+.card.sq :deep(.iq-table-shell__footer) {
+  border-top: 1px solid var(--iq-color-border-soft);
+  background: #fff;
 }
 
 .pager {
   display: flex;
   align-items: center;
-  gap: var(--iq-space-3);
-  font-size: var(--iq-font-size-sm);
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
 }
 
-.link-btn {
-  border: 0;
+.insightcard {
+  padding: 12px 14px;
+  background: #fbfcff;
+}
+
+.insightcard__title {
+  margin-bottom: 6px;
+}
+
+.insight {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
   padding: 0;
-  background: none;
-  color: var(--iq-color-primary);
+  color: #334155;
   font-size: var(--iq-font-size-sm);
+  line-height: 1.75;
+  list-style: none;
+}
+
+.insight li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.insight__dot {
+  color: var(--iq-color-accent);
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.chips .chip {
   cursor: pointer;
 }
 
-.link-btn:disabled {
-  color: var(--iq-color-text-muted);
-  cursor: not-allowed;
-}
-
-.feedback {
-  margin-top: var(--iq-space-4);
-  padding-top: var(--iq-space-3);
-  border-top: 1px dashed var(--iq-color-border);
+.resultfoot {
   display: flex;
-  flex-direction: column;
-  gap: var(--iq-space-2);
-}
-
-.feedback__row {
-  display: flex;
-  align-items: center;
-  gap: var(--iq-space-2);
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  color: var(--iq-color-text-faint);
 }
 
-.feedback__label {
-  font-size: var(--iq-font-size-sm);
-  color: var(--iq-color-text-muted);
+.resultfoot .btn--on,
+.btn--on {
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-color-primary-strong);
 }
 
-.feedback__btn--on {
-  border-color: var(--iq-color-primary);
-  color: var(--iq-color-primary);
-}
-
+/* ---------- 反馈 ---------- */
 .feedback__status {
-  margin: 0;
-  font-size: var(--iq-font-size-sm);
-  color: var(--iq-color-success, #157347);
+  margin: 8px 0 0;
+  color: var(--iq-color-success);
+  font-size: var(--iq-font-size-xs);
 }
 
 .feedback__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-2);
-  padding: var(--iq-space-3);
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
   border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-md);
-  background: var(--iq-color-surface);
+  border-radius: 8px;
+  background: var(--iq-color-surface-muted);
 }
 
 .feedback__reasons {
   display: flex;
-  gap: var(--iq-space-3);
   flex-wrap: wrap;
+  gap: 12px;
   font-size: var(--iq-font-size-sm);
 }
 
 .feedback__reason {
   display: inline-flex;
   align-items: center;
-  gap: var(--iq-space-1);
+  gap: 4px;
   cursor: pointer;
 }
 
 .feedback__comment {
   width: 100%;
-  resize: vertical;
-  font: inherit;
-  padding: var(--iq-space-2);
+  padding: 8px;
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-sm);
+  font: inherit;
+  font-size: var(--iq-font-size-sm);
+  resize: vertical;
 }
 
 .feedback__actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--iq-space-2);
+  gap: 8px;
 }
 
 .feedback__error {
-  margin: 0;
-  font-size: var(--iq-font-size-sm);
-  color: var(--iq-color-danger, #b42318);
+  margin: 8px 0 0;
+  color: var(--iq-color-danger);
+  font-size: var(--iq-font-size-xs);
+}
+
+/* ---------- 输入区 ---------- */
+.composer {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--iq-color-border);
+  background: #fff;
+}
+
+.composer__box {
+  padding: 8px 10px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.composer__box:focus-within {
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.composer__input {
+  width: 100%;
+  height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--iq-color-text);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.composer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.composer__hint {
+  margin-right: 8px;
+}
+
+/* ---------- 右栏 ---------- */
+.railhint {
+  margin: 4px 0 10px;
+  line-height: 1.6;
+}
+
+.ctx {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ctx__name {
+  color: var(--iq-color-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ctx__detail {
+  margin-top: 2px;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.bar {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--iq-gradient-brand);
+}
+
+.ctx__rel {
+  margin-top: 3px;
+}
+
+.chain {
+  margin-top: 4px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  line-height: 2;
+}
+
+.chain__val {
+  margin-left: 6px;
+}
+
+.chain__val--done {
+  color: var(--iq-color-success);
+}
+
+.chain__val--active {
+  color: var(--iq-color-primary-strong);
+}
+
+.chain__val--error {
+  color: var(--iq-color-danger);
+}
+
+.chain__val--pending {
+  color: var(--iq-color-text-faint);
+}
+
+@media (max-width: 1180px) {
+  .chat {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+
+  .col--r {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .col--l {
+    display: none;
+  }
+
+  .stream {
+    padding: 14px 14px 8px;
+  }
 }
 </style>

@@ -218,14 +218,14 @@ function submit(): void {
         <footer class="panel__foot">
           <button
             type="button"
-            class="btn btn--ghost"
+            class="btn ghost"
             @click="emit('close')"
           >
             取消
           </button>
           <button
             type="submit"
-            class="btn"
+            class="btn pri"
             :disabled="submitting"
           >
             {{ submitting ? "提交中…" : "保存并测试连接" }}
@@ -244,52 +244,59 @@ function submit(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--iq-space-4);
+  padding: 16px;
   background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
 }
 
 .panel {
   width: min(620px, 100%);
   max-height: 90vh;
   overflow-y: auto;
-  border-radius: var(--iq-radius-md);
+  border: 1px solid var(--iq-color-border);
+  border-radius: 12px;
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-md);
+  box-shadow: var(--iq-shadow-lg);
 }
 
 .panel__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--iq-space-4) var(--iq-space-5);
-  border-bottom: 1px solid var(--iq-color-border);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
 }
 
 .panel__head h2 {
   margin: 0;
-  font-size: var(--iq-font-size-lg);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .icon {
   border: 0;
   background: none;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xl);
+  color: var(--iq-color-text-faint);
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
+}
+
+.icon:hover {
+  color: var(--iq-color-text);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-3);
-  padding: var(--iq-space-5);
+  gap: 12px;
+  padding: 14px 16px 16px;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--iq-space-3);
+  gap: 10px;
 }
 
 .grid--three {
@@ -299,8 +306,8 @@ function submit(): void {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: var(--iq-font-size-sm);
+  gap: 4px;
+  font-size: 10.5px;
 }
 
 .field > span {
@@ -309,67 +316,50 @@ function submit(): void {
 
 .field input,
 .field select {
+  height: 30px;
+  padding: 0 9px;
   border: 1px solid var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 10px;
-  font-size: var(--iq-font-size-sm);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--iq-color-text);
   font-family: inherit;
-  background: var(--iq-color-surface);
+  font-size: 12px;
+  outline: none;
 }
 
 .field input:focus,
 .field select:focus {
-  outline: none;
-  border-color: var(--iq-color-primary);
+  border-color: #a5b4fc;
   box-shadow: var(--iq-focus-ring);
 }
 
 .field em {
   color: var(--iq-color-danger);
-  font-size: var(--iq-font-size-xs);
+  font-size: 10px;
   font-style: normal;
 }
 
 .field small {
   color: var(--iq-color-text-muted);
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.6;
 }
 
 .form__error {
   margin: 0;
   padding: 8px 10px;
-  border-radius: var(--iq-radius-sm);
+  border: 1px solid #fecaca;
+  border-radius: 7px;
   background: var(--iq-color-danger-soft);
   color: var(--iq-color-danger);
-  font-size: var(--iq-font-size-sm);
+  font-size: 11px;
 }
 
 .panel__foot {
   display: flex;
   justify-content: flex-end;
-  gap: var(--iq-space-3);
-  padding-top: var(--iq-space-2);
-}
-
-.btn {
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-sm);
-  padding: 9px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btn--ghost {
-  background: transparent;
-  border-color: var(--iq-color-border-strong);
-  color: var(--iq-color-text);
+  gap: 8px;
+  padding-top: 4px;
 }
 
 @media (max-width: 560px) {

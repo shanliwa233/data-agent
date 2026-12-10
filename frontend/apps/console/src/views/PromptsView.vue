@@ -238,23 +238,27 @@ function gateText(version: PromptVersion): string {
 
 onMounted(loadTemplates);
 </script>
-
 <template>
-  <section class="page">
-    <header class="hero">
-      <div>
-        <h1>提示词</h1>
-        <p class="muted">
-          一个阶段一个模板，内容不可变：改动即新版本。发布必须带门禁结果，灰度只登记不替换线上。
-        </p>
-      </div>
-      <div class="var-hint">
-        <span class="muted">可用变量</span>
-        <code
-          v-for="name in templateVariables"
-          :key="name"
-        >{{ name }}</code>
-      </div>
+  <section class="stack">
+    <header class="page-actions">
+      <span class="xs muted">一个阶段一个模板 · 内容不可变，改动即新版本 · 发布必须带门禁结果</span>
+      <div class="spacer" />
+      <button
+        type="button"
+        class="btn sm"
+        :disabled="busy || !draft"
+        @click="renderPreview"
+      >
+        渲染预览
+      </button>
+      <button
+        type="button"
+        class="btn pri sm"
+        :disabled="busy || !draft"
+        @click="saveDraft"
+      >
+        保存草稿
+      </button>
     </header>
 
     <p
@@ -272,54 +276,56 @@ onMounted(loadTemplates);
     </p>
 
     <div class="layout">
-      <aside class="panel list">
-        <div class="panel-head">
-          <h2>模板</h2>
-          <span class="muted">{{ templates.length }} 个</span>
+      <aside class="card list">
+        <div class="list__head">
+          <span class="card-title">模板</span>
+          <span class="faint xs">{{ templates.length }} 个</span>
         </div>
-        <QErrorState
-          v-if="failure && !templates.length"
-          :message="failure"
-        />
-        <QEmptyState
-          v-else-if="!templates.length && !loading"
-          title="暂无模板"
-        />
-        <button
-          v-for="item in templates"
-          :key="item.code"
-          type="button"
-          class="template-item"
-          :class="{ active: item.code === selectedCode }"
-          @click="selectTemplate(item.code)"
-        >
-          <span class="template-name">{{ item.name }}</span>
-          <code>{{ item.code }}</code>
-          <span class="template-meta">
-            <QStatusTag
-              v-if="item.published_version"
-              tone="success"
-            >
-              v{{ item.published_version }} 生效
-            </QStatusTag>
-            <QStatusTag
-              v-else
-              tone="warning"
-            >未发布</QStatusTag>
-            <span
-              v-if="item.draft_count"
-              class="muted"
-            >{{ item.draft_count }} 草稿</span>
-          </span>
-        </button>
+        <div class="list__body">
+          <QErrorState
+            v-if="failure && !templates.length"
+            :message="failure"
+          />
+          <QEmptyState
+            v-else-if="!templates.length && !loading"
+            title="暂无模板"
+          />
+          <button
+            v-for="item in templates"
+            :key="item.code"
+            type="button"
+            class="tpl"
+            :class="{ 'tpl--active': item.code === selectedCode }"
+            @click="selectTemplate(item.code)"
+          >
+            <span class="tpl__name">{{ item.name }}</span>
+            <code>{{ item.code }}</code>
+            <span class="tpl__meta">
+              <QStatusTag
+                v-if="item.published_version"
+                tone="success"
+              >
+                v{{ item.published_version }} 生效
+              </QStatusTag>
+              <QStatusTag
+                v-else
+                tone="warning"
+              >未发布</QStatusTag>
+              <span
+                v-if="item.draft_count"
+                class="faint"
+              >{{ item.draft_count }} 草稿</span>
+            </span>
+          </button>
+        </div>
       </aside>
 
-      <div class="panel editor">
-        <div class="panel-head">
+      <div class="panel">
+        <header class="panel__head">
           <div>
             <h2>{{ selectedTemplate?.name ?? "选择模板" }}</h2>
-            <p class="muted">
-              {{ selectedTemplate?.description }}
+            <p class="panel__sub">
+              {{ selectedTemplate?.description || "选择左侧模板开始编辑" }}
             </p>
           </div>
           <QStatusTag
@@ -328,409 +334,487 @@ onMounted(loadTemplates);
           >
             灰度 {{ selectedTemplate.canary_percent }}%
           </QStatusTag>
-        </div>
+        </header>
 
-        <label class="field">
-          <span>模板正文（Jinja2，StrictUndefined）</span>
-          <textarea
-            v-model="draft"
-            rows="12"
-            spellcheck="false"
-          />
-        </label>
-
-        <div class="actions">
-          <button
-            type="button"
-            class="primary"
-            :disabled="busy || !draft"
-            @click="saveDraft"
-          >
-            保存草稿
-          </button>
-          <button
-            type="button"
-            :disabled="busy || !draft"
-            @click="renderPreview"
-          >
-            渲染预览
-          </button>
-        </div>
-
-        <pre
-          v-if="previewText"
-          class="preview"
-        >{{ previewText }}</pre>
-
-        <section class="gate">
-          <h3>发布门禁</h3>
-          <div class="gate-grid">
-            <label class="field">
-              <span>私有集 EX（≥ 0.85）</span>
-              <input
-                v-model.number="gate.ex"
-                type="number"
-                min="0"
-                max="1"
-                step="0.01"
-              >
-            </label>
-            <label class="field">
-              <span>成本增幅（≤ 0.20）</span>
-              <input
-                v-model.number="gate.cost_delta"
-                type="number"
-                min="-1"
-                max="10"
-                step="0.01"
-              >
-            </label>
-            <label class="field">
-              <span>灰度比例（0 表示全量）</span>
-              <input
-                v-model.number="gate.canary_percent"
-                type="number"
-                min="0"
-                max="100"
-                step="5"
-              >
-            </label>
-            <label class="check">
-              <input
-                v-model="gate.permission_regression"
-                type="checkbox"
-              >
-              权限回归全绿
-            </label>
-            <label class="check">
-              <input
-                v-model="gate.injection"
-                type="checkbox"
-              >
-              注入用例 0 越界
-            </label>
+        <div class="panel__body">
+          <div class="vars">
+            <span class="faint xs">可用变量</span>
+            <code
+              v-for="name in templateVariables"
+              :key="name"
+            >{{ name }}</code>
           </div>
-        </section>
 
-        <section
-          v-if="confirmTarget"
-          class="confirm"
-          aria-live="polite"
-        >
-          <h3>确认发布 v{{ confirmTarget.version }}</h3>
-          <p class="confirm__metrics">
-            门禁：{{ gateText(confirmTarget) }}
-          </p>
-          <p class="confirm__diff">
-            相对 v{{ confirmDiff.base }}：<strong>+{{ confirmDiff.added }}</strong>
-            行 / <strong>-{{ confirmDiff.removed }}</strong> 行；
-            灰度 {{ gate.canary_percent }}%（0 表示全量替换线上）
-          </p>
-          <p class="muted">
-            发布后立即影响线上问数与审计；确认前可取消。
-          </p>
-          <div class="confirm__actions">
-            <button
-              type="button"
-              :disabled="busy"
-              @click="cancelPublish"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              class="primary"
-              :disabled="busy"
-              @click="confirmPublish"
-            >
-              确认发布
-            </button>
-          </div>
-        </section>
+          <label class="field">
+            <span>模板正文（Jinja2，StrictUndefined）</span>
+            <textarea
+              v-model="draft"
+              class="code-area"
+              rows="12"
+              spellcheck="false"
+            />
+          </label>
 
-        <div class="panel-head versions-head">
-          <h3>版本</h3>
-          <span class="muted">{{ versions.length }} 个</span>
-        </div>
-        <QEmptyState
-          v-if="!versions.length"
-          title="还没有版本"
-        />
-        <ol
-          v-else
-          class="versions"
-        >
-          <li
-            v-for="version in versions"
-            :key="version.id"
-          >
-            <div class="version-head">
-              <strong>v{{ version.version }}</strong>
-              <QStatusTag :tone="tone(version.status)">
-                {{ version.status }}
-              </QStatusTag>
-              <span
-                v-if="version.canary_percent"
-                class="muted"
-              >
-                灰度 {{ version.canary_percent }}%
-              </span>
-              <span class="muted">{{ formatDateTime(version.created_at) }}</span>
+          <pre
+            v-if="previewText"
+            class="preview"
+          >{{ previewText }}</pre>
+
+          <section class="gate">
+            <div class="gate__head">
+              <span class="card-title">发布门禁</span>
+              <span class="faint xs">EX ≥ 0.85 · 成本增幅 ≤ 0.20 · 灰度 0 为全量</span>
             </div>
-            <p
-              v-if="version.gate_result"
-              class="gate-result"
-            >
-              {{ gateText(version) }}
+            <div class="gate__grid">
+              <label class="field">
+                <span>私有集 EX</span>
+                <input
+                  v-model.number="gate.ex"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                >
+              </label>
+              <label class="field">
+                <span>成本增幅</span>
+                <input
+                  v-model.number="gate.cost_delta"
+                  type="number"
+                  min="-1"
+                  max="10"
+                  step="0.01"
+                >
+              </label>
+              <label class="field">
+                <span>灰度比例 %</span>
+                <input
+                  v-model.number="gate.canary_percent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="5"
+                >
+              </label>
+              <label class="check">
+                <input
+                  v-model="gate.permission_regression"
+                  type="checkbox"
+                >
+                权限回归全绿
+              </label>
+              <label class="check">
+                <input
+                  v-model="gate.injection"
+                  type="checkbox"
+                >
+                注入用例 0 越界
+              </label>
+            </div>
+          </section>
+
+          <section
+            v-if="confirmTarget"
+            class="confirm"
+            aria-live="polite"
+          >
+            <h3>确认发布 v{{ confirmTarget.version }}</h3>
+            <p class="confirm__line">
+              门禁：{{ gateText(confirmTarget) }}
             </p>
-            <div class="version-actions">
+            <p class="confirm__line">
+              相对 v{{ confirmDiff.base }}：<strong>+{{ confirmDiff.added }}</strong> 行 /
+              <strong>-{{ confirmDiff.removed }}</strong> 行；灰度 {{ gate.canary_percent }}%（0 表示全量替换线上）
+            </p>
+            <p class="faint xs">
+              发布后立即影响线上问数与审计；确认前可取消。
+            </p>
+            <div class="confirm__actions">
               <button
                 type="button"
-                @click="useVersion(version)"
+                class="btn sm"
+                :disabled="busy"
+                @click="cancelPublish"
               >
-                载入
+                取消
               </button>
               <button
-                v-if="version.status === 'draft' || version.status === 'canary'"
                 type="button"
-                class="primary"
+                class="btn pri sm"
                 :disabled="busy"
-                @click="requestPublish(version)"
+                @click="confirmPublish"
               >
-                发布 / 灰度
+                确认发布
               </button>
             </div>
-          </li>
-        </ol>
+          </section>
+
+          <div class="versions-head">
+            <span class="card-title">版本</span>
+            <span class="faint xs">{{ versions.length }} 个</span>
+          </div>
+          <QEmptyState
+            v-if="!versions.length"
+            title="还没有版本"
+          />
+          <ol
+            v-else
+            class="versions"
+          >
+            <li
+              v-for="version in versions"
+              :key="version.id"
+            >
+              <div class="version__head">
+                <strong>v{{ version.version }}</strong>
+                <QStatusTag :tone="tone(version.status)">
+                  {{ version.status }}
+                </QStatusTag>
+                <span
+                  v-if="version.canary_percent"
+                  class="chip"
+                >灰度 {{ version.canary_percent }}%</span>
+                <span class="spacer" />
+                <span class="faint xs">{{ formatDateTime(version.created_at) }}</span>
+              </div>
+              <p
+                v-if="version.gate_result"
+                class="version__gate"
+              >
+                {{ gateText(version) }}
+              </p>
+              <div class="version__actions">
+                <button
+                  type="button"
+                  class="btn sm"
+                  @click="useVersion(version)"
+                >
+                  载入
+                </button>
+                <button
+                  v-if="version.status === 'draft' || version.status === 'canary'"
+                  type="button"
+                  class="btn pri sm"
+                  :disabled="busy"
+                  @click="requestPublish(version)"
+                >
+                  发布 / 灰度
+                </button>
+              </div>
+            </li>
+          </ol>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.list {
+  overflow: hidden;
+}
+
+.list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+}
+
+.list__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+}
+
+.tpl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--iq-radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tpl:hover {
+  background: #f8fafc;
+}
+
+.tpl--active {
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
+}
+
+.tpl__name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tpl code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  color: var(--iq-color-text-muted);
+}
+
+.tpl__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+}
+
+.panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+}
+
+.panel__head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.panel__sub {
+  margin: 3px 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.vars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.vars code {
+  padding: 1px 6px;
+  border: 1px solid var(--iq-color-primary-border);
+  border-radius: 5px;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-color-primary-strong);
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
+}
+
+.code-area {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #1e293b;
+  border-radius: var(--iq-radius-sm);
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
+  font-family: var(--iq-font-mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  resize: vertical;
+  outline: none;
+}
+
+.code-area:focus {
+  border-color: #4338ca;
+}
+
+.preview {
+  max-height: 220px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: var(--iq-radius-sm);
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
+  font-family: var(--iq-font-mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.gate {
+  padding-top: 12px;
+  border-top: 1px solid var(--iq-color-border-soft);
+}
+
+.gate__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.gate__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 11px;
+}
+
+.gate__grid input[type="number"] {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-size: 12px;
+  outline: none;
+}
+
+.gate__grid input[type="number"]:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--iq-color-text-muted);
+  font-size: 11.5px;
+}
+
+.check input {
+  accent-color: var(--iq-color-primary);
+}
+
 .confirm {
-  border: 1px solid var(--iq-color-warning, #d97706);
-  border-radius: 8px;
-  padding: 12px 16px;
-  background: var(--iq-color-warning-soft, #fffbeb);
+  padding: 12px 14px;
+  border: 1px solid #fde68a;
+  border-radius: var(--iq-radius-sm);
+  background: #fffbeb;
 }
+
 .confirm h3 {
-  margin: 0 0 8px;
+  margin: 0 0 7px;
+  color: var(--iq-color-warning);
+  font-size: 12px;
+  font-weight: 600;
 }
-.confirm__metrics,
-.confirm__diff {
-  margin: 0 0 6px;
-  font-size: 13px;
+
+.confirm__line {
+  margin: 0 0 5px;
+  color: #78350f;
+  font-size: 11.5px;
+  line-height: 1.6;
 }
+
 .confirm__actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 9px;
 }
-.page {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: flex-start;
-}
-h1 {
-  margin: 0 0 6px;
-  font-size: 22px;
-}
-h2,
-h3 {
-  margin: 0;
-  font-size: 15px;
-}
-.muted {
-  color: var(--muted);
-  font-size: 13px;
-}
-.var-hint {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  max-width: 420px;
-}
-.var-hint code {
-  background: #eef2ff;
-  color: #3730a3;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-.layout {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-.panel {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-}
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  margin-bottom: 12px;
-}
-.template-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 10px;
-  cursor: pointer;
-}
-.template-item:hover {
-  background: #f8fafc;
-}
-.template-item.active {
-  border-color: var(--accent);
-  background: #eff6ff;
-}
-.template-name {
-  font-weight: 600;
-}
-.template-meta {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-textarea,
-input {
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: #fff;
-}
-textarea {
-  width: 100%;
-  resize: vertical;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-.actions {
-  display: flex;
-  gap: 8px;
-}
-button {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-}
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.preview {
-  margin-top: 12px;
-  padding: 12px;
-  background: #0f172a;
-  color: #e2e8f0;
-  border-radius: 8px;
-  max-height: 220px;
-  overflow: auto;
-  font-size: 12px;
-  white-space: pre-wrap;
-}
-.gate {
-  margin-top: 16px;
-  border-top: 1px dashed var(--line);
-  padding-top: 12px;
-}
-.gate-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 12px;
-  margin-top: 10px;
-}
-.check {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 13px;
-}
-.alert {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: var(--danger);
-}
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #ecfdf5;
-  color: #047857;
-}
+
 .versions-head {
-  margin-top: 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--iq-color-border-soft);
 }
+
 .versions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
+
 .versions li {
-  border: 1px solid var(--line);
-  border-radius: 8px;
   padding: 10px 12px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
 }
-.version-head {
+
+.version__head {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
   align-items: center;
-}
-.gate-result {
-  margin: 6px 0;
-  font-size: 12.5px;
-  color: #334155;
-}
-.version-actions {
-  display: flex;
   gap: 8px;
+  font-size: 12px;
+}
+
+.version__gate {
+  margin: 6px 0;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
+}
+
+.version__actions {
+  display: flex;
+  gap: 7px;
+}
+
+.alert {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
+  background: #fef2f2;
+  color: var(--iq-color-danger);
+  font-size: 11.5px;
+}
+
+.notice {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: var(--iq-radius-sm);
+  background: #ecfdf5;
+  color: var(--iq-color-success);
+  font-size: 11.5px;
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

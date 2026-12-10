@@ -69,17 +69,30 @@ function langfuseUrl(): string {
 
 <template>
   <section class="tracing">
-    <header class="tracing__head">
-      <div>
-        <h1>链路</h1>
-        <p class="muted">
-          一次问数在 Tempo 里是一条 trace：<code>t2sql.http</code> 接请求，<code>t2sql.ask</code>
-          是父 span，七个业务步各自一段。页面只读代理，避免前端直连 Tempo 跨域。
-        </p>
-      </div>
+    <header class="page-actions">
+      <span class="xs muted">一次问数一条 trace：t2sql.http 接请求，t2sql.ask 是父 span，七个业务步各一段</span>
+      <div class="spacer" />
+      <a
+        v-if="detail && config"
+        class="btn sm"
+        :href="lokiUrl()"
+        target="_blank"
+        rel="noreferrer"
+      >
+        同一 trace 的日志
+      </a>
+      <a
+        v-if="detail && config"
+        class="btn sm"
+        :href="langfuseUrl()"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Prompt 与补全
+      </a>
     </header>
 
-    <div class="tracing__bar">
+    <div class="card card--pad searchbar">
       <label>
         <span>trace_id / query_id</span>
         <input
@@ -89,28 +102,12 @@ function langfuseUrl(): string {
         />
       </label>
       <button
-        class="primary"
+        class="btn pri"
         :disabled="busy"
         @click="load"
       >
         {{ busy ? "查询中…" : "查链路" }}
       </button>
-      <a
-        v-if="detail && config"
-        :href="lokiUrl()"
-        target="_blank"
-        rel="noreferrer"
-      >
-        同一 trace 的日志
-      </a>
-      <a
-        v-if="detail && config"
-        :href="langfuseUrl()"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Prompt 与补全
-      </a>
     </div>
 
     <p
@@ -128,83 +125,90 @@ function langfuseUrl(): string {
 
     <template v-if="detail">
       <div class="kpis">
-        <div>
-          <span>span 数</span>
-          <strong>{{ detail.span_count }}</strong>
+        <div class="kpi">
+          <span class="kpi__lab">span 数</span>
+          <strong class="kpi__num">{{ detail.span_count }}</strong>
         </div>
-        <div>
-          <span>总耗时</span>
-          <strong>{{ Math.round(detail.total_ms) }} ms</strong>
+        <div class="kpi">
+          <span class="kpi__lab">总耗时</span>
+          <strong class="kpi__num">{{ Math.round(detail.total_ms) }} ms</strong>
         </div>
-        <div>
-          <span>最短 span</span>
-          <strong>{{ Math.round(narrowest) }} ms</strong>
+        <div class="kpi">
+          <span class="kpi__lab">最短 span</span>
+          <strong class="kpi__num">{{ Math.round(narrowest) }} ms</strong>
         </div>
-        <div>
-          <span>错误 span</span>
-          <strong>{{ detail.spans.filter((item) => item.status === "error").length }}</strong>
+        <div class="kpi">
+          <span class="kpi__lab">错误 span</span>
+          <strong class="kpi__num">{{ detail.spans.filter((item) => item.status === "error").length }}</strong>
         </div>
       </div>
 
       <section class="panel">
-        <h2>时间线</h2>
-        <ul class="spans">
-          <li
-            v-for="span in detail.spans"
-            :key="span.span_id"
-          >
-            <div class="spans__label">
-              <code>{{ span.name }}</code>
-              <small>{{ Math.round(span.duration_ms) }} ms</small>
-            </div>
-            <div class="spans__track">
-              <div
-                :class="tone(span.name, span.status)"
-                :style="width(span.start_ms, span.duration_ms)"
-              />
-            </div>
-          </li>
-        </ul>
+        <header class="panel__head">
+          <h2>时间线</h2>
+          <span class="faint xs">宽度按总耗时归一</span>
+        </header>
+        <div class="panel__body">
+          <ul class="spans">
+            <li
+              v-for="span in detail.spans"
+              :key="span.span_id"
+            >
+              <div class="spans__label">
+                <code>{{ span.name }}</code>
+                <small>{{ Math.round(span.duration_ms) }} ms</small>
+              </div>
+              <div class="spans__track">
+                <div
+                  :class="tone(span.name, span.status)"
+                  :style="width(span.start_ms, span.duration_ms)"
+                />
+              </div>
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="panel">
-        <h2>关键属性</h2>
-        <p class="muted">
-          单元格值、完整 SQL 参数、Authorization 头不进链路；这里只看得到指纹与计数。
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>span</th>
-              <th>属性</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="span in detail.spans"
-              :key="`attr-${span.span_id}`"
-            >
-              <td>
-                <code>{{ span.name }}</code>
-              </td>
-              <td>
-                <span
-                  v-for="(value, key) in span.attributes"
-                  :key="`${span.span_id}-${key}`"
-                  class="attr"
-                >
-                  {{ key }}={{ value }}
-                </span>
-                <span
-                  v-if="!Object.keys(span.attributes).length"
-                  class="muted"
-                >
-                  —
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <header class="panel__head">
+          <h2>关键属性</h2>
+          <span class="faint xs">只记指纹与计数，不记值</span>
+        </header>
+        <div class="panel__body">
+          <table class="t">
+            <thead>
+              <tr>
+                <th>span</th>
+                <th>属性</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="span in detail.spans"
+                :key="`attr-${span.span_id}`"
+              >
+                <td>
+                  <code>{{ span.name }}</code>
+                </td>
+                <td>
+                  <span
+                    v-for="(value, key) in span.attributes"
+                    :key="`${span.span_id}-${key}`"
+                    class="attr"
+                  >
+                    {{ key }}={{ value }}
+                  </span>
+                  <span
+                    v-if="!Object.keys(span.attributes).length"
+                    class="faint"
+                  >
+                    —
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </template>
   </section>
@@ -214,158 +218,216 @@ function langfuseUrl(): string {
 .tracing {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
-.tracing__head h1 {
-  margin: 0 0 6px;
-  font-size: 20px;
-}
-.tracing__bar {
+
+.searchbar {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
   flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
 }
-.tracing__bar label {
+
+.searchbar label {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
-  color: #475569;
-  min-width: 320px;
+  min-width: 300px;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
-input {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 8px;
-}
-button {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
+
+.searchbar input {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
   background: #fff;
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
+  color: var(--iq-color-text);
+  font-family: var(--iq-font-mono);
+  font-size: 11.5px;
+  outline: none;
 }
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+
+.searchbar input:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+
+a.btn {
+  text-decoration: none;
 }
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
-.kpis div {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px;
+
+.kpi {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  background: #fff;
+  gap: 3px;
+  padding: 11px 13px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
 }
-.kpis span {
-  color: var(--muted);
-  font-size: 12px;
+
+.kpi__lab {
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
-.kpis strong {
-  font-size: 18px;
+
+.kpi__num {
+  color: var(--iq-color-text);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
+
 .panel {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px;
-  background: #fff;
+  overflow: hidden;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
 }
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
 }
+
+.panel__head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.panel__body {
+  padding: 12px 14px;
+}
+
 .spans {
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  list-style: none;
 }
+
 .spans li {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 214px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
 }
+
 .spans__label {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11px;
 }
+
+.spans__label code {
+  overflow: hidden;
+  color: var(--iq-color-text);
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .spans__label small {
-  color: var(--muted);
+  flex: none;
+  color: var(--iq-color-text-faint);
+  font-size: 10px;
 }
+
 .spans__track {
-  background: #f1f5f9;
-  border-radius: 6px;
-  height: 16px;
   position: relative;
+  height: 14px;
+  border-radius: 4px;
+  background: #f1f5f9;
 }
+
 .bar {
   height: 100%;
-  border-radius: 6px;
-  background: #93c5fd;
+  border-radius: 4px;
+  background: #a5b4fc;
 }
+
 .bar--llm {
   background: #c4b5fd;
 }
+
 .bar--http {
   background: #cbd5e1;
 }
+
 .bar--error {
-  background: #fca5a5;
+  background: var(--iq-color-danger-border);
 }
-table {
+
+.t {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11.5px;
 }
-th,
-td {
+
+.t th,
+.t td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f2f4f8;
   text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
-th {
-  color: var(--muted);
+
+.t th {
+  background: #fafbfd;
+  border-bottom: 1px solid #e9edf3;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
 }
+
+.t tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.t code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+}
+
 .attr {
   display: inline-block;
-  margin: 0 8px 4px 0;
+  margin: 0 6px 4px 0;
   padding: 1px 6px;
-  border-radius: 6px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: 5px;
   background: #f8fafc;
-  color: #334155;
+  color: var(--iq-color-text-muted);
+  font-family: var(--iq-font-mono);
+  font-size: 10px;
 }
-.muted {
-  color: var(--muted);
-}
+
 .alert {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
   background: #fef2f2;
-  color: #b91c1c;
-  font-size: 13px;
+  color: var(--iq-color-danger);
+  font-size: 11.5px;
 }
 </style>

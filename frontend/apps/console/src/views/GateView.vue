@@ -167,12 +167,24 @@ onMounted(async () => {
 
 <template>
   <section class="gate">
-    <header>
-      <h1>发布门禁与灰度</h1>
-      <p class="muted">
-        灰度按 <code>sub</code> 哈希稳定分桶，同一用户始终落在同一侧；回滚只允许回到历史版本，
-        不接受临时改正文。每次调整与回滚都写审计。
-      </p>
+    <header class="page-actions">
+      <span class="xs muted">灰度按 sub 哈希稳定分桶 · 回滚只回历史版本，每次调整与回滚都写审计</span>
+      <div class="spacer" />
+      <label class="inline-field">
+        <span>模板</span>
+        <select
+          v-model="code"
+          @change="switchTemplate"
+        >
+          <option
+            v-for="item in templates"
+            :key="item.code"
+            :value="item.code"
+          >
+            {{ item.name }}（{{ item.code }}）
+          </option>
+        </select>
+      </label>
     </header>
 
     <p
@@ -188,175 +200,175 @@ onMounted(async () => {
       {{ notice }}
     </p>
 
-    <div class="toolbar">
-      <label>
-        <span>模板</span>
-        <select
-          v-model="code"
-          @change="switchTemplate"
-        >
-          <option
-            v-for="item in templates"
-            :key="item.code"
-            :value="item.code"
-          >
-            {{ item.name }}（{{ item.code }}）
-          </option>
-        </select>
-      </label>
-      <div class="facts">
-        <span>线上 <code>{{ current ? `v${current.version}` : "无" }}</code></span>
-        <span>灰度 <code>{{ canaryVersion ? `v${canaryVersion.version} @ ${canaryVersion.canary_percent}%` : "未开启" }}</code></span>
-      </div>
+    <div class="line-facts">
+      <span class="chip">线上 <code>{{ current ? `v${current.version}` : "无" }}</code></span>
+      <span class="chip">灰度 <code>{{ canaryVersion ? `v${canaryVersion.version} @ ${canaryVersion.canary_percent}%` : "未开启" }}</code></span>
     </div>
 
     <div class="panels">
       <section class="panel">
-        <h2>版本</h2>
-        <QEmptyState
-          v-if="!versions.length"
-          title="没有版本记录"
-        />
-        <ul
-          v-else
-          class="versions"
-        >
-          <li
-            v-for="version in versions"
-            :key="version.id"
-            :class="{ selected: version.id === selectedVersionId }"
-            @click="selectedVersionId = version.id"
+        <header class="panel__head">
+          <h2>版本</h2>
+          <span class="faint xs">{{ versions.length }} 个</span>
+        </header>
+        <div class="panel__body">
+          <QEmptyState
+            v-if="!versions.length"
+            title="没有版本记录"
+          />
+          <ul
+            v-else
+            class="versions"
           >
-            <div class="version-head">
-              <strong>v{{ version.version }}</strong>
-              <QStatusTag :tone="tone(version.status)">
-                {{ version.status }}
-              </QStatusTag>
-              <span
-                v-if="version.canary_percent"
-                class="muted"
-              >
-                {{ version.canary_percent }}%
-              </span>
-              <span class="muted">{{ formatDateTime(version.created_at) }}</span>
-            </div>
-            <p class="gate-line">
-              {{ gateVerdict(version) }}
-              <span
-                v-for="check in gateChecks(version)"
-                :key="check.code"
-                class="check"
-                :class="{ failed: !check.passed }"
-              >
-                {{ check.passed ? "✓" : "✗" }}{{ check.code }}
-              </span>
-            </p>
-          </li>
-        </ul>
+            <li
+              v-for="version in versions"
+              :key="version.id"
+              :class="{ selected: version.id === selectedVersionId }"
+              @click="selectedVersionId = version.id"
+            >
+              <div class="version-head">
+                <strong>v{{ version.version }}</strong>
+                <QStatusTag :tone="tone(version.status)">
+                  {{ version.status }}
+                </QStatusTag>
+                <span
+                  v-if="version.canary_percent"
+                  class="faint xs"
+                >{{ version.canary_percent }}%</span>
+                <span class="spacer" />
+                <span class="faint xs">{{ formatDateTime(version.created_at) }}</span>
+              </div>
+              <p class="gate-line">
+                {{ gateVerdict(version) }}
+                <span
+                  v-for="check in gateChecks(version)"
+                  :key="check.code"
+                  class="gate-check"
+                  :class="{ 'gate-check--failed': !check.passed }"
+                >
+                  {{ check.passed ? "✓" : "✗" }}{{ check.code }}
+                </span>
+              </p>
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="panel">
-        <h2>灰度比例</h2>
-        <p class="muted">
-          目标版本：{{ selectedVersion ? `v${selectedVersion.version}` : "未选择" }}；
-          线上版本不变，只把命中桶位的请求导到目标版本。
-        </p>
-        <div class="steps">
-          <button
-            v-for="step in [0, 5, 20, 50, 100]"
-            :key="step"
-            :class="{ active: percent === step }"
-            :disabled="busy || !selectedVersion"
-            @click="percent = step"
-          >
-            {{ step === 0 ? "关闭" : `${step}%` }}
-          </button>
-        </div>
-        <button
-          class="primary"
-          :disabled="busy || !selectedVersion"
-          @click="applyCanary"
-        >
-          应用 {{ percent }}%
-        </button>
-
-        <h2 class="rollback-title">
-          回滚
-        </h2>
-        <p class="muted">
-          回滚到版本号最大的历史版本，并把当前线上版本归档。二次确认后执行。
-        </p>
-        <button
-          v-if="!confirmingRollback"
-          class="danger"
-          :disabled="busy || !current"
-          @click="confirmingRollback = true"
-        >
-          回滚到上一版本
-        </button>
-        <div
-          v-else
-          class="confirm"
-        >
-          <label>
-            <span>原因（写入审计）</span>
-            <input
-              v-model="rollbackReason"
-              maxlength="200"
-              placeholder="例如：灰度 EX 低于基线 1pt"
-            >
-          </label>
-          <div class="confirm-actions">
-            <button @click="confirmingRollback = false">
-              取消
-            </button>
+        <header class="panel__head">
+          <h2>灰度比例</h2>
+          <span class="faint xs">线上版本不变，只导命中桶位</span>
+        </header>
+        <div class="panel__body">
+          <p class="hint">
+            目标版本：{{ selectedVersion ? `v${selectedVersion.version}` : "未选择" }}
+          </p>
+          <div class="steps">
             <button
-              class="danger"
-              :disabled="busy"
-              @click="doRollback"
+              v-for="step in [0, 5, 20, 50, 100]"
+              :key="step"
+              class="step"
+              :class="{ 'step--on': percent === step }"
+              :disabled="busy || !selectedVersion"
+              @click="percent = step"
             >
-              确认回滚
+              {{ step === 0 ? "关闭" : `${step}%` }}
             </button>
+          </div>
+          <div class="row-actions">
+            <button
+              class="btn pri sm"
+              :disabled="busy || !selectedVersion"
+              @click="applyCanary"
+            >
+              应用 {{ percent }}%
+            </button>
+          </div>
+
+          <div class="divider" />
+
+          <h3>回滚</h3>
+          <p class="hint">
+            回滚到版本号最大的历史版本，并把当前线上版本归档。二次确认后执行。
+          </p>
+          <button
+            v-if="!confirmingRollback"
+            class="btn danger sm"
+            :disabled="busy || !current"
+            @click="confirmingRollback = true"
+          >
+            回滚到上一版本
+          </button>
+          <div
+            v-else
+            class="confirm"
+          >
+            <label class="inline-field inline-field--block">
+              <span>原因（写入审计）</span>
+              <input
+                v-model="rollbackReason"
+                maxlength="200"
+                placeholder="例如：灰度 EX 低于基线 1pt"
+              >
+            </label>
+            <div class="row-actions">
+              <button
+                class="btn sm"
+                @click="confirmingRollback = false"
+              >
+                取消
+              </button>
+              <button
+                class="btn danger sm"
+                :disabled="busy"
+                @click="doRollback"
+              >
+                确认回滚
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="panel">
-        <h2>分桶自检</h2>
-        <p class="muted">
-          输入任意 <code>sub</code> 看它落在哪一侧，用于解释「为什么这个用户看到新版本」。
-        </p>
-        <div class="bucket-form">
-          <label>
-            <span>sub</span>
-            <input
-              v-model="bucketSub"
-              placeholder="sub_10231"
+        <header class="panel__head">
+          <h2>分桶自检</h2>
+          <span class="faint xs">解释「为什么这个用户看到新版本」</span>
+        </header>
+        <div class="panel__body">
+          <div class="bucket-form">
+            <label class="inline-field inline-field--block">
+              <span>sub</span>
+              <input
+                v-model="bucketSub"
+                placeholder="sub_10231"
+              >
+            </label>
+            <label class="inline-field inline-field--block">
+              <span>比例</span>
+              <select v-model.number="bucketPercent">
+                <option :value="5">5%</option>
+                <option :value="20">20%</option>
+                <option :value="50">50%</option>
+                <option :value="100">100%</option>
+              </select>
+            </label>
+            <button
+              class="btn sm"
+              :disabled="!bucketSub"
+              @click="checkBucket"
             >
-          </label>
-          <label>
-            <span>比例</span>
-            <select v-model.number="bucketPercent">
-              <option :value="5">5%</option>
-              <option :value="20">20%</option>
-              <option :value="50">50%</option>
-              <option :value="100">100%</option>
-            </select>
-          </label>
-          <button
-            :disabled="!bucketSub"
-            @click="checkBucket"
+              查询
+            </button>
+          </div>
+          <p
+            v-if="bucket"
+            class="bucket-result"
           >
-            查询
-          </button>
+            <code>{{ bucket.sub }}</code> 桶位 {{ bucket.bucket }} / 100，
+            {{ bucket.hit ? "命中" : "未命中" }} {{ bucket.percent }}% 灰度
+          </p>
         </div>
-        <p
-          v-if="bucket"
-          class="bucket-result"
-        >
-          <code>{{ bucket.sub }}</code> 桶位 {{ bucket.bucket }} / 100，
-          {{ bucket.hit ? "命中" : "未命中" }} {{ bucket.percent }}% 灰度
-        </p>
       </section>
     </div>
   </section>
@@ -366,175 +378,245 @@ onMounted(async () => {
 .gate {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
-h1 {
-  margin: 0 0 6px;
-  font-size: 20px;
-}
-h2 {
-  margin: 0;
-  font-size: 15px;
-}
-.muted {
-  color: var(--muted);
-  font-size: 12px;
-}
-.alert {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: var(--danger);
-}
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #ecfdf5;
-  color: #047857;
-}
-.toolbar {
+
+.inline-field {
   display: flex;
-  gap: 16px;
   align-items: center;
+  gap: 7px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+}
+
+.inline-field--block {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.inline-field select,
+.inline-field input {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.inline-field select:focus,
+.inline-field input:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
+}
+
+.line-facts {
+  display: flex;
   flex-wrap: wrap;
+  gap: 7px;
 }
-.toolbar label,
-.bucket-form label,
-.confirm label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
+
+.chip code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  color: var(--iq-color-text);
 }
-.facts {
-  display: flex;
-  gap: 12px;
-  font-size: 12px;
-  color: #475569;
-}
+
 .panels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 14px;
   align-items: start;
 }
+
 .panel {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
+}
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+}
+
+.panel__head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.panel__body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  padding: 12px 14px;
 }
+
+.panel__body h3 {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .versions {
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  list-style: none;
 }
+
 .versions li {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
   cursor: pointer;
 }
-.versions li.selected {
-  border-color: var(--accent);
-  background: #eff6ff;
+
+.versions li:hover {
+  border-color: #c7d2fe;
 }
+
+.versions li.selected {
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
+}
+
 .version-head {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
   align-items: center;
-  flex-wrap: wrap;
-}
-.version-head span:last-child {
-  margin-left: auto;
-}
-.gate-line {
-  margin: 6px 0 0;
+  gap: 7px;
   font-size: 12px;
-  color: #475569;
+}
+
+.gate-line {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 7px;
+  margin: 5px 0 0;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
 }
-.check.failed {
-  color: #b91c1c;
+
+.gate-check {
+  color: var(--iq-color-success);
 }
+
+.gate-check--failed {
+  color: var(--iq-color-danger);
+}
+
+.hint {
+  margin: 0;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .steps {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 6px;
 }
-button {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
+
+.step {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: 6px;
   background: #fff;
-  border-radius: 8px;
-  padding: 6px 12px;
+  color: var(--iq-color-text-muted);
+  font-size: 11.5px;
   cursor: pointer;
 }
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+
+.step:hover:not(:disabled) {
+  border-color: #a5b4fc;
+  color: var(--iq-color-text);
 }
-button.danger {
-  border-color: #fca5a5;
-  color: #b91c1c;
+
+.step--on {
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-color-primary-strong);
+  font-weight: 600;
 }
-button.active {
-  border-color: var(--accent);
-  color: var(--accent);
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
 }
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+
+.divider {
+  height: 1px;
+  margin: 3px 0;
+  background: var(--iq-color-border-soft);
 }
-.rollback-title {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
-}
+
 .confirm {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 8px;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
   background: #fef2f2;
 }
-.confirm-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-input,
-select {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 8px;
-}
+
 .bucket-form {
   display: flex;
-  gap: 10px;
-  align-items: flex-end;
   flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9px;
 }
+
 .bucket-result {
   margin: 0;
-  padding: 10px;
-  border-radius: 8px;
-  background: #f8fafc;
-  font-size: 13px;
+  padding: 9px 11px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: var(--iq-radius-sm);
+  background: #fbfcfd;
+  font-size: 11.5px;
+}
+
+.bucket-result code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+}
+
+.alert {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
+  background: #fef2f2;
+  color: var(--iq-color-danger);
+  font-size: 11.5px;
+}
+
+.notice {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: var(--iq-radius-sm);
+  background: #ecfdf5;
+  color: var(--iq-color-success);
+  font-size: 11.5px;
 }
 </style>

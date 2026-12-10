@@ -156,30 +156,22 @@ onMounted(refresh);
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div>
-        <h1>数据源</h1>
-        <p class="page-head__hint">
-          接入只登记连接与 KMS 引用，口令不落到平台库；同步只更新元数据，不迁移任何业务数据。
-        </p>
-      </div>
-      <div class="page-head__actions">
-        <button
-          type="button"
-          class="btn btn--ghost"
-          :disabled="list.loading.value"
-          @click="refresh"
-        >
-          {{ list.loading.value ? "刷新中…" : "刷新" }}
-        </button>
-        <button
-          type="button"
-          class="btn"
-          @click="createOpen = true"
-        >
-          接入数据源
-        </button>
-      </div>
+    <header class="page-actions">
+      <button
+        type="button"
+        class="btn"
+        :disabled="list.loading.value"
+        @click="refresh"
+      >
+        {{ list.loading.value ? "刷新中…" : "刷新" }}
+      </button>
+      <button
+        type="button"
+        class="btn pri"
+        @click="createOpen = true"
+      >
+        接入数据源
+      </button>
     </header>
 
     <p
@@ -212,7 +204,7 @@ onMounted(refresh);
       <template #action>
         <button
           type="button"
-          class="btn"
+          class="btn pri"
           @click="createOpen = true"
         >
           接入第一个数据源
@@ -532,53 +524,13 @@ onMounted(refresh);
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-4);
+  gap: 14px;
 }
 
-.page-head {
+.page-actions {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--iq-space-4);
-}
-
-.page-head h1 {
-  margin: 0;
-  font-size: var(--iq-font-size-xl);
-}
-
-.page-head__hint {
-  margin: var(--iq-space-1) 0 0;
-  max-width: 68ch;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
-  line-height: 1.6;
-}
-
-.page-head__actions {
-  display: flex;
-  gap: var(--iq-space-2);
-}
-
-.btn {
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btn--ghost {
-  background: var(--iq-color-surface);
-  border-color: var(--iq-color-border-strong);
-  color: var(--iq-color-text);
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .banner {
@@ -603,34 +555,40 @@ onMounted(refresh);
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
 }
 
 .table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: var(--iq-font-size-sm);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
 }
 
 .table th,
 .table td {
-  padding: var(--iq-space-3) var(--iq-space-4);
-  border-bottom: 1px solid var(--iq-color-border);
+  padding: 10px 12px;
+  border-bottom: 1px solid #f2f4f8;
   text-align: left;
   vertical-align: top;
 }
 
 .table th {
+  border-bottom-color: #e9edf3;
   background: var(--iq-color-surface-muted);
   color: var(--iq-color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: var(--iq-font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.table tbody tr:hover td {
+  background: #fbfcfe;
 }
 
 .table__actions {
@@ -684,28 +642,15 @@ onMounted(refresh);
   gap: 6px;
 }
 
-.link-btn {
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.link-btn:disabled {
-  color: var(--iq-color-text-muted);
-  cursor: not-allowed;
-}
-
 .link-btn--danger {
   color: var(--iq-color-danger);
 }
 
 .card {
-  padding: var(--iq-space-4) var(--iq-space-5) var(--iq-space-5);
+  padding: 14px 16px;
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
 }
 
 .card__head {
@@ -713,12 +658,12 @@ onMounted(refresh);
   align-items: center;
   justify-content: space-between;
   gap: var(--iq-space-3);
-  margin-bottom: var(--iq-space-2);
+  margin-bottom: 10px;
 }
 
 .card__head h2 {
   margin: 0;
-  font-size: var(--iq-font-size-md);
+  font-size: var(--iq-font-size-sm);
   font-weight: 600;
 }
 
@@ -824,8 +769,8 @@ onMounted(refresh);
   display: grid;
   grid-template-columns: 96px 1fr;
   gap: var(--iq-space-3);
-  padding: var(--iq-space-2) 0;
-  border-bottom: 1px dashed var(--iq-color-border);
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--iq-color-border-soft);
   font-size: var(--iq-font-size-sm);
 }
 
@@ -843,8 +788,8 @@ onMounted(refresh);
 }
 
 @media (max-width: 900px) {
-  .page-head {
-    flex-direction: column;
+  .page-actions {
+    justify-content: flex-start;
   }
 }
 </style>

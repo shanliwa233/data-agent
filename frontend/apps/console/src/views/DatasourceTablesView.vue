@@ -33,36 +33,29 @@ onMounted(async () => {
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div>
-        <p class="crumb">
-          <RouterLink to="/datasources">
-            数据源
-          </RouterLink>
-          <span aria-hidden="true">/</span>
-          <span>{{ current?.code ?? `#${route.params["id"]}` }}</span>
-        </p>
-        <h1>表与字段</h1>
-        <p class="page-head__hint">
-          元数据只读：类型、注释、分区与敏感性来自最近一次 Schema 同步；要改结构请回源库改 DDL 再同步，平台不提供在线改表。
-        </p>
-      </div>
-      <div class="page-head__actions">
-        <button
-          type="button"
-          class="btn btn--ghost"
-          :disabled="tables.loading.value"
-          @click="tables.refresh"
-        >
-          {{ tables.loading.value ? "读取中…" : "刷新" }}
-        </button>
-        <RouterLink
-          class="btn"
-          to="/datasources"
-        >
-          返回列表
+    <header class="page-actions">
+      <p class="crumb">
+        <RouterLink to="/datasources">
+          数据源
         </RouterLink>
-      </div>
+        <span aria-hidden="true">/</span>
+        <span>{{ current?.code ?? `#${route.params["id"]}` }}</span>
+      </p>
+      <div class="spacer" />
+      <button
+        type="button"
+        class="btn"
+        :disabled="tables.loading.value"
+        @click="tables.refresh"
+      >
+        {{ tables.loading.value ? "读取中…" : "刷新" }}
+      </button>
+      <RouterLink
+        class="btn"
+        to="/datasources"
+      >
+        返回列表
+      </RouterLink>
     </header>
 
     <QErrorState
@@ -136,39 +129,20 @@ onMounted(async () => {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-4);
+  gap: 14px;
 }
 
-.page-head {
+.page-actions {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--iq-space-4);
-}
-
-.page-head h1 {
-  margin: 0;
-  font-size: var(--iq-font-size-xl);
-}
-
-.page-head__hint {
-  margin: var(--iq-space-1) 0 0;
-  max-width: 72ch;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
-  line-height: 1.6;
-}
-
-.page-head__actions {
-  display: flex;
-  gap: var(--iq-space-2);
+  align-items: center;
+  gap: 8px;
 }
 
 .crumb {
   display: flex;
   align-items: center;
   gap: var(--iq-space-2);
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--iq-color-text-muted);
   font-size: var(--iq-font-size-xs);
 }
@@ -179,14 +153,7 @@ onMounted(async () => {
 }
 
 .btn {
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  text-decoration: none;
-  cursor: pointer;
+  height: 30px;
 }
 
 .btn:disabled {
@@ -201,11 +168,10 @@ onMounted(async () => {
 }
 
 .card {
-  padding: var(--iq-space-4) var(--iq-space-5) var(--iq-space-5);
+  padding: 14px 16px;
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
 }
 
 .card__head {
@@ -213,12 +179,12 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: var(--iq-space-3);
-  margin-bottom: var(--iq-space-3);
+  margin-bottom: 10px;
 }
 
 .card__head h2 {
   margin: 0;
-  font-size: var(--iq-font-size-md);
+  font-size: var(--iq-font-size-sm);
   font-weight: 600;
 }
 
@@ -266,10 +232,6 @@ onMounted(async () => {
 }
 
 @media (max-width: 900px) {
-  .page-head {
-    flex-direction: column;
-  }
-
   .facts {
     grid-template-columns: 1fr;
   }

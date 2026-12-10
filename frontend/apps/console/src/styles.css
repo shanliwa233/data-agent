@@ -1,24 +1,9 @@
-:root {
-  color-scheme: light;
-  --bg: #f5f7fb;
-  --text: #1f2937;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --danger: #b91c1c;
-}
-
-* {
-  box-sizing: border-box;
-}
-
+/* 控制台只保留全局基线；原子样式在 @insightql/ui/base.css，
+ * 页面级容器与卡片一律写在组件 scoped 样式里。 */
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
 }
 
-/* 只保留全局基线；页面级容器与卡片一律写在组件 scoped 样式里，
- * 避免全局 `.card` 的宽度/内边距把工作台与数据源页挤成窄条。 */
+#app {
+  min-height: 100vh;
+}

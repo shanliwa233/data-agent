@@ -127,46 +127,50 @@ function toggle(name: string): void {
 .browser {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-3);
+  gap: 10px;
 }
 
 .browser__search {
+  height: 30px;
+  padding: 0 9px;
   border: 1px solid var(--iq-color-border-strong);
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 10px;
-  font-size: var(--iq-font-size-sm);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--iq-color-text);
+  font-size: 12px;
+  outline: none;
 }
 
 .browser__search:focus {
-  outline: none;
-  border-color: var(--iq-color-primary);
+  border-color: #a5b4fc;
   box-shadow: var(--iq-focus-ring);
 }
 
 .tables {
   margin: 0;
   padding: 0;
-  list-style: none;
-  border: 1px solid var(--iq-color-border);
-  border-radius: var(--iq-radius-sm);
   overflow: hidden;
+  border: 1px solid var(--iq-color-border);
+  border-radius: 8px;
+  list-style: none;
 }
 
 .tables__item + .tables__item {
-  border-top: 1px solid var(--iq-color-border);
+  border-top: 1px solid var(--iq-color-border-soft);
 }
 
 .tables__head {
   display: flex;
   align-items: center;
-  gap: var(--iq-space-3);
+  gap: 9px;
   width: 100%;
-  padding: var(--iq-space-3) var(--iq-space-4);
+  padding: 8px 12px;
   border: 0;
-  background: var(--iq-color-surface-muted);
+  background: #fbfcfd;
+  color: var(--iq-color-text);
+  font-size: 11.5px;
   text-align: left;
   cursor: pointer;
-  font-size: var(--iq-font-size-sm);
 }
 
 .tables__head:hover {
@@ -174,12 +178,14 @@ function toggle(name: string): void {
 }
 
 .tables__caret {
-  color: var(--iq-color-text-muted);
-  width: 12px;
+  width: 10px;
+  color: var(--iq-color-text-faint);
+  font-size: 9px;
 }
 
 .tables__name {
   font-family: var(--iq-font-mono);
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -188,35 +194,37 @@ function toggle(name: string): void {
   min-width: 0;
   overflow: hidden;
   color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
+  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .columns {
   overflow-x: auto;
-  background: var(--iq-color-surface);
+  background: #fff;
 }
 
 .columns table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--iq-font-size-sm);
+  font-size: 11.5px;
 }
 
 .columns th,
 .columns td {
-  padding: 8px var(--iq-space-4);
-  border-bottom: 1px solid var(--iq-color-border);
+  padding: 7px 12px;
+  border-bottom: 1px solid #f2f4f8;
   text-align: left;
 }
 
 .columns th {
+  background: #fafbfd;
+  border-bottom: 1px solid #e9edf3;
   color: var(--iq-color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .columns tr:last-child td {
@@ -225,7 +233,7 @@ function toggle(name: string): void {
 
 .mono {
   font-family: var(--iq-font-mono);
-  font-size: 12px;
+  font-size: 10.5px;
 }
 
 .muted {

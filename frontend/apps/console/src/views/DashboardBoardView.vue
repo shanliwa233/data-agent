@@ -206,18 +206,13 @@ onMounted(() => {
 
 <template>
   <section class="boards">
-    <header class="boards__head">
-      <div>
-        <h1>看板订阅</h1>
-        <p>
-          看板固化的是问题与 SQL，每次打开按<strong>当前登录人</strong>的数据范围重跑；
-          订阅按创建人口径执行，渠道失败三次自动停用。
-        </p>
-      </div>
+    <header class="page-actions">
+      <span class="xs muted">看板固化问题与 SQL，每次打开按当前登录人的数据范围重跑</span>
+      <div class="spacer" />
       <QStatusTag
         v-if="items.length"
         :tone="loading ? 'info' : 'success'"
-        :text="loading ? '加载中' : `${items.length} 张看板`"
+        :label="loading ? '加载中' : `${items.length} 张看板`"
       />
     </header>
 
@@ -274,6 +269,7 @@ onMounted(() => {
             <div class="boards__actions">
               <button
                 type="button"
+                class="btn sm"
                 :disabled="running"
                 @click="execute(selected.id)"
               >
@@ -281,6 +277,7 @@ onMounted(() => {
               </button>
               <button
                 type="button"
+                class="btn sm danger"
                 :disabled="busy"
                 @click="remove(selected)"
               >
@@ -363,7 +360,7 @@ onMounted(() => {
                   <code>{{ sub.cron }}</code>
                   <QStatusTag
                     :tone="statusTone(sub.last_status)"
-                    :text="sub.enabled ? (sub.last_status ?? '待首次触发') : '已停用'"
+                    :label="sub.enabled ? (sub.last_status ?? '待首次触发') : '已停用'"
                   />
                 </div>
                 <div class="boards__sub-meta">
@@ -374,6 +371,7 @@ onMounted(() => {
                 <div class="boards__sub-actions">
                   <button
                     type="button"
+                    class="btn sm"
                     :disabled="busy"
                     @click="sendNow(sub)"
                   >
@@ -381,12 +379,14 @@ onMounted(() => {
                   </button>
                   <button
                     type="button"
+                    class="btn sm"
                     @click="toggle(sub)"
                   >
                     {{ sub.enabled ? "停用" : "启用" }}
                   </button>
                   <button
                     type="button"
+                    class="btn sm danger"
                     @click="removeSub(sub)"
                   >
                     删除
@@ -427,6 +427,7 @@ onMounted(() => {
               </label>
               <button
                 type="submit"
+                class="btn pri"
                 :disabled="busy"
               >
                 新增订阅
@@ -443,77 +444,75 @@ onMounted(() => {
 .boards {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.boards__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.boards__head h1 {
-  margin: 0 0 6px;
-  font-size: 20px;
-}
-
-.boards__head p {
-  margin: 0;
-  color: var(--iq-color-text-muted);
-  max-width: 720px;
-  line-height: 1.6;
+  gap: 14px;
 }
 
 .boards__grid {
   display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 16px;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 
 .boards__list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .boards__search {
-  padding: 8px 10px;
-  border: 1px solid var(--iq-color-border);
-  border-radius: 8px;
-  background: var(--iq-color-surface);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.boards__search:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
 .boards__card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  text-align: left;
+  gap: 3px;
+  padding: 10px 12px;
   border: 1px solid var(--iq-color-border);
-  border-radius: 10px;
+  border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
+  text-align: left;
   cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.boards__card:hover {
+  border-color: #c7d2fe;
 }
 
 .boards__card--active {
-  border-color: var(--iq-color-primary);
-  box-shadow: 0 0 0 1px var(--iq-color-primary);
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
 }
 
 .boards__card-name {
+  color: var(--iq-color-text);
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .boards__card-question {
   color: var(--iq-color-text-muted);
-  font-size: 13px;
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .boards__card-meta {
-  color: var(--iq-color-text-muted);
-  font-size: 12px;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
 }
 
 .boards__detail {
@@ -521,122 +520,169 @@ onMounted(() => {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
 }
 
 .boards__detail-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
 .boards__detail-head h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .boards__detail-head p {
   margin: 0;
   color: var(--iq-color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .boards__actions {
   display: flex;
-  gap: 8px;
+  flex: none;
+  gap: 6px;
 }
 
 .boards__notice {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 8px;
+  border: 1px solid var(--iq-color-primary-border);
+  border-radius: var(--iq-radius-sm);
   background: var(--iq-color-primary-soft);
-  color: var(--iq-text);
-  font-size: 13px;
+  color: var(--iq-color-primary-strong);
+  font-size: 11.5px;
 }
 
 .boards__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  font-size: 12px;
+  gap: 10px;
   color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
 
 .boards__table {
+  max-height: 360px;
   overflow: auto;
   border: 1px solid var(--iq-color-border);
-  border-radius: 10px;
-  max-height: 380px;
+  border-radius: var(--iq-radius-sm);
 }
 
 .boards__table table {
-  border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
 }
 
-.boards__table th,
-.boards__table td {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--iq-color-border);
+.boards__table thead th {
+  position: sticky;
+  top: 0;
+  padding: 7px 12px;
+  background: #fafbfd;
+  border-bottom: 1px solid #e9edf3;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-align: left;
   white-space: nowrap;
 }
 
+.boards__table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid #f2f4f8;
+  color: var(--iq-color-text);
+  white-space: nowrap;
+}
+
+.boards__table tbody tr:hover td {
+  background: #fbfcfe;
+}
+
+.boards__sql {
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
+  overflow: hidden;
+}
+
+.boards__sql summary {
+  padding: 8px 12px;
+  color: var(--iq-color-text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
 .boards__sql pre {
-  overflow: auto;
-  padding: 10px;
-  border-radius: 8px;
-  background: var(--iq-color-surface-muted);
-  font-size: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
+  font-family: var(--iq-font-mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
 }
 
 .boards__subs {
-  border-top: 1px solid var(--iq-color-border);
   padding-top: 12px;
+  border-top: 1px solid var(--iq-color-border-soft);
 }
 
 .boards__subs h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .boards__sub-list {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
 
 .boards__sub-list li {
-  padding: 10px;
+  padding: 10px 12px;
   border: 1px solid var(--iq-color-border);
-  border-radius: 10px;
+  border-radius: var(--iq-radius-sm);
 }
 
 .boards__sub-main {
   display: flex;
-  align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
 }
 
 .boards__sub-target {
   color: var(--iq-color-text-muted);
-  font-size: 13px;
+  font-size: 11.5px;
 }
 
 .boards__sub-meta {
   margin-top: 4px;
-  font-size: 12px;
-  color: var(--iq-color-text-muted);
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
 }
 
 .boards__sub-actions {
-  margin-top: 8px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .boards__form {
@@ -650,15 +696,26 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
 }
 
 .boards__form input,
 .boards__form select {
-  padding: 7px 9px;
-  border: 1px solid var(--iq-color-border);
-  border-radius: 8px;
-  background: var(--iq-color-surface);
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-size: 12px;
+  outline: none;
+}
+
+.boards__form input:focus,
+.boards__form select:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
 @media (max-width: 1100px) {

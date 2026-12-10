@@ -308,45 +308,38 @@ onMounted(loadDatasources);
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div>
-        <h1>语义模型</h1>
-        <p class="page-head__hint">
-          MDL 是唯一口径来源：指标只能引用已声明的聚合表达式，发布前的 diff 就是这次改动会影响的所有指标；
-          发布后 30 分钟内缓存生效、发布即失效。
-        </p>
-      </div>
-      <div class="page-head__actions">
-        <select
-          v-if="datasources.length"
-          v-model.number="datasourceId"
-          class="select"
+    <header class="page-actions">
+      <span class="xs muted">MDL 是唯一口径来源 · 发布前 diff 即影响面</span>
+      <div class="spacer" />
+      <select
+        v-if="datasources.length"
+        v-model.number="datasourceId"
+        class="select"
+      >
+        <option
+          v-for="item in datasources"
+          :key="item.id"
+          :value="item.id"
         >
-          <option
-            v-for="item in datasources"
-            :key="item.id"
-            :value="item.id"
-          >
-            {{ item.name }} · {{ item.code }}
-          </option>
-        </select>
-        <button
-          type="button"
-          class="btn btn--ghost"
-          :disabled="loading || datasourceId === null"
-          @click="loadVersions"
-        >
-          {{ loading ? "刷新中…" : "刷新" }}
-        </button>
-        <button
-          type="button"
-          class="btn"
-          :disabled="busy || datasourceId === null || versions.some((item) => item.status === 'draft')"
-          @click="createDraft"
-        >
-          新建草稿
-        </button>
-      </div>
+          {{ item.name }} · {{ item.code }}
+        </option>
+      </select>
+      <button
+        type="button"
+        class="btn"
+        :disabled="loading || datasourceId === null"
+        @click="loadVersions"
+      >
+        {{ loading ? "刷新中…" : "刷新" }}
+      </button>
+      <button
+        type="button"
+        class="btn pri"
+        :disabled="busy || datasourceId === null || versions.some((item) => item.status === 'draft')"
+        @click="createDraft"
+      >
+        新建草稿
+      </button>
     </header>
 
     <p
@@ -379,7 +372,7 @@ onMounted(loadDatasources);
       <template #action>
         <button
           type="button"
-          class="btn"
+          class="btn pri"
           :disabled="datasourceId === null"
           @click="createDraft"
         >
@@ -509,7 +502,7 @@ onMounted(loadDatasources);
           <template v-if="detail.status === 'draft'">
             <button
               type="button"
-              class="btn btn--ghost"
+              class="btn ghost"
               :disabled="busy"
               @click="saveDraft"
             >
@@ -517,7 +510,7 @@ onMounted(loadDatasources);
             </button>
             <button
               type="button"
-              class="btn btn--ghost"
+              class="btn ghost"
               :disabled="busy"
               @click="discardDraft"
             >
@@ -526,7 +519,7 @@ onMounted(loadDatasources);
             <button
               v-if="canPublish"
               type="button"
-              class="btn"
+              class="btn pri"
               :disabled="busy"
               @click="openPublish"
             >
@@ -541,7 +534,7 @@ onMounted(loadDatasources);
             <button
               v-if="canPublish"
               type="button"
-              class="btn btn--ghost"
+              class="btn ghost"
               :disabled="busy"
               @click="rollback"
             >
@@ -588,7 +581,7 @@ onMounted(loadDatasources);
         <div class="modal__actions">
           <button
             type="button"
-            class="btn btn--ghost"
+            class="btn ghost"
             :disabled="busy"
             @click="publishOpen = false"
           >
@@ -596,7 +589,7 @@ onMounted(loadDatasources);
           </button>
           <button
             type="button"
-            class="btn"
+            class="btn pri"
             :disabled="busy"
             @click="confirmPublish"
           >
@@ -612,104 +605,70 @@ onMounted(loadDatasources);
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--iq-space-4);
-}
-
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--iq-space-4);
-}
-
-.page-head h1 {
-  margin: 0;
-  font-size: var(--iq-font-size-xl);
-}
-
-.page-head__hint {
-  margin: var(--iq-space-1) 0 0;
-  max-width: 72ch;
-  color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
-  line-height: 1.6;
-}
-
-.page-head__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--iq-space-2);
+  gap: 14px;
 }
 
 .select {
-  padding: 7px 10px;
+  height: 30px;
+  padding: 0 9px;
   border: 1px solid var(--iq-color-border-strong);
   border-radius: var(--iq-radius-sm);
-  background: var(--iq-color-surface);
-  font-size: var(--iq-font-size-sm);
-}
-
-.btn {
-  border: 1px solid transparent;
-  border-radius: var(--iq-radius-sm);
-  padding: 8px 16px;
-  background: var(--iq-color-primary);
-  color: #fff;
-  font-size: var(--iq-font-size-sm);
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btn--ghost {
-  background: var(--iq-color-surface);
-  border-color: var(--iq-color-border-strong);
+  background: #fff;
   color: var(--iq-color-text);
+  font-size: 12px;
+  outline: none;
+}
+
+.select:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
 .banner {
   margin: 0;
-  padding: 8px 12px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
   border-radius: var(--iq-radius-sm);
-  font-size: var(--iq-font-size-sm);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .banner--ok {
-  background: var(--iq-color-success-soft);
+  border-color: #a7f3d0;
+  background: #ecfdf5;
   color: var(--iq-color-success);
 }
 
 .banner--error {
-  background: var(--iq-color-danger-soft);
+  border-color: #fecaca;
+  background: #fef2f2;
   color: var(--iq-color-danger);
 }
 
 .layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: var(--iq-space-4);
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 
 .versions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--iq-space-3);
+  gap: 5px;
+  padding: 10px;
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
 }
 
 .versions__title {
-  margin: 0 0 var(--iq-space-1);
+  margin: 0 0 3px;
+  padding: 0 2px;
   color: var(--iq-color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -717,7 +676,7 @@ onMounted(loadDatasources);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
+  padding: 8px 9px;
   border: 1px solid transparent;
   border-radius: var(--iq-radius-sm);
   background: none;
@@ -726,11 +685,11 @@ onMounted(loadDatasources);
 }
 
 .version:hover {
-  background: var(--iq-color-surface-muted);
+  background: #f8fafc;
 }
 
 .version--active {
-  border-color: var(--iq-color-primary);
+  border-color: #c7d2fe;
   background: var(--iq-color-primary-soft);
 }
 
@@ -738,64 +697,70 @@ onMounted(loadDatasources);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--iq-space-2);
-  font-size: var(--iq-font-size-sm);
+  gap: 8px;
+  font-size: 12px;
 }
 
 .version__meta {
-  color: var(--iq-color-text-muted);
-  font-size: 11px;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
 }
 
 .editor-panel {
-  padding: var(--iq-space-4) var(--iq-space-5) var(--iq-space-5);
+  padding: 14px 16px;
   border: 1px solid var(--iq-color-border);
   border-radius: var(--iq-radius-md);
   background: var(--iq-color-surface);
-  box-shadow: var(--iq-shadow-sm);
 }
 
 .card__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--iq-space-3);
+  gap: 12px;
 }
 
 .card__head h2 {
   margin: 0;
-  font-size: var(--iq-font-size-md);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .card__meta {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .card__head-right {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--iq-space-2);
+  gap: 8px;
 }
 
 .diff-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--iq-space-3);
-  margin-top: var(--iq-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .diff-card {
-  padding: var(--iq-space-3);
-  border: 1px dashed var(--iq-color-border-strong);
+  padding: 10px 12px;
+  border: 1px solid var(--iq-color-border-soft);
   border-radius: var(--iq-radius-sm);
+  background: #fbfcfd;
 }
 
 .diff-card__title {
-  margin: 0 0 var(--iq-space-2);
-  font-size: var(--iq-font-size-sm);
-  font-weight: 600;
+  margin: 0 0 7px;
+  color: var(--iq-color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .diff-card ul {
@@ -805,7 +770,7 @@ onMounted(loadDatasources);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--iq-font-size-xs);
+  font-size: 11.5px;
 }
 
 .diff-card li {
@@ -818,55 +783,65 @@ onMounted(loadDatasources);
 .diff-card code {
   font-family: var(--iq-font-mono);
   font-size: 11px;
+  color: var(--iq-color-text);
 }
 
 .diff-card__fields {
   color: var(--iq-color-warning);
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .impact {
-  margin: var(--iq-space-3) 0 0;
-  padding: 8px 12px;
+  margin: 12px 0 0;
+  padding: 8px 11px;
+  border: 1px solid #fde68a;
   border-radius: var(--iq-radius-sm);
-  background: var(--iq-color-warning-soft);
+  background: #fffbeb;
   color: var(--iq-color-warning);
-  font-size: var(--iq-font-size-sm);
+  font-size: 11.5px;
 }
 
 .editor {
-  margin-top: var(--iq-space-4);
+  margin-top: 12px;
 }
 
 .editor__label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-xs);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
 }
 
 .editor__area {
   width: 100%;
-  padding: var(--iq-space-3);
-  border: 1px solid var(--iq-color-border-strong);
+  padding: 11px 13px;
+  border: 1px solid #1e293b;
   border-radius: var(--iq-radius-sm);
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
   font-family: var(--iq-font-mono);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 11.5px;
+  line-height: 1.75;
   resize: vertical;
+  outline: none;
+}
+
+.editor__area:focus {
+  border-color: #4338ca;
 }
 
 .editor__actions {
   display: flex;
   align-items: center;
-  gap: var(--iq-space-2);
-  margin-top: var(--iq-space-3);
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .hint {
   margin: 0;
   color: var(--iq-color-text-muted);
-  font-size: var(--iq-font-size-sm);
+  font-size: 11.5px;
   line-height: 1.6;
 }
 
@@ -876,47 +851,46 @@ onMounted(loadDatasources);
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: var(--iq-space-4);
+  padding: 16px;
   background: rgb(15 23 42 / 45%);
 }
 
 .modal__body {
-  width: min(640px, 100%);
-  padding: var(--iq-space-5);
-  border-radius: var(--iq-radius-md);
+  width: min(600px, 100%);
+  padding: 18px 20px;
+  border-radius: var(--iq-radius-lg);
   background: var(--iq-color-surface);
   box-shadow: var(--iq-shadow-lg);
 }
 
 .modal__body h2 {
   margin: 0;
-  font-size: var(--iq-font-size-lg);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .modal__summary {
   display: flex;
-  gap: var(--iq-space-4);
-  margin: var(--iq-space-3) 0;
-  padding: 8px 12px;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 10px 0 12px;
+  padding: 8px 11px;
   border-radius: var(--iq-radius-sm);
-  background: var(--iq-color-surface-muted);
-  font-size: var(--iq-font-size-sm);
+  background: #fafbfd;
+  color: var(--iq-color-text-muted);
+  font-size: 11.5px;
 }
 
 .modal__actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--iq-space-2);
-  margin-top: var(--iq-space-4);
+  gap: 8px;
+  margin-top: 14px;
 }
 
 @media (max-width: 1000px) {
   .layout {
     grid-template-columns: 1fr;
-  }
-
-  .page-head {
-    flex-direction: column;
   }
 }
 </style>

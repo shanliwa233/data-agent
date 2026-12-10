@@ -157,12 +157,24 @@ onMounted(refresh);
 
 <template>
   <section class="badcase">
-    <header>
-      <h1>Badcase 待办池</h1>
-      <p class="muted">
-        点踩/纠错即入池，按 <code>D0 分派 → D1 补语义或 Prompt → D2 进回归 → D3 灰度观察 → 关闭</code>
-        逐阶段推进；SLA 3 天，超期与未分派在顶部直接可见。
-      </p>
+    <header class="page-actions">
+      <span class="xs muted">D0 分派 → D1 补语义或 Prompt → D2 进回归 → D3 灰度观察 → 关闭 · SLA 3 天</span>
+      <div class="spacer" />
+      <label class="search">
+        <input
+          v-model="keyword"
+          type="search"
+          placeholder="按问句片段过滤"
+        >
+      </label>
+      <button
+        type="button"
+        class="btn"
+        :disabled="loading"
+        @click="refresh"
+      >
+        {{ loading ? "刷新中…" : "刷新" }}
+      </button>
     </header>
 
     <p
@@ -187,7 +199,7 @@ onMounted(refresh);
         :key="status"
         type="button"
         class="chip"
-        :class="{ active: statusFilter === status }"
+        :class="{ 'chip--on': statusFilter === status }"
         @click="toggleStatus(status as BadcaseStatus)"
       >
         {{ label }}
@@ -195,8 +207,8 @@ onMounted(refresh);
       </button>
       <button
         type="button"
-        class="chip danger"
-        :class="{ active: overdueOnly }"
+        class="chip chip--danger"
+        :class="{ 'chip--on': overdueOnly }"
         @click="overdueOnly = !overdueOnly"
       >
         超期
@@ -205,7 +217,7 @@ onMounted(refresh);
       <button
         type="button"
         class="chip"
-        :class="{ active: unassignedOnly }"
+        :class="{ 'chip--on': unassignedOnly }"
         @click="unassignedOnly = !unassignedOnly"
       >
         未分派
@@ -213,30 +225,10 @@ onMounted(refresh);
       </button>
       <span
         v-if="stats.avg_close_days !== null"
-        class="muted avg"
+        class="faint xs"
       >
-        近 30 天平均闭环 {{ stats.avg_close_days }} 天
+        近 30 天平均闭环 {{ stats.avg_close_days }} 天 · 共 {{ visible.length }} 条
       </span>
-    </div>
-
-    <div class="toolbar">
-      <label>
-        <span>搜问句</span>
-        <input
-          v-model="keyword"
-          type="search"
-          placeholder="按问句片段过滤"
-        >
-      </label>
-      <button
-        type="button"
-        class="ghost"
-        :disabled="loading"
-        @click="refresh"
-      >
-        {{ loading ? "刷新中…" : "刷新" }}
-      </button>
-      <span class="muted">共 {{ visible.length }} 条</span>
     </div>
 
     <div class="panels">
@@ -342,6 +334,7 @@ onMounted(refresh);
             </label>
             <button
               type="button"
+              class="btn sm"
               :disabled="busy"
               @click="assign"
             >
@@ -350,7 +343,7 @@ onMounted(refresh);
             <button
               v-if="nextStatus"
               type="button"
-              class="primary"
+              class="btn pri sm"
               :disabled="busy"
               @click="advance"
             >
@@ -395,133 +388,148 @@ onMounted(refresh);
   gap: 14px;
 }
 
-h1 {
-  margin: 0 0 4px;
-  font-size: 20px;
+.search input {
+  width: 210px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.search input:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
 .muted {
-  color: var(--iq-text-muted, #6b7280);
+  color: var(--iq-color-text-muted);
 }
 
 .alert {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px solid #fecaca;
+  border-radius: var(--iq-radius-sm);
   background: #fef2f2;
-  color: #b91c1c;
+  color: var(--iq-color-danger);
+  font-size: 11.5px;
 }
 
 .notice {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: var(--iq-radius-sm);
   background: #ecfdf5;
-  color: #047857;
+  color: var(--iq-color-success);
+  font-size: 11.5px;
 }
 
 .stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
+  gap: 6px;
 }
 
 .chip {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
-  align-items: center;
-  padding: 6px 10px;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  background: #fff;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.chip.active {
-  border-color: #2563eb;
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.chip.danger strong {
-  color: #b91c1c;
-}
-
-.avg {
-  font-size: 12px;
-}
-
-.toolbar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.toolbar label {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-}
-
-.toolbar input {
-  width: 220px;
-  padding: 6px 8px;
-  border: 1px solid #d1d5db;
+  padding: 4px 10px;
+  border: 1px solid var(--iq-color-border);
   border-radius: 6px;
+  background: #fff;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #c7d2fe;
+}
+
+.chip strong {
+  color: var(--iq-color-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.chip--danger strong {
+  color: var(--iq-color-danger);
+}
+
+.chip--on {
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
+  color: var(--iq-color-primary-strong);
+}
+
+.chip--on strong {
+  color: var(--iq-color-primary-strong);
 }
 
 .panels {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
   align-items: start;
 }
 
 .panel {
-  padding: 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  background: #fff;
+  padding: 12px 14px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-md);
+  background: var(--iq-color-surface);
 }
 
 .rows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  max-height: 660px;
   margin: 0;
   padding: 0;
-  list-style: none;
-  max-height: 640px;
   overflow: auto;
+  list-style: none;
 }
 
 .rows li {
-  padding: 10px;
-  border: 1px solid #eef0f3;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
   cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.rows li:hover {
+  border-color: #c7d2fe;
+  background: #fbfcff;
 }
 
 .rows li.selected {
-  border-color: #2563eb;
-  background: #f8faff;
+  border-color: #c7d2fe;
+  background: var(--iq-color-primary-soft);
 }
 
 .rows li.overdue {
-  border-left: 3px solid #dc2626;
+  border-left: 3px solid var(--iq-color-danger);
 }
 
 .row-head {
   display: flex;
-  gap: 8px;
   align-items: center;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 11px;
 }
 
 .id {
+  color: var(--iq-color-text);
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -531,84 +539,105 @@ h1 {
 
 .overdue-tag {
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #fee2e2;
-  color: #b91c1c;
-  font-size: 11px;
+  color: var(--iq-color-danger);
+  font-size: 10px;
 }
 
 .question {
   margin: 6px 0;
-  font-size: 13px;
-  line-height: 1.5;
+  color: var(--iq-color-text);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  font-size: 12px;
+  gap: 10px;
+  color: var(--iq-color-text-faint);
+  font-size: 10.5px;
 }
 
 .detail-head {
   display: flex;
-  gap: 8px;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 10px;
 }
 
 .detail-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .detail-head p {
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 3px 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 12px 0;
+  gap: 8px 12px;
+  margin: 11px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--iq-color-border-soft);
+  border-radius: var(--iq-radius-sm);
+  background: #fbfcfd;
 }
 
 .facts dt {
-  font-size: 11px;
-  color: #6b7280;
+  color: var(--iq-color-text-muted);
+  font-size: 10px;
 }
 
 .facts dd {
   margin: 2px 0 0;
-  font-size: 12px;
+  color: var(--iq-color-text);
+  font-size: 11.5px;
   word-break: break-all;
 }
 
 .facts .danger {
-  color: #b91c1c;
+  color: var(--iq-color-danger);
+}
+
+.sql {
+  overflow: hidden;
+  border: 1px solid var(--iq-color-border);
+  border-radius: var(--iq-radius-sm);
 }
 
 .sql summary {
+  padding: 8px 11px;
+  color: var(--iq-color-text-muted);
+  font-size: 11px;
   cursor: pointer;
-  font-size: 12px;
 }
 
 .sql pre {
   max-height: 180px;
+  margin: 0;
+  padding: 11px 13px;
   overflow: auto;
-  padding: 8px;
-  border-radius: 6px;
-  background: #f8fafc;
-  font-size: 11px;
+  background: var(--iq-code-bg);
+  color: var(--iq-code-text);
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
+  line-height: 1.7;
   white-space: pre-wrap;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
   align-items: flex-end;
-  margin: 12px 0 8px;
+  gap: 7px;
+  margin: 12px 0 9px;
 }
 
 .actions label,
@@ -616,59 +645,65 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 11px;
-  color: #6b7280;
+  color: var(--iq-color-text-muted);
+  font-size: 10.5px;
 }
 
-.actions input {
-  padding: 6px 8px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
+.actions input,
+.note textarea {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: var(--iq-radius-sm);
+  background: #fff;
+  color: var(--iq-color-text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
 }
 
 .note textarea {
-  padding: 6px 8px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
+  height: auto;
+  padding: 8px 9px;
+  line-height: 1.6;
   resize: vertical;
 }
 
-button {
-  padding: 6px 10px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  font-size: 12px;
+.actions input:focus,
+.note textarea:focus {
+  border-color: #a5b4fc;
+  box-shadow: var(--iq-focus-ring);
 }
 
-button.primary {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #fff;
-}
-
-button.ghost {
-  background: #f9fafb;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+h3 {
+  margin: 14px 0 0;
+  color: var(--iq-color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .history {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.7;
+  margin: 7px 0 0;
+  padding-left: 16px;
+  color: var(--iq-color-text);
+  font-size: 11px;
+  line-height: 1.8;
 }
 
 .history .at {
   margin-right: 6px;
+  color: var(--iq-color-text-faint);
 }
 
 .note-text {
   margin-left: 6px;
+  color: var(--iq-color-text-muted);
+}
+
+code {
+  font-family: var(--iq-font-mono);
+  font-size: 10.5px;
 }
 </style>
