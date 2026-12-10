@@ -173,15 +173,20 @@ services:
   # 只建桶，跑完即退；桶名与 insightql 的 MINIO_BUCKET 一致。
   # 放 init 组：`up` 不自动起它（一次性任务会让 --wait 判定为「容器已退出」）
   minio-init:
-    image: minio/mc:latest
+    # 复用 minio 镜像自带的 mc：minio/mc 是独立镜像，国内 registry 常常拉不动
+    image: minio/minio:latest
     container_name: insightql-prod-minio-init
     profiles: ["init"]
     restart: "no"
     logging: *default-logging
+    environment:
+      # 不写 $HOME/.mc，容器用户未必有可写家目录
+      MC_CONFIG_DIR: /tmp/mc
     entrypoint:
       - /bin/sh
       - -c
       - >
+        command -v mc >/dev/null || { echo "mc 不在镜像里"; exit 2; };
         until mc alias set local http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}; do sleep 2; done;
         mc mb --ignore-existing local/${MINIO_BUCKET};
         mc anonymous set none local/${MINIO_BUCKET};
@@ -658,27 +663,46 @@ services:
     networks: [obs]
 
   langfuse-minio:
-    image: cgr.dev/chainguard/minio@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec
+    # 与业务 MinIO 共用同一个镜像，省一次拉取；chainguard 版没有 curl/mc，
+    # 健康检查与建桶都没法做
+    image: minio/minio:latest
     container_name: insightql-prod-langfuse-minio
     restart: unless-stopped
     logging: *default-logging
-    entrypoint: sh
-    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD}
     volumes:
       - langfuse_minio_data:/data
     healthcheck:
-      # minio 镜像里没有预置 mc alias，`mc ready local` 每次都会失败；
-      # 走 HTTP 探针，curl 缺失时再退回 mc
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || mc ready local"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1"]
       interval: 3s
       timeout: 3s
       retries: 30
       start_period: 5s
     mem_limit: 512m
     cpus: 0.5
+    networks: [obs]
+
+  # Langfuse 的事件/媒体上传要求桶已存在，它不会自己建
+  langfuse-minio-init:
+    image: minio/minio:latest
+    container_name: insightql-prod-langfuse-minio-init
+    profiles: ["init"]
+    restart: "no"
+    logging: *default-logging
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        until mc alias set lf http://langfuse-minio:9000 minio ${LANGFUSE_MINIO_PASSWORD}; do sleep 2; done;
+        mc mb --ignore-existing lf/langfuse;
+    depends_on:
+      langfuse-minio:
+        condition: service_healthy
     networks: [obs]
 
   # ===========================================================================

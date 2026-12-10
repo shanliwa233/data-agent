@@ -344,12 +344,13 @@ cmd_up() {
   docker compose build
 
   log "起有状态依赖并等健康"
-  docker compose up -d --wait pg-t2sql pg-uniauth redis-t2sql redis-uniauth mysql-dw minio
+  docker compose up -d --wait pg-t2sql pg-uniauth redis-t2sql redis-uniauth mysql-dw minio langfuse-minio
 
   cmd_role
 
-  log "建对象存储桶"
+  log "建对象存储桶（业务桶 + Langfuse 桶）"
   docker compose --profile init run -T --rm --no-deps minio-init >/dev/null
+  docker compose --profile init run -T --rm --no-deps langfuse-minio-init >/dev/null
 
   log "起认证中心（Flyway 迁移在启动时完成）"
   docker compose up -d uniauth
