@@ -106,8 +106,13 @@ export function submitFeedback(payload: FeedbackCreate): Promise<FeedbackOut> {
   });
 }
 
-export function listFeedback(queryId: number): Promise<{ items: FeedbackOut[] }> {
-  return apiFetch<{ items: FeedbackOut[] }>(`/api/v1/feedback?query_id=${queryId}`);
+export function listFeedback(
+  /** 数字主键或 SSE 下发的 query_id（uuid），后端两种都认 */
+  queryId: number | string,
+): Promise<{ items: FeedbackOut[] }> {
+  return apiFetch<{ items: FeedbackOut[] }>(
+    `/api/v1/feedback?query_id=${encodeURIComponent(String(queryId))}`,
+  );
 }
 
 export function revokeFeedback(feedbackId: number): Promise<void> {
@@ -594,7 +599,8 @@ export function getDashboard(id: number): Promise<DashboardItem> {
 }
 
 export function createDashboard(payload: {
-  query_id: number;
+  /** 数字主键或 SSE 下发的 query_id（uuid），后端两种都认 */
+  query_id: number | string;
   name: string;
   visibility?: "private" | "org" | "public";
   chart_type?: string;

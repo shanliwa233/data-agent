@@ -1709,8 +1709,11 @@ export interface components {
          * @description 只能从历史查询固化：不接受前端回传 SQL，避免绕过生成与守卫审计。
          */
         DashboardCreateFromQuery: {
-            /** Query Id */
-            query_id: number;
+            /**
+             * Query Id
+             * @description 查询主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）
+             */
+            query_id: number | string;
             /** Name */
             name: string;
             /**
@@ -2070,8 +2073,11 @@ export interface components {
          * @description 一次反馈；`reason_code` 只在点踩/纠错时必填（前端四选一）。
          */
         FeedbackCreate: {
-            /** Query Id */
-            query_id: number;
+            /**
+             * Query Id
+             * @description 提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid）
+             */
+            query_id: number | string;
             /**
              * Type
              * @enum {string}
@@ -2932,6 +2938,8 @@ export interface components {
              * @default false
              */
             cache_hit: boolean;
+            /** Public Id */
+            public_id?: string | null;
             /**
              * Question
              * @default
@@ -2957,10 +2965,15 @@ export interface components {
         /**
          * QueryLogItem
          * @description 历史列表项：指纹、策略指纹、耗时、行数用于复盘，不回显单元格值。
+         *
+         *     `public_id` 是对外的 query_id（uuid），小程序历史与分享都用它换结果卡；
+         *     `query_id` 保留为内部自增 ID，兼容既有控制台。
          */
         QueryLogItem: {
             /** Query Id */
             query_id: number;
+            /** Public Id */
+            public_id?: string | null;
             /** Question */
             question: string;
             /** Status */
@@ -5220,7 +5233,8 @@ export interface operations {
     list_feedback_api_v1_feedback_get: {
         parameters: {
             query: {
-                query_id: number;
+                /** @description 提问主键（数字）或 SSE 下发的 query_id（32 位 hex / 带连字符 uuid） */
+                query_id: string;
             };
             header?: never;
             path?: never;

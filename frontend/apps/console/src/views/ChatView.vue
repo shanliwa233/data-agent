@@ -98,6 +98,8 @@ const recall = ref<RecallState | null>(null);
 const modelCode = ref<string | null>(null);
 const elapsedMs = ref<number | null>(null);
 const sqlCopied = ref(false);
+/** 结果卡视图：图表能画出来就给图表，画不出来退回表格；切换不重跑查询。 */
+const view = ref<"chart" | "table">("table");
 const boardUrl = ref<string | null>(null);
 const boardError = ref("");
 const boardBusy = ref(false);
@@ -477,6 +479,8 @@ function handleFrame(frame: SseFrame): void {
         chartReason: built.ok ? "" : built.reason,
       };
       elapsedMs.value = startedAt > 0 ? Date.now() - startedAt : null;
+      // 能画图就先给图表，画不出来（形状不适合）直接进表格，省一次点击
+      view.value = built.ok ? "chart" : "table";
       steps.value.forEach((step) => {
         step.status = "done";
       });
@@ -558,7 +562,8 @@ async function loadFeedback(): Promise<void> {
     return;
   }
   try {
-    const { items } = await listFeedback(Number(queryId.value));
+    // queryId 是 uuid，转 Number 会变 NaN → 422；两种形态后端都认
+    const { items } = await listFeedback(queryId.value);
     feedback.value = items[0] ?? null;
   } catch {
     // 回显失败不影响问数主流程；用户仍可重新提交反馈。
@@ -576,7 +581,7 @@ async function sendFeedback(
   feedbackError.value = "";
   try {
     feedback.value = await submitFeedback({
-      query_id: Number(queryId.value),
+      query_id: queryId.value,
       type,
       reason_code: reason,
       comment: feedbackComment.value.trim() || null,
@@ -691,7 +696,8 @@ async function saveBoard(): Promise<void> {
   boardError.value = "";
   try {
     const payload: Parameters<typeof createDashboard>[0] = {
-      query_id: Number(queryId.value),
+      // 直接用 SSE 下发的 query_id：它是 uuid，转 Number 会变成 NaN → 后端 422
+      query_id: queryId.value,
       name: (askedQuestion.value || "问数结果").slice(0, 60),
       visibility: "private",
     };
@@ -789,6 +795,7 @@ async function askAgain(): Promise<void> {
   elapsedMs.value = null;
   lowConfidence.value = false;
   applyOpen.value = false;
+  view.value = "table";
   resetFeedback();
   resetBoard();
   pendingBullets = [];
@@ -1153,7 +1160,37 @@ function nextPage(): void {
                 <div class="spacer" />
               </div>
 
+              <div
+                v-if="result.chartData"
+                class="view-toggle"
+                role="tablist"
+                aria-label="结果视图"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  class="view-toggle__btn"
+                  :class="{ 'view-toggle__btn--on': view === 'chart' }"
+                  :aria-selected="view === 'chart'"
+                  @click="view = 'chart'"
+                >
+                  图表
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="view-toggle__btn"
+                  :class="{ 'view-toggle__btn--on': view === 'table' }"
+                  :aria-selected="view === 'table'"
+                  @click="view = 'table'"
+                >
+                  表格
+                </button>
+                <span class="view-toggle__hint">切换视图不重跑查询</span>
+              </div>
+
               <QTable
+                v-if="!result.chartData || view === 'table'"
                 :columns="columns"
                 :rows="pageRows"
                 empty-text="结果集为空"
@@ -1193,14 +1230,14 @@ function nextPage(): void {
               </QTable>
 
               <div
-                v-if="result.chartData"
+                v-else
                 class="resultchart"
               >
                 <QChart :data="result.chartData" />
               </div>
 
               <p
-                v-else
+                v-if="!result.chartData"
                 class="chart-fallback"
               >
                 图表已降级为表格：{{ result.chartReason || "结果形状不适合绘图" }}
@@ -1898,6 +1935,36 @@ pre.code .c {
 .resultchart {
   padding: 4px 14px 10px;
   border-top: 1px solid var(--iq-color-border-soft);
+}
+
+/* 图表 / 表格 视图切换：等价于同一次查询的两种呈现，不触发重跑 */
+.view-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--iq-space-2);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--iq-color-border-soft);
+}
+
+.view-toggle__btn {
+  border: 1px solid var(--iq-color-border-strong);
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: var(--iq-color-surface);
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
+  cursor: pointer;
+}
+
+.view-toggle__btn--on {
+  border-color: var(--iq-color-primary);
+  background: var(--iq-color-primary);
+  color: #fff;
+}
+
+.view-toggle__hint {
+  color: var(--iq-color-text-muted);
+  font-size: var(--iq-font-size-xs);
 }
 
 .chart-fallback {
